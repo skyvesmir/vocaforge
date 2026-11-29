@@ -34,14 +34,16 @@
   ];
   const stageImg = n => '/static/karo/stage' + n + '.webp';
 
-  // 画面ごとの一言。言葉づかいは、読相の見習いとしてのカロ（やさしく短く）。
+  // 画面ごとの一言。言葉づかいは、天真爛漫（元気で、まっすぐで、ちょっと得意げ）。
+  // 内容（使い方の説明）は変えない。正体を明かすのは最終段階なので、案内役は名前を名乗らない。
   const HINTS = {
-    home: 'きょうの入り口です。期限が来たカードの復習が先、そのあとで新しい語を覚えます。毎日少しずつが、いちばん効きますよ。',
-    grading: '答えを見たら、手応えを選びます。すぐ分かったら「できた」、時間がかかったら「難しい」、思い出せなかったら「もう一度」。正直に選ぶほど、次に出す日がうまく決まります。',
-    gradingDrill: 'いまは練習中です。ここでの正解は、復習の予定を変えません。あとで普通の復習のときに、時間を空けてもう一度確かめます。',
-    stats: 'ここは記憶の記録です。「リーチ」は、何度も忘れてしまうカードのこと。くり返し練習すると、少しずつ定着します。「定着」は、記憶が長く持つようになったカードです。',
-    settings: '1日の新規の数や、復習の上限、見た目を変えられます。迷ったら、そのままで大丈夫です。この吹き出しを出したくないときは、「ヒント」をオフにしてください。'
+    home: 'ここが今日のスタート地点だよ！まずは、期限が来たカードの復習から。それが終わったら、新しい語を覚えよう！毎日ちょっとずつが、いちばん効くんだよ！',
+    grading: '答えを見たら、どれくらい思い出せたかを選んでね！すぐ分かったら「できた」、時間がかかったら「難しい」、思い出せなかったら「もう一度」。正直に選ぶほど、次に出す日がうまく決まるよ！',
+    gradingDrill: 'いまは練習中だよ！ここでの正解は、復習の予定には関係ないの。あとで普通の復習のときに、時間をあけて、もう一度たしかめるからね！',
+    stats: 'ここは記憶の記録だよ！「リーチ」は、何度も忘れちゃうカードのこと。くり返し練習すると、だんだん定着するよ！「定着」は、記憶が長く持つようになったカードのことだよ！',
+    settings: '1日に覚える新しい語の数や、復習の上限、見た目を変えられるよ！迷ったら、そのままで大丈夫！この吹き出しがいらないときは、「ヒント」をオフにしてね。'
   };
+
 
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -138,7 +140,7 @@
         '<span class="min-w-0 flex-1">' +
           '<span class="flex items-baseline gap-2"><span class="font-bold text-sm">カロ</span>' +
           '<span class="text-xs text-slate-400">段階 ' + g.n + '/5 ・ ' + esc(g.cur.name) + '</span></span>' +
-          '<span class="block mt-1.5 h-1.5 bg-slate-800 rounded-full overflow-hidden"><span class="block h-full bg-brand" style="width:' + Math.round(g.ratio * 100) + '%"></span></span>' +
+          '<span class="block mt-1.5 h-1.5 bg-slate-800 rounded-full overflow-hidden"><span class="block h-full vf-heat-bar" style="width:' + Math.round(g.ratio * 100) + '%"></span></span>' +
           '<span class="block text-xs text-slate-400 mt-1">' +
             (g.next ? '次の段階まで あと ' + g.remain + '語' : '最終段階です') + '</span>' +
         '</span>' +
@@ -155,6 +157,19 @@
           : '<span class="vf-karo-paper vf-karo-paper-lock w-full h-12"><i class="fas fa-lock text-xs"></i></span>') +
         '<div class="text-xs mt-1 ' + (reached ? 'text-slate-300' : 'text-slate-500') + '">' + st.at + '語</div></div>';
     }).join('') + '</div>';
+  }
+
+  // 完了画面のカロ。いまの段階の絵を、熱をおびた縁（焼き入れ）で見せる。ヒントを切っている端末には出さない
+  const FINISH_LINE = 'やったー！今日もちゃんと焼き入れできたよ！<br>続けるほど、記憶はぎゅっと固くなるんだよ！';
+  function finishHtml() {
+    if (!enabled()) return null;
+    let learned = 0;
+    try {
+      const ids = [].concat(VF.deckCards('words'), VF.deckCards('phrases'), VF.deckCards('etym')).map(c => c.id);
+      learned = Store.stats(ids).learned;
+    } catch (e) {}
+    const g = growthInfo(learned);
+    return { html: '<span class="vf-karo-paper vf-ember-ring w-28 h-28 mb-5"><img src="' + stageImg(g.n) + '" alt="" draggable="false"></span>', line: FINISH_LINE };
   }
 
   function closeGrowth() { const m = document.getElementById('vf-karo-modal'); if (m) m.remove(); }
@@ -177,7 +192,7 @@
             '<div class="vf-karo-name">カロ</div><div class="vf-karo-text" style="text-align:left">' + esc(g.cur.line) + '</div></div>' +
           '<div class="mt-4 text-xs text-slate-400 text-center">学習済み ' + g.learned + '語' +
             (g.next ? ' ・ 次の段階まで あと ' + g.remain + '語' : ' ・ 最終段階') + '</div>' +
-          '<div class="mt-2 h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-brand" style="width:' + Math.round(g.ratio * 100) + '%"></div></div>' +
+          '<div class="mt-2 h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full vf-heat-bar" style="width:' + Math.round(g.ratio * 100) + '%"></div></div>' +
           stepsHtml(g) +
         '</div></div>';
     document.body.insertAdjacentHTML('beforeend', html);
@@ -230,5 +245,5 @@
       VF.nav('home') + '</div>';
   };
 
-  window.VFKaro = { html, bind, enabled, setEnabled, hints: HINTS, growthHtml, growthInfo, stageOf, STAGES };
+  window.VFKaro = { html, bind, enabled, setEnabled, hints: HINTS, growthHtml, growthInfo, stageOf, STAGES, finishHtml };
 })();

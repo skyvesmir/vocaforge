@@ -590,12 +590,15 @@
     const acc = s.answered ? Math.round(s.correct / s.answered * 100) : 0;
     const mins = Math.max(1, Math.round((Date.now() - s.startTs) / 60000));
     VF.STATE.route = 'home';
+    // カロのヒントが有効なら、カロが祝う。切っている端末では、これまでどおりのチェック表示
+    const karo = window.VFKaro && window.VFKaro.finishHtml ? window.VFKaro.finishHtml() : null;
     app.innerHTML =
       '<div class="max-w-xl mx-auto min-h-screen flex flex-col items-center justify-center px-6 text-center">' +
-        '<div class="w-20 h-20 rounded-full bg-emerald-500/20 flex items-center justify-center mb-5">' +
-          '<i class="fas fa-check text-4xl text-emerald-400"></i></div>' +
+        (karo ? karo.html :
+          '<div class="w-20 h-20 rounded-full bg-emerald-500/20 flex items-center justify-center mb-5">' +
+          '<i class="fas fa-check text-4xl text-emerald-400"></i></div>') +
         '<h1 class="text-2xl font-extrabold mb-1">セッション完了！</h1>' +
-        '<p class="text-slate-400 text-sm mb-6">よく頑張りました。継続が記憶を作ります。</p>' +
+        '<p class="text-slate-400 text-sm mb-6">' + (karo ? karo.line : 'よく頑張りました。継続が記憶を作ります。') + '</p>' +
         '<div class="grid grid-cols-3 gap-3 w-full mb-8">' +
           stat(s.answered, '解答数') + stat(acc + '%', '正答率') + stat(mins + '分', '学習時間') +
         '</div>' +
