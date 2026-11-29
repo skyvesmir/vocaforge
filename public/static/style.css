@@ -491,7 +491,7 @@ html.light .vf-karo, html.light .vf-karo-bubble-static {
   box-shadow: 0 6px 20px rgba(2, 6, 23, 0.35);
 }
 .vf-karo-bubble[hidden] { display: none; }
-.vf-karo-name { font-size: 11px; font-weight: 800; color: var(--karo-name); margin-bottom: 2px; }
+.vf-karo-name { font-size: 12px; font-weight: 800; color: var(--karo-name); margin-bottom: 2px; }
 .vf-karo-text { font-size: 13px; line-height: 1.65; }
 .vf-karo-close {
   position: absolute; top: 4px; right: 4px; width: 28px; height: 28px;
@@ -535,7 +535,7 @@ details.set-sec:not([open]) { margin-bottom: .5rem; }
 summary.set-sec-sum {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   list-style: none; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent;
-  padding: .6rem .25rem; margin-bottom: .25rem;
+  min-height: 44px; padding: .6rem .25rem; margin-bottom: .25rem;
   font-size: .875rem; line-height: 1.25rem; font-weight: 700; color: var(--text-sub);
 }
 summary.set-sec-sum::-webkit-details-marker { display: none; }
@@ -577,4 +577,35 @@ button, a, summary, select, label, input[type="checkbox"] { touch-action: manipu
 /* 拡大を許可すると、16px未満の入力欄でiOSがフォーカス時に勝手に拡大する。タッチ端末だけ16pxにそろえる */
 @media (pointer: coarse) {
   input.text-sm, input.text-xs, select.text-sm, select.text-xs, textarea.text-sm { font-size: 16px !important; }
+}
+
+
+/* ============================================================
+   読みやすさ・押しやすさの底上げ（優先度2）
+   ============================================================ */
+
+/* フラッシュカード: 小さい画面では、カードを画面いっぱいまで伸ばして「前／めくる／次」を下（親指の届く所）に置く。
+   カードの表と裏で高さが変わっても、ボタンは動かない（中身が多いときはカードの中でスクロール） */
+.vf-fc-card { min-height: 300px; max-height: 62vh; }
+@media (max-width: 640px) {
+  .vf-fc-wrap {
+    display: flex; flex-direction: column;
+    min-height: calc(100vh - 56px); min-height: calc(100dvh - 56px);
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom, 0px));
+  }
+  .vf-fc-card { flex: 1 1 0; min-height: 260px; max-height: none; }
+}
+
+/* カロのボタン: 小さい画面では、ふだんは画面の右端に半分だけ顔を出す（右端の数字や文字を隠さないため）。
+   タップするとぜんぶ出てきてヒントが開く。ヒントが開いている間とキー操作中は全体を見せる */
+@media (max-width: 640px) {
+  .vf-karo-corner .vf-karo-btn {
+    translate: 36px 0; opacity: .92;
+    transition: transform .15s ease, translate .2s ease, opacity .2s ease;
+  }
+  .vf-karo-corner .vf-karo-btn[aria-expanded="true"],
+  .vf-karo-corner .vf-karo-btn:focus-visible { translate: 0 0; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vf-karo-corner .vf-karo-btn { transition: none; }
 }

@@ -49,7 +49,7 @@
     const item = (id, icon, label) =>
       '<button data-nav="' + id + '" class="flex-1 flex flex-col items-center gap-1 py-2 ' +
       (active === id ? 'text-brand' : 'text-slate-400') + '">' +
-      '<i class="fas ' + icon + ' text-lg"></i><span class="text-[10px] font-medium">' + label + '</span></button>';
+      '<i class="fas ' + icon + ' text-lg"></i><span class="text-xs font-medium">' + label + '</span></button>';
     return '<nav class="fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur border-t border-slate-800 flex max-w-xl mx-auto">' +
       item('home', 'fa-house', 'ホーム') +
       item('decks', 'fa-layer-group', '学習') +
@@ -150,14 +150,14 @@
       : (st.stability >= 21 ? '成熟（記憶定着）' : '学習中');
     // 全部バージョン：CSVの列（発音記号・品詞・意味・補足・例文・例文訳）をそのまま表示
     const fullInfo = card.full ?
-      ((card.ipa ? '<div class="text-sm text-slate-400 mt-1">' + br(card.ipa) + (card.pos ? ' <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 ml-1">' + esc(card.pos) + '</span>' : '') + '</div>' : '') +
+      ((card.ipa ? '<div class="text-sm text-slate-400 mt-1">' + br(card.ipa) + (card.pos ? ' <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 ml-1">' + esc(card.pos) + '</span>' : '') + '</div>' : '') +
        '<div class="text-slate-300 mt-2 leading-relaxed">' + br(card.meaning) + '</div>' +
-       (card.note ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed"><div class="text-[10px] text-slate-500 mb-1"><i class="fas fa-circle-info mr-1"></i>補足</div>' + br(card.note) + '</div>' : '') +
-       (card.example ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs leading-relaxed"><div class="text-[10px] text-slate-500 mb-1"><i class="fas fa-quote-left mr-1"></i>例文</div>' +
+       (card.note ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed"><div class="text-xs text-slate-500 mb-1"><i class="fas fa-circle-info mr-1"></i>補足</div>' + br(card.note) + '</div>' : '') +
+       (card.example ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs leading-relaxed"><div class="text-xs text-slate-500 mb-1"><i class="fas fa-quote-left mr-1"></i>例文</div>' +
          '<div class="text-slate-200">' + br(card.example) + '</div>' +
          (card.exampleJa ? '<div class="text-slate-400 mt-1.5">' + br(card.exampleJa) + '</div>' : '') + '</div>' : '') +
-       (card.etym || etymCardsFor(card.id).length ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed"><div class="text-[10px] text-slate-500 mb-1"><i class="fas fa-dna mr-1"></i>語源</div>' + (card.etym ? br(card.etym) : '') + etymLinkChips(card.id) + '</div>' : '') +
-       (card.syn ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed"><div class="text-[10px] text-slate-500 mb-1"><i class="fas fa-tags mr-1"></i>類義語グループ</div>' + br(card.syn) + '</div>' : ''))
+       (card.etym || etymCardsFor(card.id).length ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed"><div class="text-xs text-slate-500 mb-1"><i class="fas fa-dna mr-1"></i>語源</div>' + (card.etym ? br(card.etym) : '') + etymLinkChips(card.id) + '</div>' : '') +
+       (card.syn ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed"><div class="text-xs text-slate-500 mb-1"><i class="fas fa-tags mr-1"></i>類義語グループ</div>' + br(card.syn) + '</div>' : ''))
       : '<div class="text-slate-300 mt-2">' + br(card.meaning) + '</div>';
     const html =
       '<div id="vf-modal" class="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center">' +
@@ -214,8 +214,8 @@
     const list = etymCardsFor(cardId);
     if (!list.length) return '';
     return '<div class="flex flex-wrap gap-1.5 mt-2">' + list.map(e =>
-      '<button data-etym-link="' + esc2(e.id) + '" class="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 active:scale-95 transition">' +
-        '<i class="fas fa-dna text-[9px]"></i>' + esc2((e.headword || '').split('（')[0]) +
+      '<button data-etym-link="' + esc2(e.id) + '" class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 active:scale-95 transition">' +
+        '<i class="fas fa-dna text-[11px]"></i>' + esc2((e.headword || '').split('（')[0]) +
         '<span class="font-normal">' + esc2((e.core || '').slice(0, 8)) + '</span></button>').join('') + '</div>';
   }
   window.__etymLinkChips = etymLinkChips;

@@ -55,7 +55,7 @@
         '<div><h1 class="text-2xl font-extrabold tracking-tight"><span class="text-brand">Voca</span>Forge</h1>' +
         '<p class="text-xs text-slate-400">英語語彙 超強化トレーナー</p></div>' +
         '<div class="text-right"><div class="text-2xl font-extrabold text-amber-400">' + st.streak + '<span class="text-sm">日</span></div>' +
-        '<div class="text-[10px] text-slate-400">連続学習</div></div>' +
+        '<div class="text-xs text-slate-400">連続学習</div></div>' +
       '</header>' +
 
       // 今日のおすすめ（復習優先 → 復習ゼロで新規解禁）
@@ -150,7 +150,7 @@
     return '<div class="bg-slate-900 border border-slate-800 rounded-xl py-3">' +
       '<i class="fas ' + icon + ' text-slate-500 text-xs"></i>' +
       '<div class="text-lg font-extrabold mt-0.5">' + val + '</div>' +
-      '<div class="text-[10px] text-slate-400">' + label + '</div></div>';
+      '<div class="text-xs text-slate-400">' + label + '</div></div>';
   }
 
   // ====== デッキ選択（セクション一覧） ======

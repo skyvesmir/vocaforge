@@ -150,7 +150,7 @@
         (kp.align === v ? 'bg-brand/15 border-brand/50 text-brand font-bold' : 'bg-slate-800 border-transparent text-slate-300') + '">' + label + '</button>';
       kbHtml =
         '<div class="bg-slate-900 border border-slate-800 rounded-xl px-4 mb-4 divide-y divide-slate-800">' +
-          '<div class="py-3"><p class="text-[11px] text-slate-500 leading-relaxed">押しやすい大きさは、端末や手の大きさ、持ち方で変わります。下の試し打ちで、親指で押してみながら合わせてください。この設定はこの端末だけに保存され、他の端末には同期されません。</p></div>' +
+          '<div class="py-3"><p class="text-xs text-slate-500 leading-relaxed">押しやすい大きさは、端末や手の大きさ、持ち方で変わります。下の試し打ちで、親指で押してみながら合わせてください。この設定はこの端末だけに保存され、他の端末には同期されません。</p></div>' +
           '<div class="kb-sticky py-3"><div class="text-xs text-slate-400 mb-2">試し打ち（スライダーを動かすと、ここがすぐ変わります）</div>' +
             '<div id="kb-preview" class="kb-preview">' + (window.__kbPreviewHtml ? window.__kbPreviewHtml() : '') + '</div></div>' +
           kbRange('h', 'キーの高さ', 36, 64, 2, 'px') +
@@ -184,7 +184,7 @@
           opt('target1900', 'ターゲット1900', '書籍と同じ並び・全19セクション（発音・品詞・例文つき）', '1900語') +
           opt('full', '全部バージョン', '新データベース全収録／意味カテゴリ別 全53セクション（発音・品詞・例文つき）', '6560語') +
           opt('leap', 'Leap', 'Leap収録語の並び・全23セクション（発音・品詞・例文つき）', '2297語') +
-          '<p class="text-[11px] text-slate-500 leading-relaxed px-1">同じ単語の学習進捗はすべてのバージョンで共有されます。切替はいつでも可能です。</p>' +
+          '<p class="text-xs text-slate-500 leading-relaxed px-1">同じ単語の学習進捗はすべてのバージョンで共有されます。切替はいつでも可能です。</p>' +
         '</div>';
       })(), false) +
 
@@ -201,7 +201,7 @@
         return '<div class="bg-slate-900 border border-slate-800 rounded-xl p-3 mb-4 space-y-2">' +
           opt('target1000', 'ターゲット1000', '書籍と同じ並び・Part 1〜5構成（補足・例文つき）', '1000熟語') +
           opt('full', '全部バージョン', '新データベース全収録／意味カテゴリ別 全47セクション（補足・例文つき）', '2606熟語') +
-          '<p class="text-[11px] text-slate-500 leading-relaxed px-1">同じ熟語の学習進捗は両バージョンで共有されます。切替はいつでも可能です。</p>' +
+          '<p class="text-xs text-slate-500 leading-relaxed px-1">同じ熟語の学習進捗は両バージョンで共有されます。切替はいつでも可能です。</p>' +
         '</div>';
       })(), false) +
 
@@ -230,7 +230,7 @@
         toggle('fmt-mc-ej', '選択：英 → 日', s.formats['mc-ej'], '英語を見て意味を選ぶ（認識）※新規カード用') +
         toggle('fmt-mc-je', '選択：日 → 英', s.formats['mc-je'], '日本語を見て英語を選ぶ ※新規カード用') +
         toggle('fmt-cloze', '記入：例文穴埋め', s.formats['cloze'] !== false, '例文の空欄に入る語をタイプ（文脈想起）※復習カードの一部に出題') +
-        '<div class="py-3"><p class="text-[11px] text-slate-500 leading-relaxed">未学習カードは上記の選択式から出題され、復習カードは記入式（日本語→英語タイプ／例文穴埋め）で出題されます（能動的想起の強制）。</p></div>' +
+        '<div class="py-3"><p class="text-xs text-slate-500 leading-relaxed">未学習カードは上記の選択式から出題され、復習カードは記入式（日本語→英語タイプ／例文穴埋め）で出題されます（能動的想起の強制）。</p></div>' +
       '</div>', true) +
 
       sec('behavior', '学習動作', '<div class="bg-slate-900 border border-slate-800 rounded-xl px-4 mb-4 divide-y divide-slate-800">' +
