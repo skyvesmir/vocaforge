@@ -137,9 +137,9 @@
         '<span class="vf-karo-paper w-16 h-16 shrink-0"><img src="' + stageImg(g.n) + '" alt="" loading="lazy" draggable="false"></span>' +
         '<span class="min-w-0 flex-1">' +
           '<span class="flex items-baseline gap-2"><span class="font-bold text-sm">カロ</span>' +
-          '<span class="text-[11px] text-slate-400">段階 ' + g.n + '/5 ・ ' + esc(g.cur.name) + '</span></span>' +
+          '<span class="text-xs text-slate-400">段階 ' + g.n + '/5 ・ ' + esc(g.cur.name) + '</span></span>' +
           '<span class="block mt-1.5 h-1.5 bg-slate-800 rounded-full overflow-hidden"><span class="block h-full bg-brand" style="width:' + Math.round(g.ratio * 100) + '%"></span></span>' +
-          '<span class="block text-[11px] text-slate-400 mt-1">' +
+          '<span class="block text-xs text-slate-400 mt-1">' +
             (g.next ? '次の段階まで あと ' + g.remain + '語' : '最終段階です') + '</span>' +
         '</span>' +
         '<i class="fas fa-chevron-right text-slate-500 text-xs"></i></button>';
@@ -152,8 +152,8 @@
       return '<div class="flex-1 text-center">' +
         (reached
           ? '<span class="vf-karo-paper w-full h-12 ' + (st.n === g.n ? 'vf-karo-paper-now' : '') + '"><img src="' + stageImg(st.n) + '" alt="段階' + st.n + '" loading="lazy" draggable="false"></span>'
-          : '<span class="vf-karo-paper vf-karo-paper-lock w-full h-12"><i class="fas fa-lock text-[11px]"></i></span>') +
-        '<div class="text-[10px] mt-1 ' + (reached ? 'text-slate-300' : 'text-slate-500') + '">' + st.at + '語</div></div>';
+          : '<span class="vf-karo-paper vf-karo-paper-lock w-full h-12"><i class="fas fa-lock text-xs"></i></span>') +
+        '<div class="text-xs mt-1 ' + (reached ? 'text-slate-300' : 'text-slate-500') + '">' + st.at + '語</div></div>';
     }).join('') + '</div>';
   }
 

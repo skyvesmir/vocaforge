@@ -122,7 +122,7 @@
     const tag = card.deck === 'words' ? '英単語' : card.deck === 'phrases' ? '英熟語' : (VF.catLabel(card.sub) + '・' + (card.themeGroup || ''));
     const tagIcon = card.deck === 'words' ? 'fa-font' : card.deck === 'phrases' ? 'fa-link' : 'fa-tag';
     const tagColor = card.deck === 'words' ? 'bg-sky-500/20 text-sky-300 border-sky-500/40' : card.deck === 'phrases' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40';
-    const fmtBadge = '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">' + q.questionLabel + '</span>';
+    const fmtBadge = '<span class="text-xs font-bold px-3 py-1 rounded-full bg-slate-800 text-slate-300">' + q.questionLabel + '</span>';
     // 英単語/英熟語タグ：問題文の直下に大きめに表示（わかりやすく）
     const deckBadge = '<div class="flex justify-center mt-3"><span class="inline-flex items-center gap-1.5 text-sm font-bold px-3.5 py-1 rounded-full border ' + tagColor + '"><i class="fas ' + tagIcon + ' text-xs"></i>' + tag + '</span></div>';
 
@@ -132,7 +132,7 @@
     let body;
     if (q.format === 'cloze') {
       body =
-        '<div class="text-center mb-6"><div class="text-xs text-slate-400 mb-2">例文の空欄に入る英語は？</div>' +
+        '<div class="text-center mb-6">' +
         '<div class="text-xl font-bold leading-relaxed text-left bg-slate-900 border border-slate-800 rounded-xl px-4 py-4">' + br(q.prompt) + '</div>' +
         (q.promptJa ? '<div class="text-sm text-slate-400 mt-3 text-left px-1"><i class="fas fa-language mr-1.5"></i>' + br(q.promptJa) + '</div>' : '') +
         (q.formNote ? '<div class="text-xs text-amber-400 mt-2 text-left px-1"><i class="fas fa-pen mr-1.5"></i>形に注意: ' + esc(q.formNote) + '</div>' : '') +
@@ -141,7 +141,7 @@
         typeControls('空欄の英語を入力…', osk);
     } else if (q.format === 'type-je') {
       body =
-        '<div class="text-center mb-6"><div class="text-xs text-slate-400 mb-2">この意味の英語は？</div>' +
+        '<div class="text-center mb-6">' +
         '<div class="text-2xl font-bold leading-relaxed">' + br(q.prompt) + '</div>' +
         (q.sub ? '<div class="text-xs text-slate-400 mt-2"><i class="fas fa-lightbulb mr-1"></i>' + esc(q.sub) + '</div>' : '') +
         deckBadge +
@@ -155,8 +155,7 @@
         '<button data-opt="' + i + '" class="opt w-full text-left bg-slate-900 hover:bg-slate-800 border-2 border-slate-800 rounded-xl px-4 py-3.5 font-medium transition active:scale-[0.99]">' +
         '<span class="text-slate-500 mr-2">' + 'ABCD'[i] + '.</span>' + esc(o.t) + '</button>').join('');
       body =
-        '<div class="text-center mb-6"><div class="text-xs text-slate-400 mb-2">' +
-          (q.format === 'mc-ej' ? 'この英語の意味は？' : 'この意味の英語は？') + '</div>' + promptBig + deckBadge + '</div>' +
+        '<div class="text-center mb-6">' + promptBig + deckBadge + '</div>' +
         '<div class="space-y-2.5">' + opts + '</div>';
     }
 
@@ -525,10 +524,10 @@
     const isDrill = s.deck === 'weak';
     const gradeBtn = (g, label, color) =>
       '<button data-grade="' + g + '" class="flex-1 ' + color + ' rounded-xl py-3 font-bold text-sm active:scale-95 transition">' +
-      label + (isDrill ? '' : '<span class="block text-[10px] font-normal opacity-80 mt-0.5">' + fmtIvl(pv[g]) + '</span>') + '</button>';
+      label + (isDrill ? '' : '<span class="block text-xs font-normal opacity-80 mt-0.5">' + fmtIvl(pv[g]) + '</span>') + '</button>';
 
     const gradeNote = isDrill
-      ? '手応えは？<span class="block text-[10px] text-slate-500 mt-0.5">ここでの正解は復習予定を変えません。次の通常復習で、時間を空けて確かめます。</span>'
+      ? '手応えは？<span class="block text-xs text-slate-500 mt-0.5">ここでの正解は復習予定を変えません。次の通常復習で、時間を空けて確かめます。</span>'
       : '手応えは？（次回の復習間隔が変わります）';
     const grading =
       '<div class="mt-5"><div class="text-xs text-slate-400 text-center mb-2">' + gradeNote + '</div>' +
@@ -661,7 +660,7 @@
       '<div id="etym-modal" class="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4">' +
         '<div class="bg-slate-900 w-full max-w-xl rounded-t-3xl sm:rounded-3xl border border-slate-800 max-h-[85vh] overflow-y-auto">' +
           '<div class="sticky top-0 bg-slate-900 px-5 py-4 border-b border-slate-800 flex items-center justify-between">' +
-            '<div><span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">' + VF.catLabel(e.category) + '</span> ' +
+            '<div><span class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300">' + VF.catLabel(e.category) + '</span> ' +
             '<span class="font-extrabold text-lg ml-1">' + esc((e.variants||e.headword).replace(/`/g,'')) + '</span></div>' +
             '<button id="close-modal" class="vf-iconbtn vf-iconbtn-end text-slate-400" aria-label="閉じる"><i class="fas fa-xmark text-xl" aria-hidden="true"></i></button></div>' +
           '<div class="px-5 py-4 space-y-3 text-sm">' +

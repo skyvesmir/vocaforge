@@ -188,30 +188,30 @@
     // （学習科学ガイド：想起のあとに文脈・用例を与えると記憶の手がかりが増える）
     const fullBack = (FC.flipped && card.full) ?
       ((card.ipa ? '<div class="mt-2 text-sm text-slate-400">' + br(card.ipa) +
-          (card.pos ? ' <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 ml-1">' + esc(card.pos) + '</span>' : '') + '</div>' : '') +
+          (card.pos ? ' <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 ml-1">' + esc(card.pos) + '</span>' : '') + '</div>' : '') +
        (card.example ? '<div class="mt-4 text-left bg-slate-800/50 rounded-xl p-3 text-xs leading-relaxed">' +
-          '<div class="text-[10px] text-slate-500 mb-1"><i class="fas fa-quote-left mr-1"></i>例文</div>' +
+          '<div class="text-xs text-slate-500 mb-1"><i class="fas fa-quote-left mr-1"></i>例文</div>' +
           '<div class="text-slate-200">' + br(card.example) + '</div>' +
           (card.exampleJa ? '<div class="text-slate-400 mt-1.5">' + br(card.exampleJa) + '</div>' : '') + '</div>' : '') +
-       (card.note ? '<div class="mt-2 text-left bg-slate-800/50 rounded-xl p-3 text-[11px] text-slate-300 leading-relaxed">' +
-          '<div class="text-[10px] text-slate-500 mb-1"><i class="fas fa-circle-info mr-1"></i>補足</div>' + br(card.note) + '</div>' : ''))
+       (card.note ? '<div class="mt-2 text-left bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed">' +
+          '<div class="text-xs text-slate-500 mb-1"><i class="fas fa-circle-info mr-1"></i>補足</div>' + br(card.note) + '</div>' : ''))
       : '';
     const cardFace = !FC.flipped
       ? '<div class="text-center">' +
-          '<div class="text-[11px] text-slate-500 mb-3 uppercase tracking-wider">' + (FC.front==='term'?'英語':'意味') + '</div>' +
+          '<div class="text-xs text-slate-500 mb-3 uppercase tracking-wider">' + (FC.front==='term'?'英語':'意味') + '</div>' +
           '<div class="' + (frontBig ? 'text-4xl' : 'text-2xl') + ' font-extrabold leading-snug">' + (FC.front==='term' ? esc(frontText) : br(frontText)) + '</div>' +
           '<div class="mt-6 text-xs text-slate-500"><i class="fas fa-hand-pointer mr-1"></i>タップして答えを見る</div></div>'
       : '<div class="text-center w-full">' +
-          '<div class="text-[11px] text-slate-500 mb-2 uppercase tracking-wider">' + (FC.front==='term'?'意味':'英語') + '</div>' +
+          '<div class="text-xs text-slate-500 mb-2 uppercase tracking-wider">' + (FC.front==='term'?'意味':'英語') + '</div>' +
           '<div class="' + (!frontBig ? 'text-3xl font-extrabold' : 'text-xl font-bold') + ' leading-relaxed">' + (FC.front==='term' ? br(backText) : esc(backText)) + '</div>' +
           fullBack +
           '<div class="mt-4 pt-4 border-t border-slate-800 text-sm text-slate-400">' + (FC.front==='term' ? esc(frontText) : br(frontText)) + '</div>' +
           etymHint + '</div>';
 
     const cardBox =
-      '<div id="fc-card" class="relative bg-slate-900 border-2 ' + (FC.flipped ? 'border-amber-500/40' : 'border-slate-800') + ' rounded-3xl px-6 min-h-[300px] max-h-[62vh] overflow-y-auto flex items-center justify-center cursor-pointer select-none active:scale-[0.99] transition" style="padding-top:2rem;padding-bottom:2rem">' +
+      '<div id="fc-card" class="relative bg-slate-900 border-2 ' + (FC.flipped ? 'border-amber-500/40' : 'border-slate-800') + ' rounded-3xl px-6 vf-fc-card overflow-y-auto flex items-center justify-center cursor-pointer select-none active:scale-[0.99] transition" style="padding-top:2rem;padding-bottom:2rem">' +
         cardFace +
-        (learned ? '<span class="absolute top-3 right-3 text-[10px] px-2 py-0.5 rounded-full ' + (st.stability>=21?'bg-emerald-500/20 text-emerald-300':'bg-sky-500/20 text-sky-300') + '">' + (st.stability>=21?'成熟':'学習中') + '</span>' : '') +
+        (learned ? '<span class="absolute top-3 right-3 text-[11px] px-2 py-0.5 rounded-full ' + (st.stability>=21?'bg-emerald-500/20 text-emerald-300':'bg-sky-500/20 text-sky-300') + '">' + (st.stability>=21?'成熟':'学習中') + '</span>' : '') +
       '</div>';
 
     const controls =
@@ -220,10 +220,10 @@
         '<button id="fc-flip" class="flex-[1.4] bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl py-3.5">' + (FC.flipped ? '<i class="fas fa-rotate-left mr-1"></i>戻す' : '<i class="fas fa-sync-alt mr-1"></i>めくる') + '</button>' +
         '<button id="fc-next" class="flex-1 bg-slate-800 text-slate-200 font-bold rounded-xl py-3.5">' + (FC.idx===total-1?'完了':'次') + '<i class="fas fa-chevron-right ml-1"></i></button>' +
       '</div>' +
-      '<div class="text-center text-[11px] text-slate-500 mt-3">← → キーで移動 ・ スペース/Enterでめくる</div>';
+      '<div class="text-center text-xs text-slate-500 mt-3">← → キーで移動 ・ スペース/Enterでめくる</div>';
 
     app.innerHTML = head +
-      '<div class="max-w-xl mx-auto px-4 pt-3 pb-10">' + toolbar + cardBox + controls + '</div>';
+      '<div class="max-w-xl mx-auto px-4 pt-3 pb-10 vf-fc-wrap">' + toolbar + cardBox + controls + '</div>';
     bindCard(card);
   }
 

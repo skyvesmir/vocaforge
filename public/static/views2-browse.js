@@ -24,13 +24,13 @@
     const rows = shown.map(c => {
       const s = states[c.id];
       const badge = !s || s.state === 'new'
-        ? '<span class="text-[9px] text-slate-500">未</span>'
-        : (s.stability >= 21 ? '<span class="text-[9px] text-emerald-400">成熟</span>'
-          : '<span class="text-[9px] text-sky-400">学習中</span>');
+        ? '<span class="text-[11px] text-slate-500">未</span>'
+        : (s.stability >= 21 ? '<span class="text-[11px] text-emerald-400">成熟</span>'
+          : '<span class="text-[11px] text-sky-400">学習中</span>');
       // 全部バージョン: 発音記号・品詞も1行に表示（<br>は行内では中黒に）
       const meta = c.full ?
-        '<span class="text-[10px] text-slate-500 ml-1.5">' + esc((c.ipa || '').split('<br>')[0]) + '</span>' +
-        (c.pos ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 ml-1">' + esc(c.pos) + '</span>' : '')
+        '<span class="text-xs text-slate-500 ml-1.5">' + esc((c.ipa || '').split('<br>')[0]) + '</span>' +
+        (c.pos ? '<span class="text-[11px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 ml-1">' + esc(c.pos) + '</span>' : '')
         : '';
       const meaning1 = (c.meaning || '').replace(/<br\s*\/?>/gi, ' ／ ');
       return '<button data-detail="' + c.id + '" data-deck="' + d + '" class="w-full text-left flex items-center gap-3 px-3 py-2.5 hover:bg-slate-800 border-b border-slate-800/60">' +
