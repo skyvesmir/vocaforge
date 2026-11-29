@@ -375,7 +375,7 @@ html.light {
   transition: background-color .06s ease, transform .06s ease;
 }
 #vf-kb .kb-key.is-down .kb-face { background: var(--kb-key-down); transform: scale(0.94); }
-#vf-kb .kb-primary .kb-face { background: #6366f1; border-color: transparent; color: #fff; font-size: 15px; }
+#vf-kb .kb-primary .kb-face { background: #6063ef; border-color: transparent; color: #fff; font-size: 15px; }
 #vf-kb .kb-primary.is-down .kb-face { background: #4f46e5; }
 /* 横向きなど縦が狭い画面ではキーを低くする */
 @media (max-height: 480px) {
@@ -608,4 +608,43 @@ button, a, summary, select, label, input[type="checkbox"] { touch-action: manipu
 }
 @media (prefers-reduced-motion: reduce) {
   .vf-karo-corner .vf-karo-btn { transition: none; }
+}
+
+
+/* ============================================================
+   個性・動き・軽さ（優先度3）
+   ============================================================ */
+
+/* 熱（焼き入れ）の差し色。カロの絵の赤（尾の先）と青（鋼）から取る。
+   使うのは「熱」を表す所だけ（連続学習の炎、カロの成長バー、完了画面のカロの縁） */
+:root, html.dark {
+  --c-ember: #ff7a5c; --ember-glow: rgba(255, 106, 72, 0.38);
+  --heat-from: #4f8fb3; --heat-to: #ff6a4d;
+}
+html.light {
+  --c-ember: #b3261e; --ember-glow: rgba(224, 69, 58, 0.30);
+  --heat-from: #2f7ba0; --heat-to: #d9382a;
+}
+.vf-ember { color: var(--c-ember); }
+.vf-heat-bar { background: linear-gradient(90deg, var(--heat-from), var(--heat-to)) !important; }
+.vf-ember-ring {
+  border-radius: 28px;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08), 0 0 0 2px var(--c-ember), 0 10px 34px -6px var(--ember-glow);
+  animation: pop .55s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+
+/* ロゴの「Voca」: ダークでは紺の光の上に載るので、少し明るくして 3:1 以上にする */
+html.dark .vf-logo-voca { color: #8084f7; }
+
+/* キーボード操作の目印（ボタン・リンク・開閉見出しに、見えるフォーカス枠）。:where で優先度を最小にして、個別に決めた枠（×ボタンなど）を邪魔しない */
+:where(button, a, summary, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--c-indigo); outline-offset: 2px;
+}
+
+/* 「動きを減らす」設定のとき: すべてのアニメーションと動きの遷移を実質止める（色の変化は残る） */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+  }
 }

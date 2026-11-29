@@ -52,9 +52,11 @@
 
     return '<div class="max-w-xl mx-auto pb-24 px-4 pt-6">' +
       '<header class="flex items-center justify-between mb-5">' +
-        '<div><h1 class="text-2xl font-extrabold tracking-tight"><span class="text-brand">Voca</span>Forge</h1>' +
+        '<div><h1 class="text-2xl font-extrabold tracking-tight"><span class="text-brand vf-logo-voca">Voca</span>Forge</h1>' +
         '<p class="text-xs text-slate-400">英語語彙 超強化トレーナー</p></div>' +
-        '<div class="text-right"><div class="text-2xl font-extrabold text-amber-400">' + st.streak + '<span class="text-sm">日</span></div>' +
+        '<div class="text-right"><div class="text-2xl font-extrabold text-amber-400">' +
+          (st.streak > 0 ? '<i class="fas fa-fire vf-ember text-xl mr-1.5 align-[-1px]" aria-hidden="true"></i>' : '') +
+          st.streak + '<span class="text-sm">日</span></div>' +
         '<div class="text-xs text-slate-400">連続学習</div></div>' +
       '</header>' +
 

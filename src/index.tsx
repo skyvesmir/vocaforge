@@ -77,7 +77,7 @@ app.get('/', (c) => {
     tailwind.config = {
       darkMode: 'class',
       theme: { extend: {
-        colors: { brand: { DEFAULT:'#6366f1', dark:'#4f46e5' } },
+        colors: { brand: { DEFAULT:'#6063ef', dark:'#4f46e5' } },
         fontFamily: { sans: ['Inter','Noto Sans JP','sans-serif'] }
       }}
     }
