@@ -13,6 +13,8 @@ const oi = argv.indexOf('--out');
 const OUTROOT = require('path').resolve(oi >= 0 ? argv[oi + 1] : (process.env.SHOT_OUT || SP + '/shots'));
 if (oi >= 0) argv.splice(oi, 2);
 const PORT = process.env.VF_PORT || '5199';
+// 撮影で使う書体（Google Fonts の代わりに、手元の @fontsource から出す）。書体を変えたら d2/fonts.json に足す（README）。
+const FONTS = (() => { try { return JSON.parse(fs.readFileSync(SP + '/fonts.json', 'utf8')); } catch (e) { return [['inter', [400, 600, 800]], ['noto-sans-jp', [400, 500, 700]]]; } })();
 // 一部の画面だけ撮り直す: ONLY='^(01|04)-' node d2/shoot.cjs dark m400 --out ...（画面名の正規表現。実測は、既存の meas/*.json に足される）
 const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 if (!process.env.NO_TW) { try { execFileSync('node', [SP + '/build-tw.cjs'], { stdio: 'pipe' }); } catch (e) { console.error('tw.css を作れなかった（古い tw.css があればそれを使う）:', String(e.stderr || e.message).slice(0, 200)); } }
@@ -47,7 +49,7 @@ const meas = { tag, vp: VP, dpr: DPR, shots: {}, notes: {} };
   });
   await page.route(/fonts\.googleapis\.com/, r => {
     let css = '';
-    for (const [pkg, ws] of [['inter', [400, 600, 800]], ['noto-sans-jp', [400, 500, 700]]])
+    for (const [pkg, ws] of FONTS)
       for (const w of ws) css += fs.readFileSync(`${NM}/@fontsource/${pkg}/${w}.css`, 'utf8').replace(/url\(\.\/files\//g, `url(/__f/${pkg}/`);
     r.fulfill({ contentType: 'text/css', body: css });
   });
