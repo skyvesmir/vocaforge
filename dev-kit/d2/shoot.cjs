@@ -13,6 +13,8 @@ const oi = argv.indexOf('--out');
 const OUTROOT = require('path').resolve(oi >= 0 ? argv[oi + 1] : (process.env.SHOT_OUT || SP + '/shots'));
 if (oi >= 0) argv.splice(oi, 2);
 const PORT = process.env.VF_PORT || '5199';
+// 一部の画面だけ撮り直す: ONLY='^(01|04)-' node d2/shoot.cjs dark m400 --out ...（画面名の正規表現。実測は、既存の meas/*.json に足される）
+const ONLY = process.env.ONLY ? new RegExp(process.env.ONLY) : null;
 if (!process.env.NO_TW) { try { execFileSync('node', [SP + '/build-tw.cjs'], { stdio: 'pipe' }); } catch (e) { console.error('tw.css を作れなかった（古い tw.css があればそれを使う）:', String(e.stderr || e.message).slice(0, 200)); } }
 const theme = argv[0] || 'dark';
 const mode = argv[1] || 'm400';
@@ -128,6 +130,7 @@ const meas = { tag, vp: VP, dpr: DPR, shots: {}, notes: {} };
   });
   const shotN = {};
   const shot = async (name, opt = {}) => {
+    if (ONLY && !ONLY.test(name)) return; // ONLY に合わない画面は撮らない（画面の移動は、そのまま進む）
     await wait(opt.wait || 450);
     const file = `${OUT}/${name}.png`;
     await page.screenshot({ path: file, timeout: 90000 }); // 重いガラス表現は、ソフトウェア描画だと数秒かかる
@@ -227,7 +230,11 @@ const meas = { tag, vp: VP, dpr: DPR, shots: {}, notes: {} };
   await go('feedback'); await shot('18-feedback');
 
   meas.errors = errs;
-  fs.writeFileSync(`${OUTROOT}/meas/${tag}.json`, JSON.stringify(meas));
+  const measFile = `${OUTROOT}/meas/${tag}.json`;
+  if (ONLY && fs.existsSync(measFile)) { // 撮り直した分だけ差し替える
+    try { const old = JSON.parse(fs.readFileSync(measFile, 'utf8')); meas.shots = { ...old.shots, ...meas.shots }; meas.notes = { ...old.notes, ...meas.notes }; } catch (e) { /* 壊れていたら上書き */ }
+  }
+  fs.writeFileSync(measFile, JSON.stringify(meas));
   console.log(tag, 'shots:', Object.keys(meas.shots).length, 'fails:', JSON.stringify(Object.keys(meas.notes).filter(k => k.startsWith('fail-')).map(k => k + '=' + meas.notes[k])), 'errors:', JSON.stringify(errs.slice(0, 3)));
   await browser.close();
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
