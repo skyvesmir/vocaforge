@@ -1,0 +1,1603 @@
+{
+ "version": 1,
+ "about": "語源リンクの既知の判定例（開発用）。must=必ず含まれる、must_any=各組のうち1つ以上が含まれる、must_not=含まれてはいけない。word_id は words_full.json の id。根拠は note（カードの定義・代表語・語源の通説）。例外処理をこの語に合わせて書かない（過学習）。実装の正しさは、ここに無い語でも成り立つこと。",
+ "id_prefix": "k",
+ "cases": [
+  {
+   "id": "k001",
+   "term": "unknown",
+   "word_id": "w-492",
+   "group": "un-否定",
+   "must": [
+    "Pref-003"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-053"
+   ],
+   "note": "un-（ゲルマン系・否定）+語幹。uni- ではない"
+  },
+  {
+   "id": "k002",
+   "term": "unusual",
+   "word_id": "wf-266",
+   "group": "un-否定",
+   "must": [
+    "Pref-003"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-053"
+   ],
+   "note": "un-（ゲルマン系・否定）+語幹。uni- ではない"
+  },
+  {
+   "id": "k003",
+   "term": "unfamiliar",
+   "word_id": "w-787",
+   "group": "un-否定",
+   "must": [
+    "Pref-003"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-053"
+   ],
+   "note": "un-（ゲルマン系・否定）+語幹。uni- ではない"
+  },
+  {
+   "id": "k004",
+   "term": "unstable",
+   "word_id": "wf-3671",
+   "group": "un-否定",
+   "must": [
+    "Pref-003"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-053"
+   ],
+   "note": "un-（ゲルマン系・否定）+語幹。uni- ではない"
+  },
+  {
+   "id": "k005",
+   "term": "uneven",
+   "word_id": "wf-3325",
+   "group": "un-否定",
+   "must": [
+    "Pref-003"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-053"
+   ],
+   "note": "un-（ゲルマン系・否定）+語幹。uni- ではない"
+  },
+  {
+   "id": "k006",
+   "term": "unfold",
+   "word_id": "w-1538",
+   "group": "un-逆転",
+   "must": [
+    "Pref-003"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-053"
+   ],
+   "note": "un-（動作の逆転）+ fold"
+  },
+  {
+   "id": "k007",
+   "term": "unconscious",
+   "word_id": "wf-3699",
+   "group": "un-否定",
+   "must": [
+    "Pref-003"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-053"
+   ],
+   "note": "un- + conscious"
+  },
+  {
+   "id": "k008",
+   "term": "uncertain",
+   "word_id": "wf-3456",
+   "group": "un-否定",
+   "must": [
+    "Pref-003"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-053",
+    "Root-017"
+   ],
+   "note": "un- + certain。ten-/tain-（保つ）ではない"
+  },
+  {
+   "id": "k009",
+   "term": "unique",
+   "word_id": "wf-826",
+   "group": "uni-",
+   "must": [
+    "Pref-053"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-003"
+   ],
+   "note": "uni-（一つ）。否定の un- ではない（uni- の後は子音）"
+  },
+  {
+   "id": "k010",
+   "term": "unify",
+   "word_id": "w-1738",
+   "group": "uni-",
+   "must": [
+    "Pref-053"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-003"
+   ],
+   "note": "uni-（一つ）。否定の un- ではない（uni- の後は子音）"
+  },
+  {
+   "id": "k011",
+   "term": "unite",
+   "word_id": "w-215",
+   "group": "uni-",
+   "must": [
+    "Pref-053"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-003"
+   ],
+   "note": "uni-（一つ）。否定の un- ではない（uni- の後は子音）"
+  },
+  {
+   "id": "k012",
+   "term": "unit",
+   "word_id": "wf-1298",
+   "group": "uni-",
+   "must": [
+    "Pref-053"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-003"
+   ],
+   "note": "uni-（一つ）。否定の un- ではない（uni- の後は子音）"
+  },
+  {
+   "id": "k013",
+   "term": "unity",
+   "word_id": "wf-2730",
+   "group": "uni-",
+   "must": [
+    "Pref-053"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-003"
+   ],
+   "note": "uni-（一つ）。否定の un- ではない（uni- の後は子音）"
+  },
+  {
+   "id": "k014",
+   "term": "union",
+   "word_id": "wf-1099",
+   "group": "uni-",
+   "must": [
+    "Pref-053"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-003"
+   ],
+   "note": "uni-（一つ）。否定の un- ではない（uni- の後は子音）"
+  },
+  {
+   "id": "k015",
+   "term": "unison",
+   "word_id": "wf-3863",
+   "group": "uni-",
+   "must": [
+    "Pref-053"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-003"
+   ],
+   "note": "uni-（一つ）。否定の un- ではない（uni- の後は子音）"
+  },
+  {
+   "id": "k016",
+   "term": "unanimous",
+   "word_id": "wf-2266",
+   "group": "uni-",
+   "must": [
+    "Pref-053"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-003"
+   ],
+   "note": "uni-（一つ）。否定の un- ではない（uni- の後は子音）"
+  },
+  {
+   "id": "k017",
+   "term": "unilateral",
+   "word_id": "wf-5114",
+   "group": "uni-",
+   "must": [
+    "Pref-053"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-003"
+   ],
+   "note": "uni-（一つ）。否定の un- ではない（uni- の後は子音）"
+  },
+  {
+   "id": "k018",
+   "term": "uniform",
+   "word_id": "wf-172",
+   "group": "uni-",
+   "must": [
+    "Pref-053"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-003"
+   ],
+   "note": "uni-（一つ）。否定の un- ではない（uni- の後は子音）"
+  },
+  {
+   "id": "k019",
+   "term": "universe",
+   "word_id": "wf-2365",
+   "group": "uni-",
+   "must": [
+    "Pref-053",
+    "Root-021"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-003"
+   ],
+   "note": "uni-（一つ）+ vers-（回す）"
+  },
+  {
+   "id": "k020",
+   "term": "improbable",
+   "word_id": "wf-5127",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k021",
+   "term": "inactive",
+   "word_id": "wf-3340",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k022",
+   "term": "inaccurate",
+   "word_id": "wf-3453",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k023",
+   "term": "independent",
+   "word_id": "w-295",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k024",
+   "term": "inevitable",
+   "word_id": "w-896",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k025",
+   "term": "insane",
+   "word_id": "wf-1265",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k026",
+   "term": "illegal",
+   "word_id": "wf-3013",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k027",
+   "term": "irregular",
+   "word_id": "wf-2901",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k028",
+   "term": "irrational",
+   "word_id": "wf-3376",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k029",
+   "term": "irresponsible",
+   "word_id": "wf-3536",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k030",
+   "term": "imbalance",
+   "word_id": "wf-3307",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k031",
+   "term": "immeasurable",
+   "word_id": "wf-3337",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k032",
+   "term": "inadequate",
+   "word_id": "wf-3454",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k033",
+   "term": "intolerance",
+   "word_id": "wf-4299",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k034",
+   "term": "innumerable",
+   "word_id": "wf-2616",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k035",
+   "term": "impractical",
+   "word_id": "wf-3203",
+   "group": "in-否定",
+   "must": [
+    "Pref-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "否定の in-¹（im-/il-/ir- を含む）。中へ（in-²）でも英語 in-³ でもない"
+  },
+  {
+   "id": "k036",
+   "term": "informal",
+   "word_id": "w-982",
+   "group": "in-否定",
+   "must": [
+    "Pref-004",
+    "Root-086"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "in-¹（否定）+ form- + -al。語根だけでなく接頭辞も"
+  },
+  {
+   "id": "k037",
+   "term": "include",
+   "word_id": "w-6",
+   "group": "in-中へ",
+   "must": [
+    "Pref-005"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-094"
+   ],
+   "note": "「中へ」の in-²（ラテン語）。否定ではない"
+  },
+  {
+   "id": "k038",
+   "term": "invade",
+   "word_id": "w-1508",
+   "group": "in-中へ",
+   "must": [
+    "Pref-005"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-094"
+   ],
+   "note": "「中へ」の in-²（ラテン語）。否定ではない"
+  },
+  {
+   "id": "k039",
+   "term": "immerse",
+   "word_id": "wf-1953",
+   "group": "in-中へ",
+   "must": [
+    "Pref-005"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-094"
+   ],
+   "note": "「中へ」の in-²（ラテン語）。否定ではない"
+  },
+  {
+   "id": "k040",
+   "term": "imbue",
+   "word_id": "wf-5830",
+   "group": "in-中へ",
+   "must": [
+    "Pref-005"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-094"
+   ],
+   "note": "「中へ」の in-²（ラテン語）。否定ではない"
+  },
+  {
+   "id": "k041",
+   "term": "insert",
+   "word_id": "w-1607",
+   "group": "in-中へ",
+   "must": [
+    "Pref-005"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-094"
+   ],
+   "note": "「中へ」の in-²（ラテン語）。否定ではない"
+  },
+  {
+   "id": "k042",
+   "term": "invest",
+   "word_id": "w-616",
+   "group": "in-中へ",
+   "must": [
+    "Pref-005"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-094"
+   ],
+   "note": "「中へ」の in-²（ラテン語）。否定ではない"
+  },
+  {
+   "id": "k043",
+   "term": "inhabit",
+   "word_id": "w-1418",
+   "group": "in-中へ",
+   "must": [
+    "Pref-005"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-094"
+   ],
+   "note": "「中へ」の in-²（ラテン語）。否定ではない"
+  },
+  {
+   "id": "k044",
+   "term": "immigrate",
+   "word_id": "wf-2662",
+   "group": "in-中へ",
+   "must": [
+    "Pref-005"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-094"
+   ],
+   "note": "「中へ」の in-²（ラテン語）。否定ではない"
+  },
+  {
+   "id": "k045",
+   "term": "inhale",
+   "word_id": "wf-3292",
+   "group": "in-中へ",
+   "must": [
+    "Pref-005"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-094"
+   ],
+   "note": "「中へ」の in-²（ラテン語）。否定ではない"
+  },
+  {
+   "id": "k046",
+   "term": "incorporate",
+   "word_id": "w-1240",
+   "group": "in-中へ",
+   "must": [
+    "Pref-005"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-094"
+   ],
+   "note": "「中へ」の in-²（ラテン語）。否定ではない"
+  },
+  {
+   "id": "k047",
+   "term": "income",
+   "word_id": "w-171",
+   "group": "in-英語",
+   "must": [
+    "Pref-094"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-004"
+   ],
+   "note": "英語起源の in-³（income, insight など）"
+  },
+  {
+   "id": "k048",
+   "term": "insight",
+   "word_id": "w-541",
+   "group": "in-英語",
+   "must": [
+    "Pref-094"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-004"
+   ],
+   "note": "英語起源の in-³（income, insight など）"
+  },
+  {
+   "id": "k049",
+   "term": "image",
+   "word_id": "w-152",
+   "group": "in-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "綴りが in-/im-/ir- で始まるだけで、接頭辞ではない"
+  },
+  {
+   "id": "k050",
+   "term": "imagine",
+   "word_id": "w-105",
+   "group": "in-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "綴りが in-/im-/ir- で始まるだけで、接頭辞ではない"
+  },
+  {
+   "id": "k051",
+   "term": "imaginary",
+   "word_id": "wf-2459",
+   "group": "in-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "綴りが in-/im-/ir- で始まるだけで、接頭辞ではない"
+  },
+  {
+   "id": "k052",
+   "term": "iris",
+   "word_id": "wf-5425",
+   "group": "in-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "綴りが in-/im-/ir- で始まるだけで、接頭辞ではない"
+  },
+  {
+   "id": "k053",
+   "term": "irony",
+   "word_id": "w-1668",
+   "group": "in-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "綴りが in-/im-/ir- で始まるだけで、接頭辞ではない"
+  },
+  {
+   "id": "k054",
+   "term": "ironic",
+   "word_id": "wf-3533",
+   "group": "in-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "綴りが in-/im-/ir- で始まるだけで、接頭辞ではない"
+  },
+  {
+   "id": "k055",
+   "term": "irate",
+   "word_id": "wf-4508",
+   "group": "in-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "綴りが in-/im-/ir- で始まるだけで、接頭辞ではない"
+  },
+  {
+   "id": "k056",
+   "term": "irksome",
+   "word_id": "wf-6089",
+   "group": "in-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-004",
+    "Pref-005",
+    "Pref-094"
+   ],
+   "note": "綴りが in-/im-/ir- で始まるだけで、接頭辞ではない"
+  },
+  {
+   "id": "k057",
+   "term": "illustrate",
+   "word_id": "w-619",
+   "group": "il-ir-でない",
+   "must": [
+    "Root-126"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-004"
+   ],
+   "note": "il- は否定ではない。lust-（光）"
+  },
+  {
+   "id": "k058",
+   "term": "illusion",
+   "word_id": "w-864",
+   "group": "il-ir-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-004"
+   ],
+   "note": "il-/ir- は否定ではない"
+  },
+  {
+   "id": "k059",
+   "term": "irritate",
+   "word_id": "w-1223",
+   "group": "il-ir-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-004"
+   ],
+   "note": "il-/ir- は否定ではない"
+  },
+  {
+   "id": "k060",
+   "term": "irrigation",
+   "word_id": "w-1358",
+   "group": "il-ir-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-004"
+   ],
+   "note": "il-/ir- は否定ではない"
+  },
+  {
+   "id": "k061",
+   "term": "excavation",
+   "word_id": "wf-4196",
+   "group": "ex-外へ",
+   "must": [
+    "Pref-024"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-108",
+    "Pref-109"
+   ],
+   "note": "ex-¹（外へ）。ex-²（元〜）ではない / 強意の ex-³ ではない"
+  },
+  {
+   "id": "k062",
+   "term": "exclude",
+   "word_id": "w-1009",
+   "group": "ex-外へ",
+   "must": [
+    "Pref-024"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-108"
+   ],
+   "note": "ex-¹（外へ）。ex-²（元〜）ではない"
+  },
+  {
+   "id": "k063",
+   "term": "expand",
+   "word_id": "w-316",
+   "group": "ex-外へ",
+   "must": [
+    "Pref-024"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-108"
+   ],
+   "note": "ex-¹（外へ）。ex-²（元〜）ではない"
+  },
+  {
+   "id": "k064",
+   "term": "exhibit",
+   "word_id": "w-806",
+   "group": "ex-外へ",
+   "must": [
+    "Pref-024"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-108"
+   ],
+   "note": "ex-¹（外へ）。ex-²（元〜）ではない"
+  },
+  {
+   "id": "k065",
+   "term": "exert",
+   "word_id": "w-1602",
+   "group": "ex-外へ",
+   "must": [
+    "Pref-024"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-108"
+   ],
+   "note": "ex-¹（外へ）。ex-²（元〜）ではない"
+  },
+  {
+   "id": "k066",
+   "term": "exhale",
+   "word_id": "wf-3551",
+   "group": "ex-外へ",
+   "must": [
+    "Pref-024"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-108"
+   ],
+   "note": "ex-¹（外へ）。ex-²（元〜）ではない"
+  },
+  {
+   "id": "k067",
+   "term": "ex-husband",
+   "word_id": "wf-4684",
+   "group": "ex-元",
+   "must": [
+    "Pref-108"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-024"
+   ],
+   "note": "ex-²（元〜）。外への ex-¹ ではない"
+  },
+  {
+   "id": "k068",
+   "term": "exhaust",
+   "word_id": "w-714",
+   "group": "ex-強意",
+   "must": [],
+   "must_any": [
+    [
+     "Pref-024",
+     "Pref-109"
+    ]
+   ],
+   "must_not": [
+    "Pref-108"
+   ],
+   "note": "ex-¹（外へ）か ex-³（強意）のどちらか（カード上、実用的に同一）"
+  },
+  {
+   "id": "k069",
+   "term": "extend",
+   "word_id": "w-339",
+   "group": "ex-外へ",
+   "must": [
+    "Pref-024",
+    "Root-018"
+   ],
+   "must_any": [],
+   "must_not": [],
+   "note": "ex- + tend-（伸ばす）"
+  },
+  {
+   "id": "k070",
+   "term": "visible",
+   "word_id": "w-593",
+   "group": "vid-見る",
+   "must": [
+    "Root-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-107"
+   ],
+   "note": "vid-/vis-（見る）。vice-（副〜）ではない"
+  },
+  {
+   "id": "k071",
+   "term": "vision",
+   "word_id": "wf-1047",
+   "group": "vid-見る",
+   "must": [
+    "Root-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-107"
+   ],
+   "note": "vid-/vis-（見る）。vice-（副〜）ではない"
+  },
+  {
+   "id": "k072",
+   "term": "evident",
+   "word_id": "wf-1251",
+   "group": "vid-見る",
+   "must": [
+    "Root-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-107"
+   ],
+   "note": "vid-/vis-（見る）。vice-（副〜）ではない"
+  },
+  {
+   "id": "k073",
+   "term": "evidence",
+   "word_id": "w-74",
+   "group": "vid-見る",
+   "must": [
+    "Root-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-107"
+   ],
+   "note": "vid-/vis-（見る）。vice-（副〜）ではない"
+  },
+  {
+   "id": "k074",
+   "term": "provide",
+   "word_id": "wf-308",
+   "group": "vid-見る",
+   "must": [
+    "Root-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-107"
+   ],
+   "note": "vid-/vis-（見る）。vice-（副〜）ではない"
+  },
+  {
+   "id": "k075",
+   "term": "supervise",
+   "word_id": "wf-2638",
+   "group": "vid-見る",
+   "must": [
+    "Root-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-107"
+   ],
+   "note": "vid-/vis-（見る）。vice-（副〜）ではない"
+  },
+  {
+   "id": "k076",
+   "term": "visual",
+   "word_id": "w-393",
+   "group": "vid-見る",
+   "must": [
+    "Root-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-107"
+   ],
+   "note": "vid-/vis-（見る）。vice-（副〜）ではない"
+  },
+  {
+   "id": "k077",
+   "term": "revise",
+   "word_id": "w-1231",
+   "group": "vid-見る",
+   "must": [
+    "Root-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-107"
+   ],
+   "note": "vid-/vis-（見る）。vice-（副〜）ではない"
+  },
+  {
+   "id": "k078",
+   "term": "advise",
+   "word_id": "w-620",
+   "group": "vid-見る",
+   "must": [
+    "Root-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-107"
+   ],
+   "note": "vid-/vis-（見る）。vice-（副〜）ではない"
+  },
+  {
+   "id": "k079",
+   "term": "invisible",
+   "word_id": "wf-3495",
+   "group": "vid-見る",
+   "must": [
+    "Pref-004",
+    "Root-004"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-005",
+    "Pref-107"
+   ],
+   "note": "in-¹（否定）+ vis- + -ible"
+  },
+  {
+   "id": "k080",
+   "term": "divide",
+   "word_id": "w-308",
+   "group": "vid-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-107",
+    "Root-004"
+   ],
+   "note": "vid-（見る）ではない。綴りが似るだけ"
+  },
+  {
+   "id": "k081",
+   "term": "individual",
+   "word_id": "w-82",
+   "group": "vid-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-107",
+    "Root-004"
+   ],
+   "note": "vid-（見る）ではない。綴りが似るだけ"
+  },
+  {
+   "id": "k082",
+   "term": "division",
+   "word_id": "wf-3089",
+   "group": "vid-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-107",
+    "Root-004"
+   ],
+   "note": "vid-（見る）ではない。綴りが似るだけ"
+  },
+  {
+   "id": "k083",
+   "term": "devise",
+   "word_id": "wf-2719",
+   "group": "vid-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-107",
+    "Root-004"
+   ],
+   "note": "vid-（見る）ではない。綴りが似るだけ"
+  },
+  {
+   "id": "k084",
+   "term": "avid",
+   "word_id": "wf-5095",
+   "group": "vid-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-107",
+    "Root-004"
+   ],
+   "note": "vid-（見る）ではない。綴りが似るだけ"
+  },
+  {
+   "id": "k085",
+   "term": "lavish",
+   "word_id": "wf-4542",
+   "group": "vid-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-107",
+    "Root-004"
+   ],
+   "note": "vid-（見る）ではない。綴りが似るだけ"
+  },
+  {
+   "id": "k086",
+   "term": "peevish",
+   "word_id": "wf-5505",
+   "group": "vid-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-107",
+    "Root-004"
+   ],
+   "note": "vid-（見る）ではない。綴りが似るだけ"
+  },
+  {
+   "id": "k087",
+   "term": "activist",
+   "word_id": "wf-2587",
+   "group": "vid-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-107",
+    "Root-004"
+   ],
+   "note": "vid-（見る）ではない。綴りが似るだけ"
+  },
+  {
+   "id": "k088",
+   "term": "visceral",
+   "word_id": "wf-5753",
+   "group": "vid-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-107",
+    "Root-004"
+   ],
+   "note": "vid-（見る）ではない。綴りが似るだけ"
+  },
+  {
+   "id": "k089",
+   "term": "vivid",
+   "word_id": "w-1393",
+   "group": "vid-でない",
+   "must": [
+    "Root-053"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-107",
+    "Root-004"
+   ],
+   "note": "viv-（生きる）。vid-（見る）ではない（カードの注意書き）"
+  },
+  {
+   "id": "k090",
+   "term": "abroad",
+   "word_id": "wf-72",
+   "group": "a-英語",
+   "must": [
+    "Pref-026"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-011"
+   ],
+   "note": "a-¹（古英語、〜の状態で）+ broad/blaze。ab-（離れて）ではない"
+  },
+  {
+   "id": "k091",
+   "term": "ablaze",
+   "word_id": "wf-5057",
+   "group": "a-英語",
+   "must": [
+    "Pref-026"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-011"
+   ],
+   "note": "a-¹（古英語、〜の状態で）+ broad/blaze。ab-（離れて）ではない"
+  },
+  {
+   "id": "k092",
+   "term": "reckon",
+   "word_id": "wf-2985",
+   "group": "re-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-002"
+   ],
+   "note": "綴りが re- で始まるだけで、接頭辞 re-（再び）ではない"
+  },
+  {
+   "id": "k093",
+   "term": "real",
+   "word_id": "wf-2646",
+   "group": "re-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-002"
+   ],
+   "note": "綴りが re- で始まるだけで、接頭辞 re-（再び）ではない"
+  },
+  {
+   "id": "k094",
+   "term": "reach",
+   "word_id": "wf-2293",
+   "group": "re-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-002"
+   ],
+   "note": "綴りが re- で始まるだけで、接頭辞 re-（再び）ではない"
+  },
+  {
+   "id": "k095",
+   "term": "ready",
+   "word_id": "wf-280",
+   "group": "re-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-002"
+   ],
+   "note": "綴りが re- で始まるだけで、接頭辞 re-（再び）ではない"
+  },
+  {
+   "id": "k096",
+   "term": "reason",
+   "word_id": "w-47",
+   "group": "re-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-002"
+   ],
+   "note": "綴りが re- で始まるだけで、接頭辞 re-（再び）ではない"
+  },
+  {
+   "id": "k097",
+   "term": "reef",
+   "word_id": "w-1161",
+   "group": "re-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-002"
+   ],
+   "note": "綴りが re- で始まるだけで、接頭辞 re-（再び）ではない"
+  },
+  {
+   "id": "k098",
+   "term": "rein",
+   "word_id": "wf-3813",
+   "group": "re-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-002"
+   ],
+   "note": "綴りが re- で始まるだけで、接頭辞 re-（再び）ではない"
+  },
+  {
+   "id": "k099",
+   "term": "rest",
+   "word_id": "wf-448",
+   "group": "re-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-002"
+   ],
+   "note": "綴りが re- で始まるだけで、接頭辞 re-（再び）ではない"
+  },
+  {
+   "id": "k100",
+   "term": "retina",
+   "word_id": "wf-4322",
+   "group": "re-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-002"
+   ],
+   "note": "綴りが re- で始まるだけで、接頭辞 re-（再び）ではない"
+  },
+  {
+   "id": "k101",
+   "term": "reptile",
+   "word_id": "wf-3480",
+   "group": "re-でない",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Pref-002"
+   ],
+   "note": "綴りが re- で始まるだけで、接頭辞 re-（再び）ではない"
+  },
+  {
+   "id": "k102",
+   "term": "remain",
+   "word_id": "wf-157",
+   "group": "re-",
+   "must": [
+    "Pref-002"
+   ],
+   "must_any": [],
+   "must_not": [],
+   "note": "re-（再び・後ろへ）"
+  },
+  {
+   "id": "k103",
+   "term": "relate",
+   "word_id": "w-28",
+   "group": "re-",
+   "must": [
+    "Pref-002"
+   ],
+   "must_any": [],
+   "must_not": [],
+   "note": "re-（再び・後ろへ）"
+  },
+  {
+   "id": "k104",
+   "term": "react",
+   "word_id": "w-605",
+   "group": "re-",
+   "must": [
+    "Pref-002"
+   ],
+   "must_any": [],
+   "must_not": [],
+   "note": "re-（再び・後ろへ）"
+  },
+  {
+   "id": "k105",
+   "term": "recall",
+   "word_id": "w-325",
+   "group": "re-",
+   "must": [
+    "Pref-002"
+   ],
+   "must_any": [],
+   "must_not": [],
+   "note": "re-（再び・後ろへ）"
+  },
+  {
+   "id": "k106",
+   "term": "republic",
+   "word_id": "w-1267",
+   "group": "re-でない",
+   "must": [
+    "Root-092"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-002"
+   ],
+   "note": "res publica。pop-/publ-"
+  },
+  {
+   "id": "k107",
+   "term": "reign",
+   "word_id": "w-1842",
+   "group": "re-でない",
+   "must": [
+    "Root-089"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-002"
+   ],
+   "note": "reg-²（王）"
+  },
+  {
+   "id": "k108",
+   "term": "contemplation",
+   "word_id": "wf-2746",
+   "group": "語根違い",
+   "must": [],
+   "must_any": [],
+   "must_not": [
+    "Root-115"
+   ],
+   "note": "templum（神殿・区画）。tempor-（時）ではない"
+  },
+  {
+   "id": "k109",
+   "term": "export",
+   "word_id": "w-634",
+   "group": "複合",
+   "must": [
+    "Pref-024",
+    "Root-003"
+   ],
+   "must_any": [],
+   "must_not": [],
+   "note": "ex- + port-（接頭辞と語根の両方）"
+  },
+  {
+   "id": "k110",
+   "term": "precede",
+   "word_id": "w-1302",
+   "group": "複合",
+   "must": [
+    "Pref-001",
+    "Root-008"
+   ],
+   "must_any": [],
+   "must_not": [],
+   "note": "pre- + ced-"
+  },
+  {
+   "id": "k111",
+   "term": "persist",
+   "word_id": "w-1038",
+   "group": "複合",
+   "must": [
+    "Pref-019",
+    "Root-049"
+   ],
+   "must_any": [],
+   "must_not": [],
+   "note": "per- + sist-"
+  },
+  {
+   "id": "k112",
+   "term": "perceive",
+   "word_id": "w-421",
+   "group": "複合",
+   "must": [
+    "Pref-019",
+    "Root-007"
+   ],
+   "must_any": [],
+   "must_not": [],
+   "note": "per- + cept-"
+  },
+  {
+   "id": "k113",
+   "term": "destroy",
+   "word_id": "w-326",
+   "group": "複合",
+   "must": [
+    "Add-1005",
+    "Root-150"
+   ],
+   "must_any": [],
+   "must_not": [],
+   "note": "de- + stru-"
+  },
+  {
+   "id": "k114",
+   "term": "independence",
+   "word_id": "wf-3251",
+   "group": "複合",
+   "must": [
+    "Pref-004",
+    "Suf-009"
+   ],
+   "must_any": [],
+   "must_not": [],
+   "note": "in- + depend + -ence"
+  },
+  {
+   "id": "k115",
+   "term": "periscope",
+   "word_id": "wf-5266",
+   "group": "複合",
+   "must": [
+    "Pref-018",
+    "Suf-065"
+   ],
+   "must_any": [],
+   "must_not": [
+    "Pref-019"
+   ],
+   "note": "peri-（まわり）+ -scope。per-（通して）ではない"
+  }
+ ]
+}
