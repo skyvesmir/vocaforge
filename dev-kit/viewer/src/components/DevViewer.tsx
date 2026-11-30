@@ -54,7 +54,7 @@ export default function DevViewer() {
   }, [load]);
 
   const images = useMemo(() => (m ? m.files.filter((f) => IMG.has(extOf(f.name))) : []), [m]);
-  // before/ と after/ に同じ名前の画像があれば、横に並べる
+  // before/ と after/ に同じ名前の画像があれば、横に並べる（before/m400-dark/x.png のように、1段深い置き方でも対にする）
   const groups = useMemo(() => {
     const byDir = new Map<string, FileEntry[]>();
     for (const f of images) {
@@ -67,7 +67,7 @@ export default function DevViewer() {
     const out: { base: string; before: FileEntry; after: FileEntry }[] = [];
     const set = new Map(images.map((f) => [f.name, f]));
     for (const f of images) {
-      const mm = /^(.*)\/before\/([^/]+)$/.exec(f.name);
+      const mm = /^(.*)\/before\/(.+)$/.exec(f.name);
       if (!mm) continue;
       const a = set.get(`${mm[1]}/after/${mm[2]}`);
       if (a) out.push({ base: mm[2], before: f, after: a });
