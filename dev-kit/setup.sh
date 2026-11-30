@@ -115,6 +115,10 @@ if [ "$MODE" = d2 ]; then
   (cd repo && npm install --no-audit --no-fund 2>&1 | tail -3)
   step "撮影の道具の npm install"
   (cd d2 && npm install --no-audit --no-fund 2>&1 | tail -3)
+  step "Python: Pillow（撮影の集計 d2/analyze.py が使う）"
+  python3 -c "import PIL" 2>/dev/null || python3 -m pip install --user --break-system-packages -q pillow 2>&1 | tail -1
+  PL=$(python3 -c "import PIL;print(PIL.__version__)" 2>/dev/null)
+  say "$([ -n "$PL" ] && echo OK || echo NG) Pillow: ${PL:-入っていない。python3 -m pip install --user --break-system-packages pillow を打つ}"
   step "Tailwind の CSS を作る"
   TW=$(VF_REPO="$ROOT/repo" node d2/build-tw.cjs 2>&1 | tail -1)
   say "$(echo "$TW" | grep -q 'tw.css' && echo OK || echo NG) 撮影の道具: d2/（${TW}）"
