@@ -113,6 +113,7 @@ say "$([ "$NC" = ok ] && echo OK || echo NG) npm: marked・@napi-rs/canvas"
 if [ "$MODE" = d2 ]; then
   step "アプリ本体（repo/）の npm install"
   (cd repo && npm install --no-audit --no-fund 2>&1 | tail -3)
+  git -C repo checkout -q -- package-lock.json 2>/dev/null || true   # npm install が書き換えるので戻す（ui.patch に混ぜない）
   step "撮影の道具の npm install"
   (cd d2 && npm install --no-audit --no-fund 2>&1 | tail -3)
   step "Python: Pillow（撮影の集計 d2/analyze.py が使う）"
