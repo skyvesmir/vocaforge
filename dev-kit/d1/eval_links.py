@@ -33,6 +33,7 @@ def main():
     ap.add_argument("--data", required=True, type=Path, help="words_full.json / etymology.json があるフォルダ")
     ap.add_argument("--links", required=True, type=Path)
     ap.add_argument("--cases", type=Path, default=None)
+    ap.add_argument("--split", choices=["design", "validate"], default=None, help="判定例を、設計用／検証用に分ける（グループごとに、IDの順で交互。決定的）。設計の間は design だけを見て、最後に validate を1回だけ回す")
     ap.add_argument("--compare", type=Path, default=None, help="比べる対象（例: 現在の etym_links.json や baseline の出力）")
     ap.add_argument("--sample", type=int, default=0)
     ap.add_argument("--seed", type=int, default=1)
@@ -75,6 +76,13 @@ def main():
     # ---- 1. 既知の判定例 ----
     if a.cases:
         cs = load(a.cases)["cases"]
+        if a.split:
+            _seen = defaultdict(int); _cs = []
+            for c in sorted(cs, key=lambda c: (c.get("group", ""), c["id"])):
+                k = _seen[c.get("group", "")]; _seen[c.get("group", "")] += 1
+                if (k % 2 == 0) == (a.split == "design"): _cs.append(c)
+            cs = _cs
+            print(f"（--split {a.split}: 判定例 {len(cs)}語）")
         by_group = defaultdict(lambda: [0, 0])
         fails = []
         for c in cs:
