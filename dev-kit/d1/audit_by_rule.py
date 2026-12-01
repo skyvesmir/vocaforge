@@ -7,6 +7,7 @@
 1. 抽出: 規則ID（detail.json の rule）ごとに、無作為に N 件ずつ抜く
    python3 d1/audit_by_rule.py sample --data repo/public/static/data --links out/etym/etym_links.proposed.json \\
        --detail out/etym/etym_links.detail.json --per-rule 8 --seed 11 --out out/etym/audit_samples.json
+     [--rules R-A,R-B]  この規則だけを抜く（90%未満だった規則の抜き直し。--per-rule 12 など）
      [--removed 20]    現行にあって新しいリンクに無い組（消した判断が正しいか）を20件
      [--unlinked 20]   リンクが1件も無い語（取りこぼしか、妥当か）を20語
    画面に、1件1行で出る（語・カード・見出し・核の意味・規則・その語の全リンク）。意味・例文は出さない。
@@ -57,7 +58,10 @@ def cmd_sample(a):
         for c in cards:
             d = by_det.get(c, {})
             by_rule[d.get("rule", "?")].append((wid, c, d))
+    only = set(x for x in (a.rules or "").split(",") if x)
     for rule in sorted(by_rule):
+        if only and rule not in only:
+            continue
         pool = sorted(by_rule[rule], key=lambda x: (x[0], x[1]))
         for wid, c, d in rng.sample(pool, min(a.per_rule, len(pool))):
             items.append({"kind": "link", "word_id": wid, "card": c, "rule": rule, "rule_total": len(pool),
@@ -161,6 +165,7 @@ def main():
     s.add_argument("--links", required=True, type=Path)
     s.add_argument("--detail", type=Path, default=None)
     s.add_argument("--per-rule", type=int, default=8, dest="per_rule")
+    s.add_argument("--rules", default="", help="この規則IDだけ抜く（カンマ区切り。正解率が低い規則の、抜き直し用）")
     s.add_argument("--removed", type=int, default=0)
     s.add_argument("--unlinked", type=int, default=0)
     s.add_argument("--seed", type=int, default=1)
