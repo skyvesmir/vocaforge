@@ -79,7 +79,9 @@ if [ "$MODE" = d1 ]; then
   say "$(echo "$ST" | grep -q '通過' && [ -f d1/baseline/baseline_links.json ] && echo OK || echo NG) D1 の道具: d1/eval_links.py（${ST}）、旧スクリプトの再現 d1/baseline/baseline_links.json（${BL}）"
 else
   FL=$(python3 d2/floor.py --repo repo 2>&1 | grep "変更前の全体" | head -1)
+  DIR=$(python3 d2/pick_direction.py 2>&1 | tail -1)
   say "$(echo "$FL" | grep -q 48 && echo OK || echo NG) D2 の道具: d2/（shoot.cjs・analyze.py・floor.py・build-tw.cjs・browser.cjs・start-app.sh）を配置。床の変更前の数: ${FL}"
+  say "$([ -f d2/direction.md ] && echo OK || echo NG) 今回の方向: ${DIR}（d2/direction.md）"
 fi
 
 # 3. ビューアを、テンプレートのプロジェクトに配置
