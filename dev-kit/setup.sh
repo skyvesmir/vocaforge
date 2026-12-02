@@ -78,7 +78,8 @@ if [ "$MODE" = d1 ]; then
   BL=$(grep -E "リンク生成" d1/baseline/run.log)
   say "$(echo "$ST" | grep -q '通過' && [ -f d1/baseline/baseline_links.json ] && echo OK || echo NG) D1 の道具: d1/eval_links.py（${ST}）、旧スクリプトの再現 d1/baseline/baseline_links.json（${BL}）"
 else
-  say "OK D2 の道具: d2/（shoot.cjs・analyze.py・build-tw.cjs・browser.cjs・start-app.sh）を配置"
+  FL=$(python3 d2/floor.py --repo repo 2>&1 | grep "変更前の全体" | head -1)
+  say "$(echo "$FL" | grep -q 48 && echo OK || echo NG) D2 の道具: d2/（shoot.cjs・analyze.py・floor.py・build-tw.cjs・browser.cjs・start-app.sh）を配置。床の変更前の数: ${FL}"
 fi
 
 # 3. ビューアを、テンプレートのプロジェクトに配置

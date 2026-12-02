@@ -5,6 +5,7 @@
 | `start-app.sh` | アプリ（`repo/`）を `127.0.0.1:5199` で起動する。止まったら再実行 |
 | `shoot.cjs` | 全画面の撮影＋実測。`node d2/shoot.cjs <dark\|light> <m400\|m360\|pc> [reduce] --out <フォルダ>` |
 | `analyze.py` | 実測の集計（文字コントラスト・文字サイズ・タップ領域・backdrop-filter・横はみ出し）。`SHOT_DIR=<フォルダ> python3 d2/analyze.py m400-dark ...`（Pillow が要る。準備が入れる） |
+| `floor.py` | 「床」の機械チェック。Hallmark の `sloplint`（MIT。`sloplint.mjs`・`sloplint.LICENSE`）を呼び、**変えた・足したファイルだけ**の、色の直書き（48）・`transition: all`（10a）・`overflow-x`（34）・紫→青のグラデーション（2a）・純白（7a）を数える。`python3 d2/floor.py --repo repo`。4pxの目盛り（24b）などは、雑音なので数えない。変更前の数は、準備が `d2/.floor-base.json` に保存済み |
 | `sheet.py` | 撮影した画像を、**1枚にまとめる**（画像を見る手数を減らす）。`python3 d2/sheet.py out/review/x.jpg --before out/shots/before/m400-dark --after out/shots/after/m400-dark 02-home-1 04-session-q`（上段が変更前、下段が変更後）。`--dir <フォルダ> 名前…` なら、横に並べる。画面の名前は前方一致 |
 | `build-tw.cjs` | Tailwind の CSS を手元で作る（`shoot.cjs` が毎回走らせる）。設定は `repo/src/index.tsx` の中の `tailwind.config` を読む |
 | `browser.cjs` | ブラウザの起動（既定 → `@sparticuz/chromium` → `playwright install`）。`node d2/browser.cjs` で単体確認 |
