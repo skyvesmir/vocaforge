@@ -11,7 +11,7 @@ app.get('/api/health', (c) => c.json({ ok: true, name: 'VocaForge' }))
 // メインページ（SPA）
 app.get('/', (c) => {
   return c.html(`<!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="overflow-x-clip">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -71,19 +71,29 @@ app.get('/', (c) => {
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
   <link href="/static/style.css" rel="stylesheet">
+  <link href="/static/tokens.css" rel="stylesheet">
+  <link href="/static/forge.css" rel="stylesheet">
+  <link href="/static/tone.css" rel="stylesheet">
+  <link href="/static/tone-parts.css" rel="stylesheet">
+  <link href="/static/today.css" rel="stylesheet">
+  <link href="/static/stats.css" rel="stylesheet">
+  <link href="/static/browse.css" rel="stylesheet">
   <script>
     tailwind.config = {
       darkMode: 'class',
       theme: { extend: {
-        colors: { brand: { DEFAULT:'#6063ef', dark:'#4f46e5' } },
-        fontFamily: { sans: ['Inter','Noto Sans JP','sans-serif'] }
+        colors: { brand: { DEFAULT:'#c43a1f', dark:'#9e260f' } },
+        fontFamily: {
+          sans: ['Zen Kaku Gothic New','Noto Sans JP','sans-serif'],
+          display: ['Space Grotesk','Zen Kaku Gothic New','sans-serif']
+        }
       }}
     }
   </script>
 </head>
-<body class="text-slate-100 font-sans antialiased">
+<body class="text-slate-100 font-sans antialiased overflow-x-clip">
   <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" focusable="false">
     <filter id="lg-refract" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
       <feImage x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"
@@ -104,6 +114,7 @@ app.get('/', (c) => {
   <script src="/static/app-settings.js"></script>
   <script src="/static/karo.js"></script>
   <script src="/static/app-account.js"></script>
+  <script src="/static/today.js"></script>
   <script src="/static/views.js"></script>
   <script src="/static/views2-stats.js"></script>
   <script src="/static/views2-browse.js"></script>

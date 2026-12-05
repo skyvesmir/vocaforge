@@ -68,8 +68,8 @@
   function renderPicker() {
     const tabs = [['words', '英単語'], ['phrases', '英熟語'], ['etym', '語源']];
     const tabBtn = tabs.map(([d, l]) =>
-      '<button data-fc-tab="' + d + '" class="px-4 py-2 rounded-full text-sm font-bold whitespace-nowrap ' +
-      (d === FC.deck ? 'bg-amber-500 text-white' : 'bg-slate-800 text-slate-300') + '">' + l + '</button>').join('');
+      '<button type="button" data-fc-tab="' + d + '" aria-selected="' + (d === FC.deck ? 'true' : 'false') + '" class="vb-seg-btn ' +
+      (d === FC.deck ? 'is-active' : '') + '">' + l + '</button>').join('');
 
     const gs = groups(FC.deck);
     let lastCat = null;
@@ -77,25 +77,26 @@
       let header = '';
       if (FC.deck === 'etym' && g.cat && g.cat !== lastCat) {
         lastCat = g.cat;
-        header = '<div class="text-xs font-bold text-amber-300 mt-3 mb-1 px-1">' + esc(VF.catLabel(g.cat)) + '</div>';
+        header = '<h2 class="text-xs font-bold text-amber-300 mt-3 mb-1 px-1">' + esc(VF.catLabel(g.cat)) + '</h2>';
       }
       return header +
-      '<button data-fc-sec="' + g.key + '" class="w-full flex items-center gap-3 bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl p-3.5 text-left active:scale-[0.99] transition">' +
-        '<span class="w-9 h-9 rounded-lg bg-amber-500/15 text-amber-300 flex items-center justify-center"><i class="fas fa-clone"></i></span>' +
-        '<div class="flex-1 min-w-0"><div class="font-semibold text-sm truncate">' + esc(g.label) + '</div>' +
-        '<div class="text-xs text-slate-400">' + g.count + '枚' + (g.sub ? ' ・ ' + g.sub : '') + '</div></div>' +
-        '<i class="fas fa-chevron-right text-slate-600"></i></button>';
+      '<button type="button" data-fc-sec="' + g.key + '" class="w-full flex items-center gap-3 bg-slate-800 hover:bg-slate-700 border border-slate-800 rounded-xl p-3.5 text-left transition">' +
+        '<span class="w-9 h-9 rounded-lg vf-badge-ember flex items-center justify-center shrink-0"><i class="fas fa-clone" aria-hidden="true"></i></span>' +
+        '<div class="flex-1 min-w-0"><div class="font-bold text-sm truncate">' + esc(g.label) + '</div>' +
+        '<div class="text-xs text-slate-400 vf-num">' + g.count + '枚' + (g.sub ? ' ・ ' + g.sub : '') + '</div></div>' +
+        '<i class="fas fa-chevron-right text-xs text-slate-500" aria-hidden="true"></i></button>';
     }).join('');
 
-    return '<div class="max-w-xl mx-auto pb-24 px-4 pt-6">' +
-      '<div class="flex items-center gap-3 mb-4">' +
-        '<button id="fc-back" class="vf-iconbtn text-slate-400 hover:text-white" aria-label="戻る"><i class="fas fa-arrow-left text-lg" aria-hidden="true"></i></button>' +
-        '<h1 class="text-xl font-extrabold"><i class="fas fa-clone text-amber-400 mr-1"></i>フラッシュカード</h1></div>' +
-      '<p class="text-xs text-slate-400 mb-4">セクションを選ぶとカードをめくって学習できます。まず表で思い出してから裏を確認しましょう（能動的想起）。</p>' +
-      '<div class="flex gap-2 overflow-x-auto pb-2 mb-3 no-scrollbar">' + tabBtn + '</div>' +
-      '<button data-fc-sec="all" class="w-full mb-3 bg-amber-500/15 text-amber-200 border border-amber-500/30 font-bold rounded-xl py-3 active:scale-[0.99]">' +
-        '<i class="fas fa-layer-group mr-2"></i>全セクションまとめて</button>' +
-      '<div class="space-y-2">' + list + '</div>' +
+    // 枠・見出し・タブ・「全セクション」はBundle4、Sectionの並びだけBundle5
+    return '<div class="vb-browse max-w-xl lg:max-w-3xl mx-auto pb-28 px-4 pt-5">' +
+      '<div class="flex items-center gap-3 mb-3">' +
+        '<button type="button" id="fc-back" class="vf-iconbtn text-slate-400 hover:text-white" aria-label="戻る"><i class="fas fa-arrow-left text-lg" aria-hidden="true"></i></button>' +
+        '<h1 class="text-xl font-bold"><i class="fas fa-clone mr-1.5" style="color:var(--vf-heat)" aria-hidden="true"></i>フラッシュカード</h1></div>' +
+      '<p class="text-xs text-slate-400 leading-relaxed mb-4">セクションを選ぶとカードをめくって学習できます。まず表で思い出してから裏を確認しましょう（能動的想起）。</p>' +
+      '<div class="bg-slate-900 vb-assembly mb-3"><div class="vb-rail-3">' + tabBtn + '</div></div>' +
+      '<button type="button" data-fc-sec="all" class="w-full min-h-[48px] mb-4 bg-slate-900 hover:bg-slate-800 border border-slate-800 vb-bar-brass font-bold rounded-2xl py-3 transition-colors" style="color:var(--vf-heat)">' +
+        '<i class="fas fa-layer-group mr-2" aria-hidden="true"></i>全セクションまとめて</button>' +
+      '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2">' + list + '</div>' +
       VF.nav('browse') + '</div>';
   }
 
@@ -164,63 +165,59 @@
     const star = FC.starred[card.id];
 
     const head =
-      '<div class="sticky top-0 bg-slate-950/90 backdrop-blur z-10 px-4 pt-4 pb-2">' +
+      '<header class="sticky top-0 bg-slate-950/90 backdrop-blur z-10 px-4 pt-4 pb-2">' +
         '<div class="max-w-xl mx-auto flex items-center gap-3">' +
-          '<button id="fc-exit" class="vf-iconbtn text-slate-400 hover:text-white" aria-label="フラッシュカードをやめる"><i class="fas fa-xmark text-xl" aria-hidden="true"></i></button>' +
+          '<button type="button" id="fc-exit" class="vf-iconbtn text-slate-400 hover:text-white" aria-label="フラッシュカードをやめる"><i class="fas fa-xmark text-xl" aria-hidden="true"></i></button>' +
           '<div class="flex-1"><div class="text-xs text-slate-400">' + esc(currentLabel()) + '</div>' +
-            '<div class="h-1.5 mt-1 bg-slate-800 rounded-full overflow-hidden"><div class="h-full bg-amber-400 transition-all" style="width:' + Math.round((FC.idx+1)/total*100) + '%"></div></div></div>' +
-          '<span class="text-xs text-slate-400 tabular-nums">' + (FC.idx+1) + '/' + total + '</span>' +
-        '</div></div>';
+            '<div class="h-1.5 mt-1 bg-slate-800 rounded-full overflow-hidden"><div class="h-full vf-heat-bar" style="width:' + Math.round(((FC.idx + 1) / total) * 100) + '%"></div></div></div>' +
+          '<span class="text-xs text-slate-300 font-bold vf-num">' + (FC.idx + 1) + '/' + total + '</span>' +
+        '</div></header>';
 
     const toolbar =
-      '<div class="flex items-center justify-center gap-2 mb-4">' +
-        '<button id="fc-dir" class="text-xs px-3 py-1.5 rounded-full bg-slate-800 text-slate-200"><i class="fas fa-right-left mr-1"></i>' + dirLabel + '</button>' +
-        '<button id="fc-shuffle" class="text-xs px-3 py-1.5 rounded-full ' + (FC.shuffled ? 'bg-amber-500/20 text-amber-200' : 'bg-slate-800 text-slate-200') + '"><i class="fas fa-shuffle mr-1"></i>シャッフル</button>' +
-        '<button id="fc-star" class="text-xs px-3 py-1.5 rounded-full ' + (star ? 'bg-rose-500/20 text-rose-200' : 'bg-slate-800 text-slate-200') + '"><i class="fa' + (star ? 's' : 'r') + ' fa-star mr-1"></i>あとで</button>' +
+      '<div class="flex items-center justify-center gap-2 mb-4 flex-wrap">' +
+        '<button type="button" id="fc-dir" class="vf-fc-tool"><i class="fas fa-right-left" aria-hidden="true"></i><span>' + dirLabel + '</span></button>' +
+        '<button type="button" id="fc-shuffle" aria-pressed="' + (FC.shuffled ? 'true' : 'false') + '" class="vf-fc-tool ' + (FC.shuffled ? 'is-on' : '') + '"><i class="fas fa-shuffle" aria-hidden="true"></i><span>シャッフル</span></button>' +
+        '<button type="button" id="fc-star" aria-pressed="' + (star ? 'true' : 'false') + '" class="vf-fc-tool ' + (star ? 'is-on' : '') + '"><i class="fa' + (star ? 's' : 'r') + ' fa-star" aria-hidden="true"></i><span>あとで</span></button>' +
       '</div>';
 
-    // カード（タップでフリップ）
     const etymHint = (card.deck === 'etym' && card.etymRef && FC.flipped)
-      ? '<div class="mt-3 text-xs text-amber-300/80">タップで詳細（派生語・覚え方）</div>' : '';
-    // <br>を活かす（複数品詞の意味・例文）
+      ? '<div class="mt-3 text-xs text-amber-300">タップで詳細（派生語・覚え方）</div>' : '';
     const br = s => esc(s).replace(/&lt;br&gt;/gi, '<br>');
-    // 全部バージョンの裏面：発音・品詞・補足・例文で「精緻化（深い処理）」を促す
-    // （学習科学ガイド：想起のあとに文脈・用例を与えると記憶の手がかりが増える）
     const fullBack = (FC.flipped && card.full) ?
       ((card.ipa ? '<div class="mt-2 text-sm text-slate-400">' + br(card.ipa) +
-          (card.pos ? ' <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 ml-1">' + esc(card.pos) + '</span>' : '') + '</div>' : '') +
+          (card.pos ? ' <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 ml-1">' + esc(card.pos) + '</span>' : '') + '</div>' : '') +
        (card.example ? '<div class="mt-4 text-left bg-slate-800/50 rounded-xl p-3 text-xs leading-relaxed">' +
-          '<div class="text-xs text-slate-500 mb-1"><i class="fas fa-quote-left mr-1"></i>例文</div>' +
-          '<div class="text-slate-200">' + br(card.example) + '</div>' +
+          '<div class="text-xs text-slate-400 font-bold mb-1"><i class="fas fa-quote-left mr-1" aria-hidden="true"></i>例文</div>' +
+          '<div class="text-slate-200 vf-word">' + br(card.example) + '</div>' +
           (card.exampleJa ? '<div class="text-slate-400 mt-1.5">' + br(card.exampleJa) + '</div>' : '') + '</div>' : '') +
        (card.note ? '<div class="mt-2 text-left bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed">' +
-          '<div class="text-xs text-slate-500 mb-1"><i class="fas fa-circle-info mr-1"></i>補足</div>' + br(card.note) + '</div>' : ''))
+          '<div class="text-xs text-slate-400 font-bold mb-1"><i class="fas fa-circle-info mr-1" aria-hidden="true"></i>補足</div>' + br(card.note) + '</div>' : ''))
       : '';
     const cardFace = !FC.flipped
       ? '<div class="text-center">' +
-          '<div class="text-xs text-slate-500 mb-3 uppercase tracking-wider">' + (FC.front==='term'?'英語':'意味') + '</div>' +
-          '<div class="' + (frontBig ? 'text-4xl' : 'text-2xl') + ' font-extrabold leading-snug">' + (FC.front==='term' ? esc(frontText) : br(frontText)) + '</div>' +
-          '<div class="mt-6 text-xs text-slate-500"><i class="fas fa-hand-pointer mr-1"></i>タップして答えを見る</div></div>'
+          '<div class="text-xs text-slate-400 mb-3">' + (FC.front === 'term' ? '英語' : '意味') + '</div>' +
+          '<div class="' + (frontBig ? 'text-4xl vf-word' : 'text-2xl') + ' font-bold leading-snug">' + (FC.front === 'term' ? esc(frontText) : br(frontText)) + '</div>' +
+          '<div class="mt-6 text-xs text-slate-400"><i class="fas fa-hand-pointer mr-1" aria-hidden="true"></i>タップして答えを見る</div></div>'
       : '<div class="text-center w-full">' +
-          '<div class="text-xs text-slate-500 mb-2 uppercase tracking-wider">' + (FC.front==='term'?'意味':'英語') + '</div>' +
-          '<div class="' + (!frontBig ? 'text-3xl font-extrabold' : 'text-xl font-bold') + ' leading-relaxed">' + (FC.front==='term' ? br(backText) : esc(backText)) + '</div>' +
+          '<div class="text-xs text-slate-400 mb-2">' + (FC.front === 'term' ? '意味' : '英語') + '</div>' +
+          '<div class="' + (!frontBig ? 'text-3xl font-bold vf-word' : 'text-xl font-bold') + ' leading-relaxed">' + (FC.front === 'term' ? br(backText) : esc(backText)) + '</div>' +
           fullBack +
-          '<div class="mt-4 pt-4 border-t border-slate-800 text-sm text-slate-400">' + (FC.front==='term' ? esc(frontText) : br(frontText)) + '</div>' +
+          '<div class="mt-4 pt-4 border-t border-slate-800 text-sm text-slate-400 vf-word">' + (FC.front === 'term' ? esc(frontText) : br(frontText)) + '</div>' +
           etymHint + '</div>';
 
     const cardBox =
       '<div id="fc-card" class="relative bg-slate-900 border-2 ' + (FC.flipped ? 'border-amber-500/40' : 'border-slate-800') + ' rounded-3xl px-6 vf-fc-card overflow-y-auto flex items-center justify-center cursor-pointer select-none active:scale-[0.99] transition" style="padding-top:2rem;padding-bottom:2rem">' +
         cardFace +
-        (learned ? '<span class="absolute top-3 right-3 text-[11px] px-2 py-0.5 rounded-full ' + (st.stability>=21?'bg-emerald-500/20 text-emerald-300':'bg-sky-500/20 text-sky-300') + '">' + (st.stability>=21?'成熟':'学習中') + '</span>' : '') +
+        (learned ? '<span class="absolute top-3.5 right-3.5 text-xs font-bold px-2.5 py-0.5 rounded-full ' + (st.stability >= 21 ? 'vf-badge-quench' : 'vf-badge-steel') + '">' + (st.stability >= 21 ? '成熟' : '鍛錬中') + '</span>' : '') +
       '</div>';
 
     const controls =
       '<div class="flex items-center gap-3 mt-5">' +
-        '<button id="fc-prev" class="flex-1 bg-slate-800 text-slate-200 font-bold rounded-xl py-3.5 disabled:opacity-30" ' + (FC.idx===0?'disabled':'') + '><i class="fas fa-chevron-left mr-1"></i>前</button>' +
-        '<button id="fc-flip" class="flex-[1.4] bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl py-3.5">' + (FC.flipped ? '<i class="fas fa-rotate-left mr-1"></i>戻す' : '<i class="fas fa-sync-alt mr-1"></i>めくる') + '</button>' +
-        '<button id="fc-next" class="flex-1 bg-slate-800 text-slate-200 font-bold rounded-xl py-3.5">' + (FC.idx===total-1?'完了':'次') + '<i class="fas fa-chevron-right ml-1"></i></button>' +
+        '<button type="button" id="fc-prev" class="vf-btn-secondary flex-1" ' + (FC.idx === 0 ? 'disabled' : '') + '><i class="fas fa-chevron-left text-xs" aria-hidden="true"></i><span>前へ</span></button>' +
+        '<button type="button" id="fc-flip" class="vf-btn-primary flex-[1.4]">' + (FC.flipped ? '<i class="fas fa-rotate-left text-xs" aria-hidden="true"></i><span>表に戻す</span>' : '<i class="fas fa-sync-alt text-xs" aria-hidden="true"></i><span>めくる</span>') + '</button>' +
+        '<button type="button" id="fc-next" class="vf-btn-secondary flex-1"><span>' + (FC.idx === total - 1 ? '完了' : '次へ') + '</span><i class="fas fa-chevron-right text-xs" aria-hidden="true"></i></button>' +
       '</div>' +
-      '<div class="text-center text-xs text-slate-500 mt-3">← → キーで移動 ・ スペース/Enterでめくる</div>';
+      '<div class="text-center text-xs text-slate-400 mt-3">← → キーで移動 ／ スペース・Enterでめくる</div>';
 
     app.innerHTML = head +
       '<div class="max-w-xl mx-auto px-4 pt-3 pb-10 vf-fc-wrap">' + toolbar + cardBox + controls + '</div>';

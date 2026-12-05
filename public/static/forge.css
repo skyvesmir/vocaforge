@@ -1,0 +1,633 @@
+/* ============================================================
+   VocaForge — Forge UI Layer (forge.css)
+   Liquid Glass（style.css）の質感を100%保ちつつ、
+   鍛冶場の環境光・書体・主役階層・親指リーチ・PC2列を与える
+   ============================================================ */
+
+html { overflow-x: clip; }
+body { overflow-x: clip; }
+
+body {
+  font-family: var(--font-sans);
+  line-height: 1.65;
+  letter-spacing: 0.01em;
+}
+
+html[data-runes] body {
+  font-family: var(--vf-rune-font), var(--font-display), var(--font-sans);
+}
+
+/* ---------- 鍛冶場の環境光（ガラスが吸い込む炉の熱と青鋼） ---------- */
+html.dark body,
+html.light body {
+  background:
+    radial-gradient(860px 500px at 10% -6%, var(--ambient-ember-core) 0%, transparent 62%),
+    radial-gradient(640px 420px at 88% 14%, var(--ambient-steel-core) 0%, transparent 60%),
+    radial-gradient(620px 440px at 78% 64%, var(--ambient-ember-mid) 0%, transparent 62%),
+    radial-gradient(880px 560px at 22% 106%, var(--ambient-steel-deep) 0%, transparent 64%),
+    var(--bg-anvil) !important;
+  background-attachment: fixed !important;
+  color: var(--app-text) !important;
+}
+
+/* ---------- 書体と数字の役割 ---------- */
+.vf-num,
+.vf-display {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+html[data-runes] .vf-display {
+  font-family: var(--vf-rune-font), var(--font-display), var(--font-sans);
+}
+
+.vf-word {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+html[data-runes] .vf-word {
+  font-family: var(--vf-rune-font), var(--font-display), var(--font-sans);
+}
+
+/* ロゴ: VocaForge（鍛造刻印のコントラスト） */
+.vf-brand-mark {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.vf-logo-voca,
+html.dark .vf-logo-voca {
+  color: var(--accent-forge-text);
+}
+
+/* ---------- 主役: 金床（Anvil Hero Panel） ---------- */
+.vf-anvil {
+  position: relative;
+  border-radius: var(--radius-hero);
+  background: linear-gradient(142deg, var(--anvil-bg-top) 0%, var(--anvil-bg-mid) 54%, var(--anvil-bg-btm) 100%);
+  color: var(--text-on-solid);
+  border: 1px solid var(--anvil-border);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  backdrop-filter: blur(28px) saturate(165%);
+  box-shadow:
+    inset 0 1px 1px var(--anvil-rim),
+    inset 0 -1px 2px var(--rim-bottom),
+    0 6px 16px -4px var(--glass-shadow-contact),
+    0 20px 44px -12px var(--glass-shadow-ambient);
+  overflow: hidden;
+}
+
+.vf-anvil::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(125deg, var(--anvil-sheen) 0%, transparent 42%);
+}
+
+.vf-anvil-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.85rem 1.25rem;
+  border-radius: var(--radius-control);
+  background: var(--anvil-cta-bg);
+  color: var(--anvil-cta-text);
+  font-weight: 700;
+  font-size: 1rem;
+  box-shadow: 0 6px 18px -4px var(--glass-shadow-contact);
+  transition: transform 0.35s var(--ease-spring), filter 0.2s ease;
+}
+
+.vf-anvil-cta:active {
+  transform: scale(0.97);
+  filter: brightness(0.97);
+  transition-duration: 0.08s;
+}
+
+/* 新規学習のロック行（主CTAと競合させず、理由を明快にする） */
+.vf-anvil-locked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0.625rem 0.9rem;
+  border-radius: var(--radius-control);
+  background: var(--anvil-sub-bg);
+  border: 1px dashed var(--anvil-sub-border);
+  color: var(--text-on-solid);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  transition: background-color 0.2s ease, transform 0.25s var(--ease-spring);
+}
+
+.vf-anvil-locked:active {
+  transform: scale(0.985);
+}
+
+/* ---------- 焼き入れ進捗ゲージ（赤熱 → 青鋼 → 鋼化） ---------- */
+.vf-temper-track {
+  display: flex;
+  width: 100%;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--track);
+  overflow: hidden;
+  gap: 2px;
+}
+
+.vf-temper-seg-mature {
+  background: var(--accent-quench-bar);
+  height: 100%;
+}
+
+.vf-temper-seg-review {
+  background: var(--accent-steel-bar);
+  height: 100%;
+}
+
+.vf-temper-seg-heat {
+  background: var(--accent-forge);
+  height: 100%;
+}
+
+.vf-stage-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  flex: 0 0 auto;
+}
+.vf-dot-mature { background: var(--accent-quench-bar); }
+.vf-dot-review { background: var(--accent-steel-bar); }
+.vf-dot-heat   { background: var(--accent-forge); }
+.vf-dot-total  { background: var(--text-mut); }
+
+.vf-hero-metric {
+  display: block;
+  width: 100%;
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: 2.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  margin-top: 0.25rem;
+}
+.vf-hero-unit {
+  display: inline-block;
+  padding: 0.2rem 0.45rem;
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.vf-seg-btn {
+  flex: 1 1 0;
+  min-height: var(--tap-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vf-search-input {
+  min-height: 46px;
+  padding-left: 2.5rem !important;
+  padding-right: 0.875rem !important;
+}
+
+.kb-sticky {
+  position: relative !important;
+  top: auto !important;
+  margin: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ---------- 共通ボタン・タブ・バッジ（44px床とアクセシビリティ） ---------- */
+.vf-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--radius-control);
+  background: var(--accent-forge);
+  color: var(--text-on-solid);
+  font-weight: 700;
+  border: 1px solid var(--anvil-border);
+  box-shadow: inset 0 1px 0 var(--rim-top), 0 6px 16px -6px var(--glass-shadow-ambient);
+  transition: transform 0.35s var(--ease-spring), background-color 0.2s ease;
+}
+.vf-btn-primary:hover { background: var(--accent-forge-hover); }
+.vf-btn-primary:active { transform: scale(0.97); transition-duration: 0.08s; }
+
+.vf-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0.65rem 1rem;
+  border-radius: var(--radius-control);
+  background: var(--chip-bg);
+  color: var(--app-text);
+  border: 1px solid var(--glass-border);
+  font-weight: 700;
+  transition: transform 0.3s var(--ease-spring), background-color 0.2s ease;
+}
+.vf-btn-secondary:hover { background: var(--glass-hover); }
+.vf-btn-secondary:active { transform: scale(0.98); transition-duration: 0.08s; }
+.vf-btn-secondary:disabled {
+  color: var(--text-mut);
+  background: transparent;
+  border-color: var(--divider);
+  cursor: default;
+  transform: none;
+}
+
+/* タブピル（英単語 / 英熟語 / 語源 等 — 横スクロール無し・44px高・ライトでも高コントラスト） */
+.vf-tab-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.vf-tab {
+  flex: 1 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: var(--tap-min);
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.875rem;
+  font-weight: 700;
+  background: var(--chip-bg);
+  color: var(--text-sub);
+  border: 1px solid var(--glass-border);
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.25s var(--ease-spring);
+}
+.vf-tab:active { transform: scale(0.97); }
+.vf-tab[aria-selected="true"],
+.vf-tab.is-active {
+  background: var(--accent-forge-soft);
+  color: var(--accent-forge-text);
+  border-color: var(--accent-forge-border);
+}
+
+/* 状態・意味チップ */
+.vf-badge-ember {
+  background: var(--accent-forge-soft);
+  color: var(--accent-forge-text);
+  border: 1px solid var(--accent-forge-border);
+}
+.vf-badge-steel {
+  background: var(--accent-steel-soft);
+  color: var(--accent-steel);
+  border: 1px solid var(--accent-steel-border);
+}
+.vf-badge-quench {
+  background: var(--accent-quench-soft);
+  color: var(--accent-quench);
+  border: 1px solid var(--accent-quench-border);
+}
+.vf-badge-brass {
+  background: var(--accent-brass-soft);
+  color: var(--accent-brass);
+  border: 1px solid var(--accent-brass-border);
+}
+.vf-badge-danger {
+  background: var(--accent-danger-soft);
+  color: var(--accent-danger);
+  border: 1px solid var(--accent-danger-border);
+}
+
+/* 語源リンクチップ・フラッシュカード小ボタンも44pxタップ保証 */
+.vf-etym-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: var(--tap-min);
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--accent-brass-soft);
+  color: var(--accent-brass);
+  border: 1px solid var(--accent-brass-border);
+  transition: transform 0.2s var(--ease-spring);
+}
+.vf-etym-chip:active { transform: scale(0.96); }
+
+.vf-fc-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: var(--tap-min);
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: var(--chip-bg);
+  color: var(--text-sub);
+  border: 1px solid var(--glass-border);
+}
+.vf-fc-tool.is-on {
+  background: var(--accent-forge-soft);
+  color: var(--accent-forge-text);
+  border-color: var(--accent-forge-border);
+}
+
+/* カロ吹き出しの閉じるボタン: 見た目サイズを抑えつつタップ領域を44×44pxに拡張 */
+.vf-karo-close {
+  top: 0;
+  right: 0;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.78;
+}
+.vf-karo-bubble {
+  padding-right: 42px;
+}
+
+/* トグルスイッチとスライダーを鍛冶場の炉心朱に統一 */
+input.toggle:checked {
+  background: var(--accent-forge) !important;
+}
+input[type="range"] {
+  accent-color: var(--accent-forge);
+}
+
+/* ---------- ホーム・統計・設定のPC幅（1024px+）作業台レイアウト ---------- */
+.vf-page {
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 6.5rem;
+}
+
+@media (min-width: 1024px) {
+  .vf-page-wide {
+    max-width: 68rem;
+    padding: 2rem 2rem 7rem;
+  }
+  .vf-workbench {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: 1.5rem;
+    align-items: start;
+  }
+  .vf-karo-corner {
+    right: 12px;
+  }
+}
+
+/* 台帳パネル内の行（backdrop-filterを増やさず構造で魅せる） */
+.vf-ledger-row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  width: 100%;
+  min-height: 60px;
+  padding: 0.875rem 1rem;
+  text-align: left;
+  transition: background-color 0.18s ease;
+}
+.vf-ledger-row:hover {
+  background: var(--glass-hover);
+}
+.vf-ledger-row + .vf-ledger-row {
+  border-top: 1px solid var(--divider);
+}
+
+/* 弱点集中バナー（主役を奪わず、鋼×熱のアクセントで静かに効かせる） */
+.vf-weak-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 60px;
+  padding: 0.85rem 1rem;
+  text-align: left;
+  border-radius: var(--radius-panel);
+  border-left: 4px solid var(--accent-forge) !important;
+}
+
+/* ---------- 出題・採点（親指リーチ・縦中央ステージ） ---------- */
+.vf-sess-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.vf-sess-main {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.vf-sess-stage {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 1rem 0 1.25rem;
+  min-height: 150px;
+}
+
+.vf-sess-controls {
+  margin-top: auto;
+}
+
+/* 選択肢ボタン（.opt クラスは shoot.cjs / session.js 互換のため必須） */
+.opt {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.8rem 1rem;
+  border-radius: var(--radius-control) !important;
+  text-align: left;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  transition: transform 0.25s var(--ease-spring), background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.vf-opt-key {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  background: var(--chip-bg);
+  color: var(--text-mut);
+  border: 1px solid var(--divider);
+}
+
+.opt.is-correct {
+  background: var(--accent-quench-soft) !important;
+  border-color: var(--accent-quench-border) !important;
+  color: var(--text-strong) !important;
+}
+.opt.is-correct .vf-opt-key {
+  background: var(--accent-quench-bar);
+  color: var(--text-on-solid);
+  border-color: transparent;
+}
+
+.opt.is-wrong {
+  background: var(--accent-danger-soft) !important;
+  border-color: var(--accent-danger-border) !important;
+  color: var(--text-strong) !important;
+}
+.opt.is-wrong .vf-opt-key {
+  background: var(--accent-forge);
+  color: var(--text-on-solid);
+  border-color: transparent;
+}
+
+.opt.is-dim {
+  opacity: 0.62;
+}
+
+/* 画面キーボード（炉心朱の解答キー＋44px高の「わからない」ボタン） */
+#vf-kb .kb-skip {
+  min-height: var(--tap-min);
+  min-width: 76px;
+  padding: 0 0.75rem;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-sub);
+  background: var(--chip-bg);
+  border: 1px solid var(--glass-border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+#vf-kb .kb-primary .kb-face {
+  background: var(--accent-forge);
+  color: var(--text-on-solid);
+  font-weight: 700;
+}
+#vf-kb .kb-primary.is-down .kb-face {
+  background: var(--accent-forge-hover);
+}
+input.kb-display {
+  border-color: var(--accent-steel-border);
+  font-family: var(--font-display);
+}
+input.kb-display.kb-ok {
+  background: var(--accent-quench-soft);
+  border-color: var(--accent-quench-border);
+}
+input.kb-display.kb-ng {
+  background: var(--accent-danger-soft);
+  border-color: var(--accent-danger-border);
+}
+
+/* 採点4ボタン（もう一度 / 難しい / できた / 簡単） */
+.vf-grade-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.vf-grade-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  padding: 0.5rem 0.25rem;
+  border-radius: var(--radius-control);
+  font-weight: 700;
+  font-size: 0.875rem;
+  transition: transform 0.25s var(--ease-spring), filter 0.15s ease;
+}
+.vf-grade-btn:active {
+  transform: scale(0.95);
+}
+.vf-grade-btn.is-recommended {
+  box-shadow: 0 0 0 2px var(--app-text), 0 6px 16px -4px var(--glass-shadow-ambient);
+}
+.vf-grade-ivl {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+/* ---------- 統計グラフ（色数を鋼・炉心の2色に統合） ---------- */
+.vf-bar-forge {
+  width: 78%;
+  background: linear-gradient(180deg, var(--heat-to), var(--accent-forge));
+  border-radius: 6px 6px 2px 2px;
+}
+.vf-bar-steel {
+  width: 78%;
+  background: linear-gradient(180deg, var(--accent-steel), var(--accent-steel-bar));
+  border-radius: 6px 6px 2px 2px;
+}
+.vf-bar-empty {
+  width: 78%;
+  background: var(--track);
+  border-radius: 4px;
+}
+
+/* ---------- 設定のグループ見出しとアコーディオン ---------- */
+.vf-set-group-title {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-mut);
+  letter-spacing: 0.06em;
+  padding: 0 0.25rem;
+  margin: 1.25rem 0 0.5rem;
+}
+
+details.set-sec {
+  border-radius: 18px;
+  margin-bottom: 0.625rem;
+}
+
+summary.set-sec-sum {
+  min-height: 50px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0;
+  border-radius: 18px;
+  color: var(--app-text);
+}
+
+details.set-sec > div {
+  margin-bottom: 0 !important;
+}
