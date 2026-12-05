@@ -183,8 +183,8 @@
       '<div id="vf-karo-modal" class="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true">' +
         '<div class="bg-slate-900 w-full max-w-xl rounded-t-3xl sm:rounded-3xl border border-slate-800 p-5 max-h-[92vh] overflow-y-auto">' +
           '<div class="flex items-center justify-between mb-3">' +
-            '<div class="text-lg font-extrabold">' + title + '</div>' +
-            '<button type="button" data-karo-modal-close class="text-slate-400 p-1" aria-label="閉じる"><i class="fas fa-xmark text-xl"></i></button></div>' +
+            '<div class="text-lg font-bold">' + title + '</div>' +
+            '<button type="button" data-karo-modal-close class="vf-iconbtn vf-iconbtn-end text-slate-400" aria-label="閉じる"><i class="fas fa-xmark text-xl" aria-hidden="true"></i></button></div>' +
           '<div class="vf-karo-paper mx-auto" style="width:min(80%,300px);height:min(52vh,340px)"><img src="' + stageImg(g.n) + '" alt="' + esc(g.cur.name) + '" draggable="false"></div>' +
           '<div class="text-center mt-3"><span class="text-xs text-slate-400">段階 ' + g.n + '/5</span>' +
             '<div class="font-bold">' + esc(g.cur.name) + '</div></div>' +
@@ -239,9 +239,9 @@
       '</div>' +
       '<p class="text-sm text-slate-400 leading-relaxed mt-5">不便なところや、追加してほしい単語・熟語があれば、教えてください。いただいた意見は、今後の改良の参考にします。</p>' +
       '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" ' +
-        'class="mt-6 w-full max-w-xs bg-brand hover:bg-brand-dark transition text-white font-bold rounded-2xl py-3.5 text-sm active:scale-[0.98]">' +
-        '<i class="fas fa-envelope mr-2"></i>フォームを開く<i class="fas fa-arrow-up-right-from-square ml-2 text-xs opacity-80"></i></a>' +
-      '<button data-go="home" class="mt-3 text-sm text-slate-400 py-2 px-4"><i class="fas fa-chevron-left mr-1 text-xs"></i>ホームへ戻る</button>' +
+        'class="mt-6 w-full max-w-xs vf-btn-primary text-sm">' +
+        '<i class="fas fa-envelope" aria-hidden="true"></i><span>フォームを開く</span><i class="fas fa-arrow-up-right-from-square text-xs opacity-80" aria-hidden="true"></i></a>' +
+      '<button type="button" data-go="home" class="mt-3 vf-btn-secondary w-full max-w-xs text-sm"><i class="fas fa-chevron-left text-xs" aria-hidden="true"></i><span>ホームへ戻る</span></button>' +
       VF.nav('home') + '</div>';
   };
 

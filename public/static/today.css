@@ -1,0 +1,72 @@
+/* =========================================================
+   今日の復習パネル（Bundle の「学習台」の形を、Bundle6 の色・ガラスで）
+   ・形（大きな数字＋ファセットのリング＋内訳）は Bundle 無印から。色は tone.css の変数だけ。
+   ・「新規学習（復習後に解禁）」の段（.vt-dock）は Bundle4 の形。
+   ========================================================= */
+.vt-today {
+  --vt-muted: var(--text-mut);
+  --vt-ink: var(--text-strong);
+  --vt-rule: var(--vf-hairline);
+  --vt-glint: var(--vf-light-ember);
+  --vt-r-lg: var(--vf-r-xl);
+  --vt-seg-1: hsl(var(--vt-h1) var(--vt-s1) 66%);
+  --vt-seg-2: hsl(var(--vt-h2) var(--vt-s2) 72%);
+  --vt-seg-3: hsl(var(--vt-h3) var(--vt-s3) 68%);
+  position: relative;
+  margin-bottom: var(--vf-s5);
+}
+.vt-today .vf-cta { margin-top: var(--vf-s4); }
+.vt-today .vt-big-number { color: var(--text-strong); font-family: var(--vf-font-display); font-size: clamp(48px, 14.5vw, 66px); letter-spacing: -0.06em; }
+.vt-today .vt-today-action p { margin-top: var(--vf-s3); }
+.vt-dock {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--vf-s3);
+  width: calc(100% + 2 * var(--vt-pad-x)); min-height: 48px;
+  margin: var(--vf-s4) calc(-1 * var(--vt-pad-x)) calc(-1 * var(--vt-pad-b));
+  padding: 0 var(--vt-pad-x); text-align: left;
+  border-top: 1px solid var(--vf-hairline); background: var(--chip-bg);
+  color: var(--app-text); font-size: var(--vf-fs-sm); font-weight: 700;
+}
+.vt-dock:focus-visible { outline: 2px solid var(--vf-accent-text); outline-offset: -3px; }
+.vt-dock i { color: var(--text-mut); }
+.vt-today { --vt-pad-x: 22px; --vt-pad-b: 17px; }
+
+.vt-today {grid-area:today;display:flex;flex-direction:column;isolation:isolate;overflow:hidden;border:1px solid var(--glass-border);border-radius:var(--vt-r-lg);padding:21px 22px 17px}
+.vt-today::before {content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 88% 36%,var(--vt-glint),transparent 66%)}
+.vt-today-heading {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.vt-today-heading h1 {font-size:22px;letter-spacing:.005em;line-height:1.35;font-weight:700}
+.vt-today-heading>span {display:flex;align-items:center;gap:6px;color:var(--vt-muted);font-size:12px;white-space:nowrap}
+.vt-instrument {position:relative;display:grid;grid-template-columns:1.02fr 1fr;align-items:center;min-height:145px;margin:5px 0}
+.vt-reading {position:relative;z-index:1;min-width:0}
+.vt-big-number {font-size:clamp(66px,19vw,86px);line-height:1;letter-spacing:-.085em;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.vt-big-number small {font-size:17px;font-weight:500;letter-spacing:0;margin-left:7px}
+.vt-reading>span {display:block;color:var(--vt-muted);font-size:12px;line-height:1.5;margin:8px 0 0 3px}
+.vt-clear-title {display:block;letter-spacing:-.04em;font-size:clamp(28px,7vw,42px);line-height:1.3}
+.vt-dial {width:118%;max-width:none;margin-left:-9%;height:auto;pointer-events:none;overflow:visible}
+.vt-breakdown {display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 0 12px;border-top:1px solid var(--vt-rule);font-size:12px;line-height:1.55;color:var(--vt-muted)}
+.vt-breakdown ul {list-style:none;display:flex;gap:11px;flex-wrap:wrap;margin:0;padding:0}
+.vt-breakdown li{display:flex;align-items:center;gap:4px}
+.vt-breakdown li i {display:block;width:6px;height:6px;border-radius:1px;background:var(--vt-seg-1)}
+.vt-breakdown li:nth-child(2) i{background:var(--vt-seg-2)}
+.vt-breakdown li:nth-child(3) i{background:var(--vt-seg-3)}
+.vt-breakdown b {color:var(--vt-ink);font-weight:600;letter-spacing:-.02em}
+.vt-cap-note {font-size:13px;margin-bottom:12px;color:var(--vt-muted)}
+.vt-today-action {margin-top:auto}
+.vt-today-action p {display:flex;justify-content:center;align-items:center;gap:6px;margin-top:10px;color:var(--vt-muted);font-size:12px;line-height:1.6}
+@media(min-width:760px) {.vt-today{padding:26px 30px 22px}.vt-today-heading h1{font-size:26px}.vt-instrument{flex:1;min-height:160px}.vt-big-number{font-size:100px}.vt-reading>span{font-size:14px}.vt-dial{max-height:192px}.vt-breakdown{padding:12px 0 18px;font-size:13px}.vt-cta{min-height:54px}.vt-today-action p{margin-top:12px}
+}
+@media(max-width:380px) {.vt-today{padding:18px 16px 15px}.vt-breakdown{gap:4px}.vt-instrument{min-height:120px}.vt-breakdown ul{gap:9px}.vt-big-number{font-size:68px}}
+@media(max-width:320px) {.vt-today-heading{flex-wrap:wrap}.vt-big-number{font-size:54px}.vt-instrument{min-height:120px}}
+.vt-sr{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.vt-breakdown ul{width:100%;justify-content:space-between;gap:8px}
+.vt-breakdown li{gap:5px;font-size:13px}
+.vt-breakdown li b{font-size:15px;font-variant-numeric:tabular-nums}
+.vt-breakdown li i{width:7px;height:7px}
+.vt-cap-legend{font-size:12px}
+.vt-today .vt-cap-note{font-size:13px}
+@media(max-width:759px){.vt-instrument{min-height:135px}}
+.vt-big-number.vt-many{font-size:clamp(43px,12vw,74px);letter-spacing:-.07em}
+.vt-big-number.vt-many small{font-size:15px;margin-left:4px}
+@media (min-width: 760px) { .vt-today { --vt-pad-x: 30px; --vt-pad-b: 22px; } }
+@media (max-width: 380px) { .vt-today { --vt-pad-x: 16px; --vt-pad-b: 15px; } }
+
+@media (min-width: 760px) { .vt-today .vt-big-number { font-size: 84px; } }

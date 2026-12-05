@@ -1,0 +1,53 @@
+/* =========================================================
+   Bundle6 の部品のうち、混ぜた画面で使うものだけ（色・ガラスの調子の土台）
+   ・ガラスの質感は style.css のまま。ここでは触らない。
+   ・値は tone.css の変数だけを使う。
+   ========================================================= */
+
+/* ---- 1. 地: ガラスの背後の環境光を、炉火（左）と鋼（右上・下）の2色に絞る ---- */
+html, body { overflow-x: clip; }
+html.dark body, html.light body {
+  background:
+    radial-gradient(640px 480px at 0% 34%, var(--vf-light-ember) 0%, transparent 62%),
+    radial-gradient(760px 540px at 104% -8%, var(--vf-light-steel) 0%, transparent 60%),
+    radial-gradient(920px 620px at 60% 116%, var(--vf-light-steel) 0%, transparent 64%),
+    var(--vf-night) !important;
+  background-attachment: fixed !important;
+}
+
+/* 主ボタン: 光る紙（ダーク）／墨（ライト）。アプリ全体で「いちばん押すもの」はこの形だけ */
+.vf-cta {
+  display: flex; align-items: center; justify-content: center; gap: var(--vf-s3);
+  width: 100%; min-height: var(--vf-tap-lg); margin-top: var(--vf-s5); padding: 0 var(--vf-s5);
+  border-radius: var(--vf-r-pill);
+  background: var(--vf-cta-bg); color: var(--vf-cta-fg);
+  font-size: 16px; font-weight: 800; letter-spacing: 0.02em;
+  box-shadow: inset 0 1px 0 var(--vf-cta-rim), 0 12px 30px -12px var(--vf-cta-glow);
+  transition: transform var(--vf-dur-fast) var(--vf-ease-out), box-shadow var(--vf-dur) var(--vf-ease-out);
+}
+.vf-cta:active { transform: scale(0.97); }
+.vf-cta:focus-visible { outline: 2px solid var(--vf-accent-text); outline-offset: 3px; border-radius: var(--vf-r-md); }
+
+[data-grade] { min-height: 60px; border-radius: var(--vf-r-md) !important; font-size: var(--vf-fs-md) !important; line-height: 1.25; }
+[data-grade] > span { opacity: 1 !important; font-size: var(--vf-fs-xs) !important; font-weight: 600 !important; margin-top: var(--vf-s1) !important; }
+[data-grade="1"] { background: var(--vf-g1-bg) !important; color: var(--vf-g1-fg) !important; box-shadow: inset 0 0 0 1px var(--vf-g1-line); }
+[data-grade="2"] { background: var(--vf-g2-bg) !important; color: var(--vf-g2-fg) !important; box-shadow: inset 0 0 0 1px var(--vf-g2-line); }
+[data-grade="3"] { background: var(--vf-g3-bg) !important; color: var(--vf-g3-fg) !important; box-shadow: inset 0 0 0 1px var(--vf-g3-line); }
+[data-grade="4"] { background: var(--vf-g4-bg) !important; color: var(--vf-g4-fg) !important; box-shadow: inset 0 0 0 1px var(--vf-g4-line); }
+
+/* 画面キーボードの「解答する」は、主ボタンと同じ光る紙 */
+#vf-kb .kb-primary .kb-face { background: var(--vf-cta-bg); color: var(--vf-cta-fg); font-weight: 800; }
+#vf-kb .kb-primary.is-down .kb-face { background: var(--vf-cta-bg); opacity: 0.82; }
+
+/* トグルとスライダーの色（選んでいる外観は枠で） */
+input.toggle:checked { background: var(--vf-accent) !important; }
+input[type="range"] { accent-color: var(--vf-accent); }
+[data-theme][aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--vf-accent-text); }
+
+/* 床: 装飾でない文字は 12px 以上 */
+.text-\[11px\], .text-\[10px\] { font-size: var(--vf-fs-xs) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vf-cta { transition: none; }
+  .vf-cta:active { transform: none; }
+}

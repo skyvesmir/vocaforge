@@ -1,0 +1,149 @@
+/* ============================================================
+   VocaForge — Forge Design Tokens (tokens.css)
+   今回の方向: 鍛冶場（forge） — 黒鉄・白鋼・炉心朱・焼き入れ青鋼
+   Liquid Glass の光学変数（style.css）を土台に、色・書体・階層を定義する
+   ============================================================ */
+
+:root {
+  --font-display: "Space Grotesk", "Zen Kaku Gothic New", sans-serif;
+  --font-sans: "Zen Kaku Gothic New", "Noto Sans JP", sans-serif;
+
+  --radius-panel: 24px;
+  --radius-hero: 28px;
+  --radius-control: 15px;
+  --radius-pill: 999px;
+
+  --tap-min: 44px;
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.3, 1.35);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --karo-paper-surface: #faf7f0;
+}
+
+:root,
+html.dark {
+  --bg-anvil: #090d16;
+  --ambient-ember-core: rgba(228, 82, 48, 0.30);
+  --ambient-ember-mid: rgba(217, 119, 46, 0.12);
+  --ambient-steel-core: rgba(48, 132, 180, 0.28);
+  --ambient-steel-deep: rgba(26, 68, 108, 0.24);
+
+
+  /* 文字階層（すべてガラス面上で WCAG AA 4.5:1 以上） */
+  --app-text: #f1f5f9;
+  --text-strong: #f8fafc;
+  --text-sub: #dce4ef;
+  --text-mut: #b8c6d9;
+  --text-dim: #a9b9cf;
+  --text-faint: #9fb0c7;
+  --text-on-solid: #fafaf9;
+
+  /* 鍛冶場の差し色（炉心朱 × 青鋼） */
+  --accent-forge: #c43a1f;
+  --accent-forge-hover: #ab3018;
+  --accent-forge-text: #ff947d;
+  --accent-forge-soft: rgba(224, 79, 51, 0.18);
+  --accent-forge-border: rgba(255, 132, 105, 0.38);
+
+  --accent-steel: #6ec3ea;
+  --accent-steel-bar: #3b95c4;
+  --accent-steel-soft: rgba(62, 152, 199, 0.18);
+  --accent-steel-border: rgba(110, 195, 234, 0.36);
+
+  --accent-quench: #5eead4;
+  --accent-quench-bar: #14b8a6;
+  --accent-quench-soft: rgba(20, 184, 166, 0.18);
+  --accent-quench-border: rgba(94, 234, 212, 0.40);
+
+  --accent-brass: #fcd34d;
+  --accent-brass-soft: rgba(245, 158, 11, 0.16);
+  --accent-brass-border: rgba(252, 211, 77, 0.36);
+
+  --accent-danger: #fda4af;
+  --accent-danger-soft: rgba(244, 63, 94, 0.16);
+  --accent-danger-border: rgba(253, 164, 175, 0.38);
+
+  /* 主役「金床」カード（熱い炉心を封じた濃色ガラス） */
+  --anvil-bg-top: rgba(138, 38, 19, 0.88);
+  --anvil-bg-mid: rgba(68, 25, 33, 0.90);
+  --anvil-bg-btm: rgba(15, 30, 50, 0.92);
+  --anvil-border: rgba(255, 160, 132, 0.42);
+  --anvil-rim: rgba(255, 224, 210, 0.48);
+  --anvil-sheen: rgba(255, 255, 255, 0.08);
+  --anvil-cta-bg: #faf7f2;
+  --anvil-cta-text: #8c2410;
+  --anvil-sub-bg: rgba(10, 16, 28, 0.46);
+  --anvil-sub-border: rgba(255, 255, 255, 0.22);
+
+  /* style.css 既存アクセントの上書き整合 */
+  --c-indigo: #ff947d;
+  --c-emerald: #6ee7b7;
+  --c-amber: #fcd34d;
+  --c-sky: #7dd3fc;
+  --c-rose: #fda4af;
+  --c-ember: #ff8569;
+  --heat-from: #3b95c4;
+  --heat-to: #ff6b4a;
+}
+
+html.light {
+  --bg-anvil: #edf1f6;
+  --ambient-ember-core: rgba(224, 79, 51, 0.20);
+  --ambient-ember-mid: rgba(234, 138, 56, 0.12);
+  --ambient-steel-core: rgba(34, 118, 168, 0.20);
+  --ambient-steel-deep: rgba(56, 142, 188, 0.15);
+
+
+  --app-text: #141f2d;
+  --text-strong: #0b1320;
+  --text-sub: #243244;
+  --text-mut: #39485c;
+  --text-dim: #415168;
+  --text-faint: #475870;
+  --text-on-solid: #fafaf9;
+
+  --accent-forge: #b83319;
+  --accent-forge-hover: #992711;
+  --accent-forge-text: #9e260f;
+  --accent-forge-soft: rgba(184, 51, 25, 0.11);
+  --accent-forge-border: rgba(184, 51, 25, 0.34);
+
+  --accent-steel: #0f567d;
+  --accent-steel-bar: #1b6fa0;
+  --accent-steel-soft: rgba(27, 111, 160, 0.11);
+  --accent-steel-border: rgba(15, 86, 125, 0.30);
+
+  --accent-quench: #0b6352;
+  --accent-quench-bar: #0d9488;
+  --accent-quench-soft: rgba(13, 148, 136, 0.12);
+  --accent-quench-border: rgba(11, 99, 82, 0.34);
+
+  --accent-brass: #7c4206;
+  --accent-brass-soft: rgba(217, 119, 6, 0.12);
+  --accent-brass-border: rgba(124, 66, 6, 0.30);
+
+  --accent-danger: #9f1239;
+  --accent-danger-soft: rgba(225, 29, 72, 0.10);
+  --accent-danger-border: rgba(159, 18, 57, 0.32);
+
+  /* ライトでも主役「金床」カードは白鋼と明確に差がつく焼き入れ濃色ガラス */
+  --anvil-bg-top: rgba(118, 29, 13, 0.96);
+  --anvil-bg-mid: rgba(68, 24, 32, 0.96);
+  --anvil-bg-btm: rgba(18, 36, 58, 0.97);
+  --anvil-border: rgba(184, 51, 25, 0.48);
+  --anvil-rim: rgba(255, 236, 226, 0.50);
+  --anvil-sheen: rgba(255, 255, 255, 0.08);
+  --anvil-cta-bg: #faf8f5;
+  --anvil-cta-text: #7d1d0b;
+  --anvil-sub-bg: rgba(10, 18, 30, 0.42);
+  --anvil-sub-border: rgba(255, 255, 255, 0.28);
+
+  --c-indigo: #9e260f;
+  --c-emerald: #065f46;
+  --c-amber: #7c4206;
+  --c-sky: #075985;
+  --c-rose: #9f1239;
+  --c-ember: #a82810;
+  --heat-from: #1b6fa0;
+  --heat-to: #cc371b;
+}
