@@ -64,7 +64,10 @@
 
   function loadingHTML() {
     return '<div class="min-h-screen flex flex-col items-center justify-center gap-4">' +
-      '<div class="text-3xl font-extrabold tracking-tight"><span class="text-brand">Voca</span>Forge</div>' +
+      '<div class="text-3xl font-extrabold tracking-tight vf-brand-mark" aria-label="VocaForge">' +
+        '<img class="vf-brand-logo vf-brand-logo-load" src="/static/vocaforge-logo.webp" alt="" width="960" height="320" hidden onload="this.hidden=false;this.nextElementSibling.hidden=true">' +
+        '<span><span class="text-brand">Voca</span>Forge</span>' +
+      '</div>' +
       '<i class="fas fa-circle-notch fa-spin text-2xl text-brand"></i>' +
       '<p class="text-slate-400 text-sm">語彙データを読み込み中…</p></div>';
   }
