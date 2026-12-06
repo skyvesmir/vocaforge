@@ -64,11 +64,15 @@ html.dark .vf-logo-voca {
 
 .vf-brand-logo {
   display: block;
-  width: min(100%, 15rem);
+  width: min(100%, 10.4rem);
   height: auto;
 }
 .vf-brand-logo[hidden] {
   display: none;
+}
+/* 読み込み画面はホームより少し大きく */
+.vf-brand-logo-load {
+  width: min(70vw, 14rem);
 }
 
 /* ---------- 主役: 金床（Anvil Hero Panel） ---------- */
