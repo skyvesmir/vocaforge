@@ -62,6 +62,15 @@ html.dark .vf-logo-voca {
   color: var(--accent-forge-text);
 }
 
+.vf-brand-logo {
+  display: block;
+  width: min(100%, 15rem);
+  height: auto;
+}
+.vf-brand-logo[hidden] {
+  display: none;
+}
+
 /* ---------- 主役: 金床（Anvil Hero Panel） ---------- */
 .vf-anvil {
   position: relative;
