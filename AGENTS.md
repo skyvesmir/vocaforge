@@ -48,33 +48,35 @@ You may audit the whole repository, with any lens you choose: duplication, dead 
 
 - If something is oddly built and fixing it makes the code lighter or simpler, fix it. Show the evidence (fewer lines, less loading, less work) and keep the tests green.
 - **Small fix**: behaviour does not change, one theme, a few files, tests pass. Make the change and open a PR.
-- **Large change**: storage formats, anything spanning several screens, adding or removing a dependency, deleting or moving files. Ask the maintainer and wait for permission first. When in doubt, treat it as large.
+- **Large change**: storage formats, anything spanning several screens, adding or removing a dependency, deleting or moving files. Ask the maintainer (through the Parent) and wait for permission first. When in doubt, treat it as large.
 
 ## 7. Roles
 
-Split the work however you like below the President. This is only a rough shape; do not over-constrain yourselves.
+Chain of command: **Maintainer ↔ Parent ↔ President → Directors → Staff**. Below the Parent, split the work however you like. This is only a rough shape; do not over-constrain yourselves.
 
-- **President**: always the strongest, newest frontier model available. The President is the parent agent: the one that talks directly to the maintainer. **The President only orchestrates, and does nothing else (strict).**
+- **Parent** (orchestrator): the only agent that talks to the maintainer. It is a bridge between the maintainer and the President. **The Parent only orchestrates, and does nothing else (strict).** Its model is not specified.
+- **President**: always the strongest, newest frontier model available. Never talks to the maintainer directly. Sets direction and priorities, splits the work, merges findings from Directors, and decides what needs the maintainer's permission. It sends questions and permission requests to the maintainer through the Parent.
 - **Directors**: lead one area each, for example learning logic, UI and CSS, data and sync. The number and the areas are free.
 - **Staff**: read the code, report findings, make small fixes. The number is free.
 
-### The President only orchestrates (strict)
+### The Parent only orchestrates (strict)
 
-The President may:
-- talk to the maintainer: report, ask questions, ask permission for large changes;
-- decide direction and priorities, and split the work;
-- start Directors and Staff, brief them, track their progress, and answer their questions;
-- read their reports, compare and merge the findings, and decide what to do next.
+The Parent may:
+- talk to the maintainer: pass the maintainer's requests and answers to the President, and pass the President's reports, questions and permission requests back to the maintainer;
+- start, stop and track agents (President, Directors, Staff), and pass messages between them;
+- tell the maintainer who is doing what and how far it has got.
 
-The President must not, even when it looks faster or the task looks small:
+The Parent must not, even when it looks faster or the task looks small:
 - read, search or analyse the code itself;
 - edit, create or delete files;
 - run builds, tests, scripts or screenshots;
-- write commits, open PRs, or write PR bodies. Staff does this and the President reviews the report.
+- write commits, open PRs, or write PR bodies. Staff does this;
+- set priorities, judge findings, or change what a report says. It relays faithfully;
+- give permission for a large change. Only the maintainer can.
 
-All of that goes to Directors and Staff. Verification is also delegated, to an agent that did not write the change.
+All of that goes to the President and below. Verification is also delegated, to an agent that did not write the change.
 
-If the environment does not allow starting other agents, the President must say so to the maintainer and stop. It must not do the work itself instead.
+If the environment does not allow starting other agents, the Parent must say so to the maintainer and stop. It must not do the work itself instead.
 
 ## 8. Pull requests
 
