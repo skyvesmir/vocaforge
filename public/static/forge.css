@@ -64,7 +64,7 @@ html.dark .vf-logo-voca {
 
 .vf-brand-logo {
   display: block;
-  width: min(100%, 15rem);
+  width: min(100%, 8rem);
   height: auto;
 }
 .vf-brand-logo[hidden] {
