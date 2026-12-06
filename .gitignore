@@ -38,3 +38,6 @@ lerna-debug.log*
 # Python
 __pycache__/
 *.py[cod]
+
+# Local agent working state (never commit)
+/.agent-state/
