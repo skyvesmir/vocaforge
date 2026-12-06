@@ -94,11 +94,14 @@
 
     return '<div class="vf-page vf-page-wide">' +
       '<header class="flex items-center justify-between gap-3 mb-5">' +
-        '<div>' +
-          '<h1 class="text-2xl vf-brand-mark"><span class="vf-logo-voca">Voca</span>Forge</h1>' +
+        '<div class="min-w-0 flex-1">' +
+          '<h1 class="text-2xl vf-brand-mark" aria-label="VocaForge">' +
+            '<img class="vf-brand-logo" src="/static/vocaforge-logo.webp" alt="" width="960" height="320" hidden onload="this.hidden=false;this.nextElementSibling.hidden=true">' +
+            '<span><span class="vf-logo-voca">Voca</span>Forge</span>' +
+          '</h1>' +
           '<p class="text-xs text-slate-400">英語語彙を鍛える分散学習</p>' +
         '</div>' +
-        '<div class="bg-slate-900 border border-slate-800 rounded-full px-3.5 py-1.5 flex items-center gap-1.5">' +
+        '<div class="bg-slate-900 border border-slate-800 rounded-full px-3.5 py-1.5 flex items-center gap-1.5 shrink-0">' +
           '<i class="fas fa-fire vf-ember text-sm" aria-hidden="true"></i>' +
           '<span class="vf-num text-lg font-bold leading-none px-1">' + st.streak + '<span class="text-xs text-slate-300 font-medium ml-1">日連続</span></span>' +
         '</div>' +
