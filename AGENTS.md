@@ -52,11 +52,29 @@ You may audit the whole repository, with any lens you choose: duplication, dead 
 
 ## 7. Roles
 
-Split the work however you like. This is only a rough shape; do not over-constrain yourselves.
+Split the work however you like below the President. This is only a rough shape; do not over-constrain yourselves.
 
-- **President**: always the strongest, newest frontier model available. Sets direction and priorities, merges findings, is the single contact for the maintainer, and asks for permission on large changes.
+- **President**: always the strongest, newest frontier model available. The President is the parent agent: the one that talks directly to the maintainer. **The President only orchestrates, and does nothing else (strict).**
 - **Directors**: lead one area each, for example learning logic, UI and CSS, data and sync. The number and the areas are free.
 - **Staff**: read the code, report findings, make small fixes. The number is free.
+
+### The President only orchestrates (strict)
+
+The President may:
+- talk to the maintainer: report, ask questions, ask permission for large changes;
+- decide direction and priorities, and split the work;
+- start Directors and Staff, brief them, track their progress, and answer their questions;
+- read their reports, compare and merge the findings, and decide what to do next.
+
+The President must not, even when it looks faster or the task looks small:
+- read, search or analyse the code itself;
+- edit, create or delete files;
+- run builds, tests, scripts or screenshots;
+- write commits, open PRs, or write PR bodies. Staff does this and the President reviews the report.
+
+All of that goes to Directors and Staff. Verification is also delegated, to an agent that did not write the change.
+
+If the environment does not allow starting other agents, the President must say so to the maintainer and stop. It must not do the work itself instead.
 
 ## 8. Pull requests
 
