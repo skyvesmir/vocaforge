@@ -89,6 +89,31 @@ The root Orchestrator appoints the President before substantive technical work. 
 5. The President resolves findings or requests a scoped correction, and approves readiness only after the required checks. If repeated correction does not converge, reassess the task or escalate rather than looping.
 6. An authorized implementation or PR-preparation agent creates the commit and PR as applicable, following section 8. The Orchestrator reports the result, remaining uncertainty and decisions needing the maintainer. Never merge without the explicit numbered approval in section 8.
 
+### 7.5 Context management
+
+Minimize total work and usage, not just the size of the active context. Avoid unnecessary compaction, repeated summaries, duplicate reads and loss of important constraints. The following thresholds are provisional operating guidelines, not measured optima or runtime configuration.
+
+- For new delegated tasks, prefer `fork_turns: "none"` when supported. Brief agents with the objective, owned scope, required constraints, approvals, relevant decisions, references and acceptance criteria. Use limited inheritance or an existing agent for closely related follow-up work when it avoids rediscovery; do not inherit all turns by default. Keep independent verification free of the implementer's conclusions where practical.
+- Read relevant sections and search narrowly before requesting entire files. Limit tool output to useful evidence; summarize successful checks with the command and outcome, and retain relevant failure details and references. Do not hide failures, truncate away decisive evidence, or send complete logs routinely. Send the President conclusions, evidence and references rather than bulk transcripts.
+- Maintain role-specific working context: Orchestrator keeps requirements, approvals and status; President keeps plans, decisions, risks and decisive evidence; Directors keep their work-package dependencies; Staff keep their assigned scope; verifiers keep requirements, actual diff and verification evidence.
+
+When the runtime exposes reliable active context usage, apply the following per agent, using the runtime's usable context window as the denominator, not cumulative token usage or account quota:
+
+| Usage | Mode | Action |
+| --- | --- | --- |
+| Below 50% | NORMAL | Work normally with focused inputs. |
+| 50% to below 65% | ECONOMY | Restrict new tool output and duplicate reads; retrieve only relevant evidence. |
+| 65% to below 80% | PREPARE | Update the working-state checkpoint at a safe boundary; evaluate whether continued work, compaction or handoff is more efficient. |
+| 80% or above | COMPACT | Before starting another large work unit, prioritize a checkpoint and a supported compaction or focused handoff if needed. Do not interrupt a critical operation or repeatedly compact merely to cross a threshold. |
+
+Respect the runtime's own limits and automatic compaction. Do not invent usage percentages, tool availability or successful compaction. If usage is unavailable, use task boundaries, growing output, repeated rediscovery and runtime warnings as qualitative signals. If manual compaction is unavailable, continue with focused inputs or arrange a fresh permitted agent and a concise handoff; report a blocker if safe continuation is impossible. Do not search repeatedly for unsupported mechanisms. Do not change compaction settings or install hooks until their support and effectiveness have been tested in the target environment.
+
+For substantial or multi-agent tasks, keep concise working-state files under `.agent-state/<task-id>/` (local, Git-ignored, never committed or included in a PR). Create only the files needed: `brief.md` for requirements, exact constraints and approval state; `decisions.md` for decisions and reasons; `progress.md` for completed work, current state and blockers; `tasks.json` for ownership and status when useful; and `reports/` for scoped findings and verification. Use a unique task ID and separate report files; designate one writer per shared state file. The responsible lead ensures checkpoints are updated, delegating file writes as appropriate. Do not assume local files survive across isolated workspaces or sessions; verify access and provide an explicit handoff when needed. Do not store secrets or unnecessary personal data. Keep checkpoints short, reference source files and revisions, and update at milestones or before compaction/handoff rather than rewriting them each turn.
+
+After compaction, a new context or handoff, re-read applicable AGENTS.md rules and the authoritative requirements/approval record; verify current working tree, task ownership and outstanding checks before resuming. Preserve exact prohibitions and approvals, including FSRS and storage restrictions, Luna prohibition, Staff Astra prohibition and merge authority. Missing or uncertain approvals remain ungranted. Treat checkpoint summaries as aids, not replacements for authoritative instructions.
+
+Evaluate changes to this policy using comparable tasks, commits, models and reasoning effort. Record available context and token metrics (cached and uncached separately where exposed), usage quota, compaction events, time, verification outcomes, constraint violations and repeated work. Do not equate API price with subscription quota or claim savings from unmeasured data. Prefer the policy that maintains quality and constraints while reducing actual consumption.
+
 ## 8. Pull requests
 
 - One theme per PR.
