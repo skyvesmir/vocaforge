@@ -5,10 +5,7 @@
   const esc = s => (s == null ? '' : String(s)).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
   window.__esc = esc;
 
-  function dueCounts(deck, group) {
-    const cards = VF.deckCards(deck, group);
-    const dueBefore = Store.dueLimit(Date.now());
-    const states = Store.getAllCards();
+  function dueCounts(cards, states, dueBefore) {
     let due = 0, fresh = 0;
     cards.forEach(c => {
       const s = states[c.id];
@@ -20,13 +17,16 @@
 
   window.renderHome = function () {
     if (window.VFStudyTime && window.VFStudyTime.flush) window.VFStudyTime.flush();
-    const allIds = [].concat(
-      VF.deckCards('words').map(c => c.id),
-      VF.deckCards('phrases').map(c => c.id),
-      VF.deckCards('etym').map(c => c.id)
-    );
+    const words = VF.deckCards('words');
+    const phrases = VF.deckCards('phrases');
+    const etym = VF.deckCards('etym');
+    const allIds = words.concat(phrases, etym).map(c => c.id);
     const st = Store.stats(allIds);
-    const wd = dueCounts('words'), pd = dueCounts('phrases'), ed = dueCounts('etym');
+    const states = Store.getAllCards();
+    const dueBefore = Store.dueLimit(Date.now());
+    const wd = dueCounts(words, states, dueBefore);
+    const pd = dueCounts(phrases, states, dueBefore);
+    const ed = dueCounts(etym, states, dueBefore);
     const totalDue = wd.due + pd.due + ed.due;
     const reviewCap = Store.getSettings().reviewPerDay || 200;
     const extraToday = Store.getReviewExtra ? Store.getReviewExtra(Date.now()) : 0;

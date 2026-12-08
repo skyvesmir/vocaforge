@@ -79,6 +79,10 @@ html.light .vb-seg-btn.is-active {
   border: 1px solid var(--vb-brass-border);
   flex: 0 0 auto;
 }
+.vb-browse #browse-q:focus-visible {
+  outline: 2px solid var(--vb-primary);
+  outline-offset: 2px;
+}
 @media (prefers-reduced-motion: reduce) {
   .vb-seg-btn {
     transition: none !important;
