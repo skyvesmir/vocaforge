@@ -166,6 +166,17 @@ try {
     assert(await evaluate('VF.STATE.route === "home" && !document.querySelector("#app").inert && !document.querySelector("#etym-modal")'));
   });
 
+  await check('A-04 / changed browse results restore focus to the search field', async () => {
+    await evaluate(`VF.go('browse', { deck: 'words' });
+      const input = document.querySelector('#browse-q');
+      input.value = 'no-such-english-word-000';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('[data-detail]').click();`);
+    await until(() => evaluate('!document.querySelector("[data-detail]")'), 'search results');
+    await key('Escape');
+    assert.equal(await evaluate('document.activeElement.id'), 'browse-q');
+  });
+
   for (const failure of failures) console.error('FAIL ' + failure);
   assert.equal(failures.length, 0);
 } finally {

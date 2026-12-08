@@ -206,8 +206,11 @@
       background.forEach(el => { el.inert = false; });
       if (opener !== document.body && opener?.isConnected && typeof opener.focus === 'function') {
         opener.focus({ preventScroll: true });
-      } else if (previous) {
-        previous.modal.focus({ preventScroll: true });
+      }
+      if (document.activeElement === document.body) {
+        const fallback = previous?.modal || document.getElementById('browse-q') || app;
+        if (fallback === app) app.tabIndex = -1;
+        fallback.focus({ preventScroll: true });
       }
       if (onClose) onClose();
     }
