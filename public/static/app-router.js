@@ -7,6 +7,8 @@
   'use strict';
   const ns = (window.__VFApp = window.__VFApp || {});
   const app = document.getElementById('app');
+  const esc = s => (s == null ? '' : String(s)).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+  window.__esc = esc;
   const DATA = ns.DATA;
   const deckCards = ns.deckCards;
   const searchDeckCards = ns.searchDeckCards;
@@ -136,9 +138,11 @@
     });
 
     document.querySelectorAll('[data-browse-tab]').forEach(b => {
-      b.onclick = () => {
+      b.onclick = event => {
         filter.q = '';
-        go('browse', { deck: b.dataset.browseTab });
+        const tab = b.dataset.browseTab;
+        go('browse', { deck: tab });
+        if (event.detail === 0) app.querySelector('[data-browse-tab="' + tab + '"]').focus({ preventScroll: true });
       };
     });
     results.onclick = event => {
@@ -165,12 +169,12 @@
       return;
     }
     const st = Store.getCard(id);
-    const esc = window.__esc;
     // <br>を活かして複数品詞の改行を再現（エスケープ後に戻す）
     const br = s => esc(s).replace(/&lt;br&gt;/gi, '<br>');
     const stateLabel = !st || st.state === 'new' ? '未学習'
       : (st.stability >= 21 ? '成熟（記憶定着）' : '学習中');
     // 全部バージョン：CSVの列（発音記号・品詞・意味・補足・例文・例文訳）をそのまま表示
+    const etymLinks = card.full ? renderEtymLinkChips(etymCardsFor(card.id)) : '';
     const fullInfo = card.full ?
       ((card.ipa ? '<div class="text-sm text-slate-400 mt-1">' + br(card.ipa) + (card.pos ? ' <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 ml-1">' + esc(card.pos) + '</span>' : '') + '</div>' : '') +
        '<div class="text-slate-200 mt-2 leading-relaxed">' + br(card.meaning) + '</div>' +
@@ -178,7 +182,7 @@
        (card.example ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs leading-relaxed"><div class="text-xs text-slate-400 font-bold mb-1"><i class="fas fa-quote-left mr-1" aria-hidden="true"></i>例文</div>' +
          '<div class="text-slate-200 vf-word">' + br(card.example) + '</div>' +
          (card.exampleJa ? '<div class="text-slate-400 mt-1.5">' + br(card.exampleJa) + '</div>' : '') + '</div>' : '') +
-       (card.etym || etymCardsFor(card.id).length ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed"><div class="text-xs text-slate-400 font-bold mb-1"><i class="fas fa-dna mr-1" aria-hidden="true"></i>語源</div>' + (card.etym ? br(card.etym) : '') + etymLinkChips(card.id) + '</div>' : '') +
+       (card.etym || etymLinks ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed"><div class="text-xs text-slate-400 font-bold mb-1"><i class="fas fa-dna mr-1" aria-hidden="true"></i>語源</div>' + (card.etym ? br(card.etym) : '') + etymLinks + '</div>' : '') +
        (card.syn ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed"><div class="text-xs text-slate-400 font-bold mb-1"><i class="fas fa-tags mr-1" aria-hidden="true"></i>類義語グループ</div>' + br(card.syn) + '</div>' : ''))
       : '<div class="text-slate-200 mt-2">' + br(card.meaning) + '</div>';
     const html =
@@ -256,15 +260,16 @@
 
   // 語源カードへのリンクチップ（タップで語源詳細モーダルを開く）
   function etymLinkChips(cardId) {
-    const list = etymCardsFor(cardId);
+    return renderEtymLinkChips(etymCardsFor(cardId));
+  }
+  function renderEtymLinkChips(list) {
     if (!list.length) return '';
     return '<div class="flex flex-wrap gap-2 mt-2">' + list.map(e =>
-      '<button type="button" data-etym-link="' + esc2(e.id) + '" class="vf-etym-chip">' +
-        '<i class="fas fa-dna text-xs" aria-hidden="true"></i>' + esc2((e.headword || '').split('（')[0]) +
-        '<span class="font-normal">' + esc2((e.core || '').slice(0, 8)) + '</span></button>').join('') + '</div>';
+      '<button type="button" data-etym-link="' + esc(e.id) + '" class="vf-etym-chip">' +
+        '<i class="fas fa-dna text-xs" aria-hidden="true"></i>' + esc((e.headword || '').split('（')[0]) +
+        '<span class="font-normal">' + esc((e.core || '').slice(0, 8)) + '</span></button>').join('') + '</div>';
   }
   window.__etymLinkChips = etymLinkChips;
-  function esc2(s){ return (s == null ? '' : String(s)).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
   // チップのクリックをバインド（root要素配下の [data-etym-link] 全て）
   function bindEtymChips(root) {
     if (!root) return;

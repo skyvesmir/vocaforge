@@ -39,7 +39,7 @@
     if (deck) { browseFilter.deck = deck; browseFilter.limit = BROWSE_PAGE; }
     const tabs = [['words','英単語'],['phrases','英熟語'],['etym','語源']];
     const tabBtn = tabs.map(([k, l]) =>
-      '<button data-browse-tab="' + k + '" class="vb-seg-btn ' +
+      '<button type="button" data-browse-tab="' + k + '" aria-pressed="' + (k === browseFilter.deck) + '" class="vb-seg-btn ' +
       (k === browseFilter.deck ? 'is-active' : '') + '">' + l + '</button>').join('');
 
     return '<div class="vb-browse max-w-xl lg:max-w-3xl mx-auto pb-28 px-4 pt-5">' +
@@ -51,7 +51,7 @@
           '<span class="block text-xs text-slate-400 mt-0.5">セクションを選んでめくる</span></span>' +
         '<i class="fas fa-chevron-right shrink-0 text-slate-400" aria-hidden="true"></i>' +
       '</button>' +
-      '<div class="bg-slate-900 vb-assembly mb-3"><div class="vb-rail-3">' + tabBtn + '</div></div>' +
+      '<div class="bg-slate-900 vb-assembly mb-3"><div class="vb-rail-3" role="group" aria-label="デッキ">' + tabBtn + '</div></div>' +
       '<div class="relative mb-3"><i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>' +
       '<input id="browse-q" value="' + esc(browseFilter.q) + '" placeholder="検索（英語・日本語）" aria-label="語彙を検索（英語・日本語）" ' +
       'class="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-2.5 text-sm"></div>' +

@@ -144,7 +144,7 @@ for (const route of ['home', 'decks']) {
 }
 VF.go('browse', { deck: 'words' });
 type('previous query');
-phrasesTab.onclick();
+phrasesTab.onclick({ detail: 1 });
 flushTimers();
 assert.equal(filter.deck, 'phrases');
 assert.equal(filter.q, '');

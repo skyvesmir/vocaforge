@@ -2,8 +2,7 @@
 (function () {
   'use strict';
   const VF = window.VF;
-  const esc = s => (s == null ? '' : String(s)).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
-  window.__esc = esc;
+  const esc = window.__esc;
 
   function dueCounts(cards, states, dueBefore) {
     let due = 0, fresh = 0;
