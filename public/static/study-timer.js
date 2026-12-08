@@ -241,11 +241,10 @@
     );
     global.document.body.appendChild(root);
 
-    const dismiss = global.__attachModal(root, null, null, { dismissible: false });
-    function close() {
-      dismiss();
-      dialogOpen = false;
-    }
+    const close = global.__attachModal(root, null, null, {
+      dismissible: false,
+      onClose() { dialogOpen = false; }
+    });
     function leaveStudy() {
       const r = route();
       if (r === 'session' && global.__VFSession && global.__VFSession.leave) { global.__VFSession.leave(); return; }

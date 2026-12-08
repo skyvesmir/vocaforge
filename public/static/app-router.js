@@ -29,7 +29,14 @@
   const STATE = { route: 'home', session: null };
 
   // ====== ルーター ======
-  function go(route, opts) { STATE.route = route; STATE.opts = opts || {}; render(); }
+  function go(route, opts) {
+    if (route !== STATE.route) {
+      while (modalStack.length) modalStack[modalStack.length - 1].close();
+    }
+    STATE.route = route;
+    STATE.opts = opts || {};
+    render();
+  }
   window.__go = go;
 
   function render() {
@@ -179,7 +186,7 @@
 
   // モーダルを重ねた場合も、背面とそのショートカットを非活性にする。
   const modalStack = [];
-  window.__attachModal = function (modal, closeBtn, label, { dismissible = true, opener = document.activeElement } = {}) {
+  window.__attachModal = function (modal, closeBtn, label, { dismissible = true, opener = document.activeElement, onClose } = {}) {
     if (!modal) return function () {};
     const previous = modalStack[modalStack.length - 1];
     const siblings = previous ? [previous.modal] : [...document.body.children];
@@ -202,6 +209,7 @@
       } else if (previous) {
         previous.modal.focus({ preventScroll: true });
       }
+      if (onClose) onClose();
     }
 
     if (closeBtn) closeBtn.onclick = close;

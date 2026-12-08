@@ -135,15 +135,19 @@ try {
     assert.equal(await evaluate('VF.STATE.route'), 'flash-pick');
   });
 
-  await check('A-04 / return-to-study dialog preserves the underlying modal', async () => {
-    await evaluate(`__openFlash('etym'); document.querySelector('[data-fc-sec="all"]').click();
+  async function openStudyReturnDialog() {
+    await evaluate(`{ __openFlash('etym'); document.querySelector('[data-fc-sec="all"]').click();
       document.querySelector('#fc-flip').click(); document.querySelector('#fc-card').click();
       Store.setSettings({ studyTimeAskOnReturn: true });
       window.dispatchEvent(new PageTransitionEvent('pagehide'));
       const now = Date.now;
       Date.now = () => now() + VFStudyTime.ASK_MIN_AWAY_MS + 1000;
       window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-      Date.now = now;`);
+      Date.now = now; }`);
+  }
+
+  await check('A-04 / return-to-study dialog preserves the underlying modal', async () => {
+    await openStudyReturnDialog();
     assert(await evaluate('document.querySelector("#etym-modal").inert'));
     await key('Escape');
     assert(await evaluate('Boolean(document.querySelector("#study-return-dialog"))'));
@@ -153,6 +157,13 @@ try {
     assert.equal(await evaluate('document.activeElement.id'), 'etym-modal');
     await key('Escape');
     assert.equal(await evaluate('VF.STATE.route'), 'flash');
+  });
+
+  await check('A-04 / ending study also closes underlying dialogs', async () => {
+    await load();
+    await openStudyReturnDialog();
+    await evaluate(`document.querySelector('[data-srd="end"]').click(); document.querySelector('[data-srd="home"]').click();`);
+    assert(await evaluate('VF.STATE.route === "home" && !document.querySelector("#app").inert && !document.querySelector("#etym-modal")'));
   });
 
   for (const failure of failures) console.error('FAIL ' + failure);
