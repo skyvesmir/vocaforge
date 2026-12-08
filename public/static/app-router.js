@@ -106,7 +106,7 @@
       b.onclick = () => {
         const id = b.getAttribute('data-detail');
         const deck = b.getAttribute('data-deck');
-        showDetail(id, deck);
+        showDetail(id, deck, b);
       };
     });
     const bm = document.getElementById('browse-more');
@@ -123,7 +123,7 @@
     if (window.VFKaro) window.VFKaro.bind(app);
   }
 
-  function showDetail(id, deck) {
+  function showDetail(id, deck, opener) {
     let card;
     if (deck === 'words') {
       card = wordSource().find(c => c.id === id);
@@ -141,7 +141,7 @@
         if (p) card = normPhraseFull(p);
       }
     }
-    else { const e = DATA.etym.find(x => x.id === id); if (e) { window.__showEtymDetail(e); return; } }
+    else { const e = DATA.etym.find(x => x.id === id); if (e) { window.__showEtymDetail(e, opener); return; } }
     if (!card) return;
     const st = Store.getCard(id);
     const esc = window.__esc;
@@ -173,42 +173,61 @@
             (st && st.lapses ? '<span class="px-2.5 py-1 rounded-full vf-badge-danger vf-num">間違い ' + st.lapses + '回</span>' : '') +
           '</div></div></div>';
     document.body.insertAdjacentHTML('beforeend', html);
-    window.__attachModal(document.getElementById('vf-modal'), document.getElementById('vf-close'), card.term);
+    window.__attachModal(document.getElementById('vf-modal'), document.getElementById('vf-close'), card.term, { opener });
     bindEtymChips(document.getElementById('vf-modal'));
   }
 
-  // モーダル共通の動き: 読み上げ用の役割を付け、閉じるボタンへフォーカスを移し、閉じたら元の場所へ戻す。
-  // 背景タップ・閉じるボタン・Esc のどれでも同じ close() で閉じる。
-  window.__attachModal = function (modal, closeBtn, label) {
+  // モーダルを重ねた場合も、背面とそのショートカットを非活性にする。
+  const modalStack = [];
+  window.__attachModal = function (modal, closeBtn, label, { dismissible = true, opener = document.activeElement } = {}) {
     if (!modal) return function () {};
-    const opener = document.activeElement;
+    const previous = modalStack[modalStack.length - 1];
+    const siblings = previous ? [previous.modal] : [...document.body.children];
+    const background = siblings.filter(el => el !== modal && !el.inert);
+    background.forEach(el => { el.inert = true; });
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     if (label) modal.setAttribute('aria-label', label);
-    const close = function () {
-      if (!modal.isConnected) return;
+    modal.tabIndex = -1;
+    const entry = { modal, dismissible, close };
+    modalStack.push(entry);
+
+    function close() {
+      if (modalStack[modalStack.length - 1] !== entry) return;
+      modalStack.pop();
       modal.remove();
-      if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === 'function') {
-        try { opener.focus({ preventScroll: true }); } catch (e) {}
+      background.forEach(el => { el.inert = false; });
+      if (opener !== document.body && opener?.isConnected && typeof opener.focus === 'function') {
+        opener.focus({ preventScroll: true });
+      } else if (previous) {
+        previous.modal.focus({ preventScroll: true });
       }
-    };
-    modal._vfClose = close;
+    }
+
     if (closeBtn) closeBtn.onclick = close;
-    modal.onclick = function (e) { if (e.target === modal) close(); };
-    // 先頭のボタンではなくダイアログ自体にフォーカスする（読み上げにはラベルが読まれ、タップ時に枠が出ない）
-    modal.setAttribute('tabindex', '-1');
-    try { modal.focus({ preventScroll: true }); } catch (e) {}
+    if (dismissible) modal.onclick = e => { if (e.target === modal) close(); };
+    modal.addEventListener('keydown', e => e.stopPropagation());
+    modal.focus({ preventScroll: true });
     return close;
   };
-  // Esc: いちばん手前（最後に開いた）モーダルを閉じる
-  document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape' || e.defaultPrevented) return;
-    const ms = document.querySelectorAll('#vf-modal, #etym-modal, #vf-karo-modal');
-    const top = ms[ms.length - 1];
+
+  document.addEventListener('keydown', e => {
+    const top = modalStack[modalStack.length - 1];
     if (!top) return;
-    e.preventDefault();
-    if (typeof top._vfClose === 'function') top._vfClose(); else top.remove();
-  });
+    if (e.key === 'Escape' || e.key === 'Tab' || !top.modal.contains(e.target)) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }
+    if (e.key === 'Escape' && top.dismissible && !e.repeat) top.close();
+    if (e.key !== 'Tab') return;
+    const controls = [...top.modal.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')]
+      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') &&
+        el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+    const index = controls.indexOf(document.activeElement);
+    const next = e.shiftKey ? (index <= 0 ? controls.length - 1 : index - 1)
+      : (index + 1) % controls.length;
+    (controls[next] || top.modal).focus();
+  }, true);
 
   // 語源カードへのリンクチップ（タップで語源詳細モーダルを開く）
   function etymLinkChips(cardId) {
@@ -228,7 +247,7 @@
       b.onclick = (ev) => {
         ev.stopPropagation();
         const e = DATA.etym.find(x => x.id === b.getAttribute('data-etym-link'));
-        if (e && window.__showEtymDetail) window.__showEtymDetail(e);
+        if (e && window.__showEtymDetail) window.__showEtymDetail(e, b);
       };
     });
   }

@@ -206,7 +206,7 @@
           etymHint + '</div>';
 
     const cardBox =
-      '<div id="fc-card" class="relative bg-slate-900 border-2 ' + (FC.flipped ? 'border-amber-500/40' : 'border-slate-800') + ' rounded-3xl px-6 vf-fc-card overflow-y-auto flex items-center justify-center cursor-pointer select-none active:scale-[0.99] transition" style="padding-top:2rem;padding-bottom:2rem">' +
+      '<div id="fc-card" role="button" tabindex="0" class="relative bg-slate-900 border-2 ' + (FC.flipped ? 'border-amber-500/40' : 'border-slate-800') + ' rounded-3xl px-6 vf-fc-card overflow-y-auto flex items-center justify-center cursor-pointer select-none active:scale-[0.99] transition" style="padding-top:2rem;padding-bottom:2rem">' +
         cardFace +
         (learned ? '<span class="absolute top-3.5 right-3.5 text-xs font-bold px-2.5 py-0.5 rounded-full ' + (st.stability >= 21 ? 'vf-badge-quench' : 'vf-badge-steel') + '">' + (st.stability >= 21 ? '成熟' : '鍛錬中') + '</span>' : '') +
       '</div>';
@@ -226,7 +226,14 @@
 
   function bindCard(card) {
     const total = FC.cards.length;
-    const flip = () => { FC.flipped = !FC.flipped; renderCard(); };
+    const flip = () => {
+      const focusedId = document.activeElement.id;
+      FC.flipped = !FC.flipped;
+      renderCard();
+      if (focusedId === 'fc-card' || focusedId === 'fc-flip') {
+        document.getElementById(focusedId).focus({ preventScroll: true });
+      }
+    };
     const next = () => {
       if (FC.idx < total - 1) { FC.idx++; FC.flipped = false; renderCard(); }
       else finishFlash();
@@ -239,7 +246,10 @@
     document.getElementById('fc-prev').onclick = prev;
     const fcCard = document.getElementById('fc-card');
     fcCard.onclick = () => {
-      if (FC.flipped && card.deck === 'etym' && card.etymRef) { window.__showEtymDetail(card.etymRef); return; }
+      if (FC.flipped && card.deck === 'etym' && card.etymRef) {
+        window.__showEtymDetail(card.etymRef, fcCard);
+        return;
+      }
       flip();
     };
     document.getElementById('fc-dir').onclick = () => {
@@ -259,8 +269,12 @@
     FC._key = (e) => {
       if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
-      else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip(); }
-      else if (e.key === 'Escape') exit();
+      else if (e.key === ' ' || e.key === 'Enter') {
+        if (e.target.closest?.('button')) return;
+        e.preventDefault();
+        if (e.target === fcCard) fcCard.click(); else flip();
+      }
+      else if (e.key === 'Escape' && !e.repeat) exit();
     };
     document.removeEventListener('keydown', FC._keyPrev || (()=>{}));
     document.addEventListener('keydown', FC._key);

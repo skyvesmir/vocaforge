@@ -224,8 +224,6 @@
     const root = global.document.createElement('div');
     root.id = 'study-return-dialog';
     root.className = 'fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-4';
-    root.setAttribute('role', 'dialog');
-    root.setAttribute('aria-modal', 'true');
     root.setAttribute('aria-labelledby', 'srd-title');
     function body(html) {
       root.innerHTML = '<div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-sm p-6 text-center">' + html + '</div>';
@@ -243,13 +241,9 @@
     );
     global.document.body.appendChild(root);
 
-    // 後ろのカード画面のキー操作（1〜4 など）を止める
-    function trap(e) { e.stopPropagation(); if (e.key !== 'Tab') e.preventDefault(); }
-    global.addEventListener('keydown', trap, true);
-
+    const dismiss = global.__attachModal(root, null, null, { dismissible: false });
     function close() {
-      global.removeEventListener('keydown', trap, true);
-      if (root.parentNode) root.parentNode.removeChild(root);
+      dismiss();
       dialogOpen = false;
     }
     function leaveStudy() {

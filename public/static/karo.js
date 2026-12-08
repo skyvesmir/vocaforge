@@ -172,15 +172,13 @@
     return { html: '<span class="vf-karo-paper vf-ember-ring w-28 h-28 mb-5"><img src="' + stageImg(g.n) + '" alt="" draggable="false"></span>', line: FINISH_LINE };
   }
 
-  function closeGrowth() { const m = document.getElementById('vf-karo-modal'); if (m) m.remove(); }
-
   // up=true のときは「成長しました！」の見出しにする
-  function openGrowth(learned, up) {
-    closeGrowth();
+  function openGrowth(learned, up, opener) {
+    if (document.getElementById('vf-karo-modal')) return;
     const g = growthInfo(learned);
     const title = up ? 'カロが成長しました！' : 'カロの成長';
     const html =
-      '<div id="vf-karo-modal" class="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true">' +
+      '<div id="vf-karo-modal" class="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center">' +
         '<div class="bg-slate-900 w-full max-w-xl rounded-t-3xl sm:rounded-3xl border border-slate-800 p-5 max-h-[92vh] overflow-y-auto">' +
           '<div class="flex items-center justify-between mb-3">' +
             '<div class="text-lg font-bold">' + title + '</div>' +
@@ -197,10 +195,7 @@
         '</div></div>';
     document.body.insertAdjacentHTML('beforeend', html);
     const m = document.getElementById('vf-karo-modal');
-    m.onclick = e => { if (e.target === m || e.target.closest('[data-karo-modal-close]')) closeGrowth(); };
-    m._vfClose = closeGrowth;
-    m.setAttribute('tabindex', '-1');
-    try { m.focus({ preventScroll: true }); } catch (e) {}
+    window.__attachModal(m, m.querySelector('[data-karo-modal-close]'), title, { opener });
   }
 
   // 段階が上がっていれば、その段階を返す（初めて見る端末では、記録するだけで祝わない）
@@ -216,7 +211,7 @@
     if (!el || el._karoBound) return;
     el._karoBound = true;
     const learned = parseInt(el.getAttribute('data-learned'), 10) || 0;
-    el.onclick = () => openGrowth(learned, false);
+    el.onclick = () => openGrowth(learned, false, el);
     if (checkStageUp(learned)) openGrowth(learned, true);
   }
 
