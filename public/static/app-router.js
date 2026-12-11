@@ -46,7 +46,7 @@
     if (refresh && route === 'browse') {
       const results = document.getElementById('browse-results');
       if (results) {
-        results.innerHTML = window.renderBrowseResults();
+        refreshBrowseResults(results);
         return;
       }
     }
@@ -136,6 +136,21 @@
     if (window.VFKaro) window.VFKaro.bind(app);
   }
 
+  // 検索待ちや同期で行を再生成するとき、実際に一覧内にあったフォーカスだけを戻す。
+  // IME中の入力欄や表示中のモーダルからフォーカスを奪わない。
+  function refreshBrowseResults(results) {
+    const active = document.activeElement;
+    const row = active?.closest?.('[data-detail]');
+    const key = row && results.contains(row) ? { id: row.dataset.detail, deck: row.dataset.deck } : null;
+    const more = active?.id === 'browse-more' && results.contains(active);
+    results.innerHTML = window.renderBrowseResults();
+    if ((!key && !more) || modalStack.length) return;
+    const replacement = key
+      ? Array.from(results.querySelectorAll('[data-detail]')).find(el => el.dataset.detail === key.id && el.dataset.deck === key.deck)
+      : results.querySelector('#browse-more');
+    (replacement || document.getElementById('browse-q'))?.focus();
+  }
+
   function bindBrowse(input) {
     const filter = window.__browseFilter;
     const pageSize = window.__browsePage;
@@ -147,7 +162,7 @@
         if (STATE.route !== 'browse' || !input.isConnected || composing) return;
         filter.q = input.value;
         filter.limit = pageSize;
-        results.innerHTML = window.renderBrowseResults();
+        refreshBrowseResults(results);
       }, 200);
     }
     input.oninput = event => {

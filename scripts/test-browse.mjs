@@ -192,6 +192,37 @@ for (const route of ['flash-pick', 'flash', 'session', 'session-message', 'sessi
   assert.equal(html, 'screen:' + route);
   assert.equal(scrollCalls, before);
 }
+// PM-02: 同期による一覧再描画で、同じカードが残れば戻し、消失すれば検索欄へ。
+VF.go('browse', { deck: 'words' });
+const fakeRow = (id, deck) => {
+  const row = {
+    dataset: { detail: id, deck },
+    closest: selector => selector === '[data-detail]' ? row : null,
+    focus() { document.activeElement = row; }
+  };
+  return row;
+};
+const oldRow = fakeRow('w-4', 'words');
+const replacementRow = fakeRow('w-4', 'words');
+const otherDeck = fakeRow('w-4', 'phrases');
+results.contains = el => [oldRow, replacementRow].includes(el);
+results.querySelectorAll = selector => selector === '[data-detail]' ? [otherDeck, replacementRow] : [];
+results.querySelector = () => null;
+input.focus = () => { document.activeElement = input; };
+document.activeElement = oldRow;
+win.__go(VF.STATE.route);
+assert.equal(document.activeElement, replacementRow, '同期後は同一カード・同一デッキに戻す');
+
+results.querySelectorAll = () => [];
+type('no match');
+flushTimers();
+assert.equal(document.activeElement, input, '遅延検索で対象行が消えたら検索欄へ戻す');
+const external = { closest: () => null };
+document.activeElement = external;
+win.__go(VF.STATE.route);
+assert.equal(document.activeElement, external, '一覧外のフォーカスを奪わない');
+document.activeElement = null;
+
 VF.go('home');
 const homeScrollCalls = scrollCalls;
 win.__go(VF.STATE.route);
