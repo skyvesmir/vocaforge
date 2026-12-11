@@ -16,7 +16,7 @@
         text = 'クラウドに保存済み' + (sync.lastSavedAt ? '（' + new Date(sync.lastSavedAt).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) + '）' : '');
         break;
       case 'error':
-        icon = 'fa-cloud-exclamation'; text = '同期エラー: ' + (sync.lastError || '不明'); cls = 'text-rose-300'; break;
+        icon = 'fa-cloud-exclamation'; text = '同期エラー: ' + (VF.displayText(sync.lastError) || '不明'); cls = 'text-rose-300'; break;
       default:
         icon = 'fa-cloud'; text = 'クラウド同期は自動で行われます'; cls = 'text-slate-400';
     }
@@ -26,7 +26,10 @@
 
   const SEC_KEY = 'vocaforge:settingsOpen';
   function secState() {
-    try { return JSON.parse(localStorage.getItem(SEC_KEY)) || {}; } catch (e) { return {}; }
+    try {
+      const value = JSON.parse(localStorage.getItem(SEC_KEY));
+      return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    } catch (e) { return {}; }
   }
   window.__setSettingsOpen = function (id, open) {
     const st = secState(); st[id] = !!open;
@@ -36,6 +39,7 @@
   window.renderSettings = function () {
     const s = Store.getSettings();
     const openMap = secState();
+    const retentionPercent = Math.round(VF.displayNumber(s.requestRetention, 0.9) * 100);
 
     const sec = (id, title, meta, body, defOpen) => !body ? '' :
       '<details class="set-sec bg-slate-900 border border-slate-800" data-sec="' + id + '"' + ((id in openMap ? openMap[id] : defOpen) ? ' open' : '') + '>' +
@@ -189,10 +193,10 @@
         '<div>' +
           '<h2 class="vf-set-group-title mt-1">学習ペースと出題設計</h2>' +
 
-          sec('load', '学習量・1日の上限', Math.round(s.requestRetention * 100) + '% ・ 新規' + s.newPerDay,
+          sec('load', '学習量・1日の上限', retentionPercent + '% ・ 新規' + VF.displayText(s.newPerDay),
             '<div class="divide-y divide-slate-800">' +
-              '<div class="py-3"><div class="flex justify-between text-sm font-medium mb-2"><span>目標保持率</span><span class="vf-ember font-bold vf-num" id="rr-val">' + Math.round(s.requestRetention * 100) + '%</span></div>' +
-                '<input type="range" aria-label="目標保持率" min="80" max="97" value="' + Math.round(s.requestRetention * 100) + '" data-set="requestRetention" class="w-full">' +
+              '<div class="py-3"><div class="flex justify-between text-sm font-medium mb-2"><span>目標保持率</span><span class="vf-ember font-bold vf-num" id="rr-val">' + retentionPercent + '%</span></div>' +
+                '<input type="range" aria-label="目標保持率" min="80" max="97" value="' + retentionPercent + '" data-set="requestRetention" class="w-full">' +
                 '<div class="text-xs text-slate-400 mt-1">高いほど復習頻度が上がり記憶が確実になります（推奨90%）。</div></div>' +
               '<div class="py-3"><div class="flex justify-between text-sm font-medium mb-2"><span>1日の新規カード上限</span><span class="vf-ember font-bold vf-num" id="np-val">' + esc(s.newPerDay) + '</span></div>' +
                 '<input type="range" aria-label="1日の新規カード上限" min="5" max="80" step="5" value="' + esc(s.newPerDay) + '" data-set="newPerDay" class="w-full">' +
@@ -273,8 +277,9 @@
             if (!st) return '';
             var body;
             if (st.active) {
-              var d = st.optimizedAt ? new Date(st.optimizedAt) : null;
-              var dateStr = d ? (d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate()) : '';
+              var stamp = st.optimizedAt;
+              var d = new Date(typeof stamp === 'string' || typeof stamp === 'number' ? stamp : NaN);
+              var dateStr = Number.isFinite(d.getTime()) ? (d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate()) : '日時不明';
               body = '<div class="flex items-center gap-2 mb-2"><i class="fas fa-circle-check text-emerald-400" aria-hidden="true"></i>' +
                 '<span class="text-sm font-bold text-emerald-300">個人パラメータ適用中</span></div>' +
                 '<p class="text-xs text-slate-400 mb-3">' + dateStr + ' に ' + esc(st.optimizedReviews) + ' 件の履歴で最適化済み。' +
