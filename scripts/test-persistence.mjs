@@ -37,6 +37,34 @@ async function suite(make, assert) {
     assert.equal(T.importData({type:'not-backup'},'replace').ok,false);
     same(T.exportData().data,data);
   });
+  await test('manual merge of a legacy backup is idempotent', () => {
+    const { window: w } = make();
+    const S = w.Store;
+    const shared = log('w-local', now);
+    const old = log('w-old', now - 1000);
+    S.importData(backup({
+      cards: { 'w-local': card(now) }, logs: [shared],
+      daily: { [day]: { studyMs: 7000, review: 1 } },
+      seen: { 'w-local': now }, settings: { requestRetention: 0.92 }, reviewCount: 5
+    }), 'replace');
+    const fixture = backup({
+      cards: { 'w-local': card(now - 1000), 'w-old': card(now - 1000) },
+      logs: [old, shared], daily: { [day]: { studyMs: 3000, review: 2 } },
+      seen: { 'w-local': now - 1000, 'w-old': now - 1000 }, settings: { wordDataset: 'full' }
+    });
+    assert.equal(S.importData(fixture, 'merge').ok, true);
+    const merged = copy(S.exportData().data);
+    same(merged.cards, { 'w-local': card(now), 'w-old': card(now - 1000) });
+    same(merged.logs, [old, shared]);
+    same(merged.seen, { 'w-local': now, 'w-old': now - 1000 });
+    assert.equal(merged.daily[day].studyMs, 7000);
+    assert.equal(merged.daily[day].review, 2);
+    assert.equal(merged.reviewCount, 5);
+    assert.equal(merged.settings.wordDataset, 'full');
+    assert.equal(merged.settings.requestRetention, 0.92);
+    assert.equal(S.importData(fixture, 'merge').ok, true);
+    same(S.exportData().data, merged);
+  });
   await test('snapshot merge preserves both sides and is idempotent',()=>{
     const {window:w}=make();const S=w.Store;
     const local={cards:{'w-a':card(now),'w-local':card(now)},logs:[log('w-a',now)],daily:{[day]:{studyMs:5000,review:2}},seen:{'w-a':now},settings:{wordDataset:'target1900'},reviewCount:4};
@@ -91,7 +119,12 @@ async function suite(make, assert) {
     let failure=true, inserted=[];
     b.window.VFAuth={current:()=>({uid:'mock-user'}),client:{from(table){
       assert.equal(table,'review_logs');
-      return {select(){return this;},eq(){return this;},limit:async()=>failure?{error:{message:'network timeout'}}:{data:inserted.length?[{card_id:l.card_id}]:[],error:null},
+      const filters = [];
+      return {select(){return this;},eq(key,value){filters.push([key,value]);return this;},limit:async limit=>{
+        same(filters,[['user_id','mock-user'],['card_id',l.card_id],['reviewed_at',l.reviewed_at]]);
+        assert.equal(limit,1);
+        return failure?{error:{message:'network timeout'}}:{data:inserted.length?[{card_id:l.card_id}]:[],error:null};
+      },
         insert:async(row)=>{inserted.push(copy(row));return {error:null};}};
     }}};
     const failed=await B.flush();assert.equal(failed.failed,1);assert.equal(B.pending().total,1);assert.equal(B.pending().maxTries,1);
@@ -105,8 +138,16 @@ async function suite(make, assert) {
     let serverTime=now+1000,updates=[];
     w.VFAuth={current:()=>({uid:'mock-user'}),client:{from(table){
       assert.equal(table,'card_states');
-      const q={select(){return q;},eq(){return q;},maybeSingle:async()=>({data:{updated_at_ms:serverTime},error:null}),
-        update(row){q.row=copy(row);return q;},lt(key,value){updates.push({row:q.row,key,value});return Promise.resolve({error:null});}};
+      const filters = [];
+      const assertScope = () => same(filters, [['user_id','mock-user'],['card_id','w-a']]);
+      const q={select(){return q;},eq(key,value){filters.push([key,value]);return q;},maybeSingle:async()=>{
+          assertScope();
+          return {data:{updated_at_ms:serverTime},error:null};
+        }, update(row){q.row=copy(row);return q;},lt(key,value){
+          assertScope();
+          updates.push({row:q.row,key,value});
+          return Promise.resolve({error:null});
+        }};
       return q;
     }}};
     O.enqueueCards([{cardId:'w-a',state:card(now)}]);
@@ -138,12 +179,15 @@ async function suite(make, assert) {
     same(routes,['browse']);assert.equal(saved.length,0);
     S.setSettings({wordDataset:'leap'});assert.equal((await w.VFSync.flush()).ok,true);
     assert.equal(saved.length,1);same(saved[0].cards,cloud.cards);same(saved[0].logs,cloud.logs);
-    same(saved[0].daily,cloud.daily);assert.equal(saved[0].settings.wordDataset,'leap');
+    same(saved[0].daily,cloud.daily);same(saved[0].seen,cloud.seen);
+    assert.equal(saved[0].reviewCount,cloud.reviewCount);
+    assert.equal(saved[0].settings.wordDataset,'leap');
     assert.equal(w.VFSync.legacyStatus().fullPushCount,0);
+    const activeData=copy(S.exportData().data);
     user=null;authListener(null);
     assert.equal(w.VFSync.enabled,false);assert.equal(Object.keys(S.getAllCards()).length,0);
     const logout=JSON.parse(a.memory.get('vocaforge:last_logout_backup'));
-    same(Object.keys(logout.data.cards).sort(),['w-legacy','w-local','w-remote']);
+    same(logout.data,activeData);
     assert.equal(routes[routes.length-1],'home');
   });
   return tests;

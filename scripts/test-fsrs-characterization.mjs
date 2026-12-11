@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
+process.env.TZ = 'Asia/Tokyo';
+
 function collect(F,setRandom) {
   const DAY=86400000, now=Date.UTC(2026,11,11,3,0,0);
   const cases=[];
@@ -89,4 +91,12 @@ random = 0;
 const low = F.preview(card,.9,now);
 random = .999999;
 equal(F.preview(card,.9,now), low, 'preview independent of fuzz');
+// The Tokyo study day changes at local midnight, including for first-day leech exclusion.
+const midnight = Date.UTC(2026, 11, 11, 15);
+assert.equal(F.dayStr(midnight - 1), '2026-12-11');
+assert.equal(F.dayStr(midnight), '2026-12-12');
+const youngLeech = { state: 'review', reps: 5, stability: 0.5, first_day: '2026-12-11' };
+assert.equal(F.isLeech({ ...youngLeech, last_review: midnight - 1 }), false);
+assert.equal(F.isLeech({ ...youngLeech, last_review: midnight }), true);
+
 console.log('FSRS characterization: '+expected.length+' baseline cases and documented invariants passed');
