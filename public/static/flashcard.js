@@ -68,7 +68,7 @@
   function renderPicker() {
     const tabs = [['words', '英単語'], ['phrases', '英熟語'], ['etym', '語源']];
     const tabBtn = tabs.map(([d, l]) =>
-      '<button type="button" data-fc-tab="' + d + '" aria-selected="' + (d === FC.deck ? 'true' : 'false') + '" class="vb-seg-btn ' +
+      '<button type="button" data-fc-tab="' + d + '" aria-pressed="' + (d === FC.deck ? 'true' : 'false') + '" class="vb-seg-btn ' +
       (d === FC.deck ? 'is-active' : '') + '">' + l + '</button>').join('');
 
     const gs = groups(FC.deck);
@@ -93,7 +93,7 @@
         '<button type="button" id="fc-back" class="vf-iconbtn text-slate-400 hover:text-white" aria-label="戻る"><i class="fas fa-arrow-left text-lg" aria-hidden="true"></i></button>' +
         '<h1 class="text-xl font-bold"><i class="fas fa-clone mr-1.5" style="color:var(--vf-heat)" aria-hidden="true"></i>フラッシュカード</h1></div>' +
       '<p class="text-xs text-slate-400 leading-relaxed mb-4">セクションを選ぶとカードをめくって学習できます。まず表で思い出してから裏を確認しましょう（能動的想起）。</p>' +
-      '<div class="bg-slate-900 vb-assembly mb-3"><div class="vb-rail-3">' + tabBtn + '</div></div>' +
+      '<div class="bg-slate-900 vb-assembly mb-3"><div class="vb-rail-3" role="group" aria-label="デッキ">' + tabBtn + '</div></div>' +
       '<button type="button" data-fc-sec="all" class="w-full min-h-[48px] mb-4 bg-slate-900 hover:bg-slate-800 border border-slate-800 vb-bar-brass font-bold rounded-2xl py-3 transition-colors" style="color:var(--vf-heat)">' +
         '<i class="fas fa-layer-group mr-2" aria-hidden="true"></i>全セクションまとめて</button>' +
       '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2">' + list + '</div>' +
@@ -103,21 +103,22 @@
   function bindPicker() {
     document.getElementById('fc-back').onclick = () => VF.go('browse', { deck: FC.deck });
     document.querySelectorAll('[data-fc-tab]').forEach(b => {
-      b.onclick = () => openPicker(b.getAttribute('data-fc-tab'));
+      b.onclick = event => {
+        openPicker(b.dataset.fcTab);
+        if (event.detail === 0) app.querySelector('[data-fc-tab][aria-pressed="true"]').focus({ preventScroll: true });
+      };
     });
     document.querySelectorAll('[data-fc-sec]').forEach(b => {
       b.onclick = () => startFlash(FC.deck, b.getAttribute('data-fc-sec'));
     });
-    document.querySelectorAll('[data-nav]').forEach(b => {
-      b.onclick = () => { const t = b.getAttribute('data-nav'); VF.go(t === 'decks' || t === 'browse' ? t : t, { deck: 'words' }); };
-    });
+    VF.bindNavigation(app);
   }
 
   // ====== フラッシュカード本体 ======
   function startFlash(deck, group) {
     FC.deck = deck;
     FC.group = group;
-    FC.cards = VF.deckCards(deck, group === 'all' ? 'all' : group);
+    FC.cards = VF.deckCards(deck, group);
     FC.idx = 0;
     FC.flipped = false;
     FC.shuffled = false;
@@ -256,9 +257,8 @@
       FC.front = FC.front === 'term' ? 'meaning' : 'term'; FC.flipped = false; renderCard();
     };
     document.getElementById('fc-shuffle').onclick = () => {
-      const cur = FC.cards[FC.idx];
       if (!FC.shuffled) { FC.cards = Quiz.shuffle(FC.cards); FC.shuffled = true; }
-      else { FC.cards = VF.deckCards(FC.deck, FC.group === 'all' ? 'all' : FC.group); FC.shuffled = false; }
+      else { FC.cards = VF.deckCards(FC.deck, FC.group); FC.shuffled = false; }
       FC.idx = 0; FC.flipped = false; renderCard();
     };
     document.getElementById('fc-star').onclick = () => {
@@ -266,6 +266,7 @@
     };
 
     // キーボード
+    cleanupKey();
     FC._key = (e) => {
       if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
@@ -276,13 +277,14 @@
       }
       else if (e.key === 'Escape' && !e.repeat) exit();
     };
-    document.removeEventListener('keydown', FC._keyPrev || (()=>{}));
     document.addEventListener('keydown', FC._key);
-    FC._keyPrev = FC._key;
   }
 
-  function cleanupKey() { if (FC._key) document.removeEventListener('keydown', FC._key); }
-  window.__flashCleanup = cleanupKey;   // study-timer.js の「今日はここまで」用
+  function cleanupKey() {
+    if (FC._key) document.removeEventListener('keydown', FC._key);
+    FC._key = null;
+  }
+  window.__flashCleanup = cleanupKey;
 
   function exit() { cleanupKey(); openPicker(FC.deck); }
 

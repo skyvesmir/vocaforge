@@ -20,6 +20,7 @@
     const weak = weakPool();
     const queue = Quiz.shuffle(weak.slice(0, WEAK_SESSION_SIZE));
     if (queue.length === 0) {
+      VF.STATE.route = 'session-message';
       app.innerHTML =
         '<main class="max-w-xl mx-auto min-h-screen flex flex-col items-center justify-center px-6 text-center">' +
         '<div class="w-16 h-16 rounded-2xl vf-badge-brass flex items-center justify-center mb-4"><i class="fas fa-medal text-3xl" aria-hidden="true"></i></div>' +
@@ -46,6 +47,7 @@
     if (deck === 'weak') return startWeak();
     const { queue, pool, settings, reviewOnly, hiddenDue } = buildQueue(deck, group);
     if (queue.length === 0) {
+      VF.STATE.route = 'session-message';
       const gDue = ns.globalDueTotal ? ns.globalDueTotal() : 0;
       const reason = hiddenDue > 0 ? 'cap' : (gDue > 0 ? 'otherDue' : 'done');
       app.innerHTML = emptyState(reviewOnly, reason, reason === 'cap' ? Math.max(hiddenDue, gDue) : gDue, settings);
@@ -545,7 +547,7 @@
     const s = VF.STATE.session;
     const acc = s.answered ? Math.round(s.correct / s.answered * 100) : 0;
     const mins = Math.max(1, Math.round((Date.now() - s.startTs) / 60000));
-    VF.STATE.route = 'home';
+    VF.STATE.route = 'session-result';
     // カロのヒントが有効なら、カロが祝う。切っている端末では、これまでどおりのチェック表示
     const karo = window.VFKaro && window.VFKaro.finishHtml ? window.VFKaro.finishHtml() : null;
     app.innerHTML =
@@ -599,8 +601,6 @@
 
   function quit() {
     if (VF.STATE.session && VF.STATE.session.answered > 0 ? confirm('学習を終了しますか？（ここまでの進捗は保存済みです）') : true) {
-      const s = VF.STATE.session;
-      if (s && s._keyHandler) document.removeEventListener('keydown', s._keyHandler);
       VF.go('home');
     }
   }
@@ -644,9 +644,6 @@
   }
 
   ns.nextCard = nextCard;
-  ns.leave = function () {
-    const s = VF.STATE.session;
-    if (s && s._keyHandler) document.removeEventListener('keydown', s._keyHandler);
-    VF.go('home');
-  };
+  ns.cleanupKeys = () => dropKeyHandler(VF.STATE.session);
+  ns.leave = () => VF.go('home');
 })();

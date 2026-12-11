@@ -169,8 +169,7 @@
     const groups = deckGroups(deck);
 
     const tabBtn = tabs.map(([d, l]) =>
-      '<button type="button" data-go="decks" data-deck="' + d + '" aria-selected="' + (d === deck ? 'true' : 'false') + '" class="vf-tab ' +
-      (d === deck ? 'is-active' : '') + '">' + l + '</button>').join('');
+      '<button type="button" data-go="decks" data-deck="' + d + '" aria-pressed="' + (d === deck) + '" class="vf-tab">' + l + '</button>').join('');
 
     const dueMap = allSectionDue(deck);
 
@@ -200,7 +199,7 @@
         '<p class="text-xs text-slate-400 mt-0.5">復習が完了しているときは新規カードが出題されます</p>' +
       '</header>' +
       '<main>' +
-        '<div class="vf-tab-row mb-3" role="tablist">' + tabBtn + '</div>' +
+        '<div class="vf-tab-row mb-3" role="group" aria-label="デッキ">' + tabBtn + '</div>' +
         '<button type="button" data-go="session" data-deck="' + deck + '" data-group="all" class="vf-btn-primary w-full mb-4">' +
           '<i class="fas fa-shuffle" aria-hidden="true"></i><span>全体からおまかせ出題</span></button>' +
         '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2">' + list + '</div>' +

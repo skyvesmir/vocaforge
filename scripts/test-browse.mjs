@@ -10,13 +10,18 @@ let timerId = 0;
 let html;
 let input;
 let results;
+let scrollCalls = 0;
+let focusedSelector;
 const phrasesTab = { dataset: { browseTab: 'phrases' } };
+const homeNav = { dataset: { nav: 'home' } };
 const app = {
+  querySelectorAll: selector => selector === '[data-nav]' ? [homeNav] : [],
+  querySelector: selector => ({ focus() { focusedSelector = selector; } }),
   set innerHTML(value) {
     html = value;
     if (input) input.isConnected = false;
     input = null;
-    if (!value.includes('id="browse-q"')) return;
+    if (!value.includes('id="browse-q"')) { results = null; return; }
     const listeners = new Map();
     input = {
       value: '',
@@ -34,9 +39,9 @@ const document = {
 };
 const win = {
   document,
-  scrollTo() {},
+  scrollTo() { scrollCalls++; },
   renderHome: () => 'home',
-  renderDecks: () => 'decks',
+  renderDecks: deck => 'decks:' + deck,
   setTimeout(fn) { timers.set(++timerId, fn); return timerId; },
   clearTimeout: id => timers.delete(id),
   localStorage: {
@@ -51,7 +56,7 @@ for (const file of ['store.js', 'app-data.js', 'app-router.js', 'views.js', 'vie
   run(file);
   if (file === 'views.js') {
     win.renderHome = () => 'home';
-    win.renderDecks = () => 'decks';
+    win.renderDecks = deck => 'decks:' + deck;
   }
 }
 const { Store, VF, __VFApp: data, __browseFilter: filter, renderBrowseResults } = win;
@@ -163,4 +168,34 @@ flushTimers();
 assert.equal(filter.q, '勉強');
 assert.equal(input, stableInput);
 assert.match(results.innerHTML, /another word/);
-console.log('一覧の検索・IME・データセット・進捗の回帰テスト成功');
+// 同期完了時に cloud-sync.js が使う画面更新の入口。
+VF.go('decks', { deck: 'phrases' });
+document.activeElement = { closest: () => ({ dataset: { deck: 'etym' } }) };
+win.__go(VF.STATE.route);
+assert.equal(html, 'decks:phrases');
+assert.equal(focusedSelector, '.vf-tab[data-deck="etym"]');
+document.activeElement = null;
+
+VF.go('browse', { deck: 'words' });
+const refreshingInput = input;
+input.emit('compositionstart');
+type('べん', true);
+win.__go(VF.STATE.route);
+assert.equal(input, refreshingInput, '同期で変換中の入力欄を差し替えない');
+assert.equal(input.value, 'べん');
+
+for (const route of ['flash-pick', 'flash', 'session', 'session-message', 'session-result']) {
+  VF.STATE.route = route;
+  app.innerHTML = 'screen:' + route;
+  const before = scrollCalls;
+  win.__go(VF.STATE.route);
+  assert.equal(html, 'screen:' + route);
+  assert.equal(scrollCalls, before);
+}
+VF.go('home');
+const homeScrollCalls = scrollCalls;
+win.__go(VF.STATE.route);
+assert.equal(scrollCalls, homeScrollCalls, '同期によるホーム更新ではスクロールを保つ');
+homeNav.onclick();
+assert.equal(scrollCalls, homeScrollCalls + 1, 'ホームボタンの再選択では従来どおり先頭へ戻る');
+console.log('一覧の検索・IME・データセット・進捗・同期完了時の画面更新の回帰テスト成功');
