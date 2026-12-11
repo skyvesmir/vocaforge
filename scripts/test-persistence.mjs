@@ -162,7 +162,7 @@ async function suite(make, assert) {
     S.setCard('w-local',card(now));
     S.setUpdatedAt(now);
     let user=null, authListener, saved=[], routes=[];
-    const cloud={cards:{'w-legacy':card(now-1000)},logs:[log('w-legacy',now-1000)],daily:{[day]:{studyMs:3000}},seen:{},reviewCount:1,settings:{wordDataset:'full'}};
+    const cloud={cards:{'w-legacy':card(now-1000)},logs:[log('w-legacy',now-1000)],daily:{[day]:{studyMs:3000}},seen:{'w-legacy':now-1000},reviewCount:1,settings:{wordDataset:'full'}};
     w.VFAuth={current:()=>user,onChange(fn){authListener=fn;fn(user);},loadCloud:async()=>({ok:true,data:copy(cloud),updatedAt:now+1000}),
       saveCloud:async(payload,stamp)=>{saved.push(copy(payload));return {ok:true,updatedAt:stamp};}};
     w.VF={STATE:{route:'browse'}};w.__go=r=>routes.push(r);
