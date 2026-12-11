@@ -129,7 +129,6 @@
     FC.shuffled = false;
     FC.starred = {};
     // 語源は英→日（接辞→コア意味）をデフォルトに
-    if (FC.cards.length) setFlashRoute('flash');
     renderCard();
   }
 
@@ -166,6 +165,7 @@
       document.getElementById('fc-empty-back').onclick = () => VF.go('browse', { deck: FC.deck });
       return;
     }
+    if (VF.STATE.route !== 'flash') setFlashRoute('flash');
     const card = FC.cards[FC.idx];
     const st = Store.getCard(card.id);
     const learned = st && st.state !== 'new';
@@ -323,7 +323,6 @@
     if (rs) rs.onclick = () => {
       FC.cards = FC.cards.filter(c => FC.starred[c.id]);
       FC.idx = 0; FC.flipped = false; FC.starred = {};
-      setFlashRoute('flash');
       renderCard();
     };
   }
