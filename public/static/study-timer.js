@@ -248,7 +248,6 @@
     function leaveStudy() {
       const r = route();
       if (r === 'session' && global.__VFSession && global.__VFSession.leave) { global.__VFSession.leave(); return; }
-      if (r === 'flash' && global.__flashCleanup) global.__flashCleanup();
       if (global.VF && global.VF.go) global.VF.go('home');
     }
     root.addEventListener('click', function (e) {

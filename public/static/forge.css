@@ -294,8 +294,7 @@ html.dark .vf-logo-voca {
   transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.25s var(--ease-spring);
 }
 .vf-tab:active { transform: scale(0.97); }
-.vf-tab[aria-selected="true"],
-.vf-tab.is-active {
+.vf-tab[aria-pressed="true"] {
   background: var(--accent-forge-soft);
   color: var(--accent-forge-text);
   border-color: var(--accent-forge-border);

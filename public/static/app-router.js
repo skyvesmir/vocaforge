@@ -28,31 +28,43 @@
   // 遅延解決ブリッジ: bindSettings は app-settings.js（後読み込み）で定義される
   function bindSettings() { return ns.bindSettings.apply(null, arguments); }
 
-  const STATE = { route: 'home', session: null };
+  const STATE = { route: 'home', opts: {}, session: null };
   let browseSearchTimer;
 
   // ====== ルーター ======
   function go(route, opts) {
+    const refresh = route === STATE.route && opts == null;
     if (route !== STATE.route) {
       while (modalStack.length) modalStack[modalStack.length - 1].close();
+      if (STATE.route === 'session') window.__VFSession?.cleanupKeys();
+      if (STATE.route === 'flash') window.__flashCleanup?.();
     }
-    STATE.route = route;
-    STATE.opts = opts || {};
-    render();
+    if (!refresh) {
+      STATE.route = route;
+      STATE.opts = opts || {};
+    }
+    if (refresh && route === 'browse') {
+      const results = document.getElementById('browse-results');
+      if (results) {
+        results.innerHTML = window.renderBrowseResults();
+        return;
+      }
+    }
+    render(refresh);
   }
   window.__go = go;
 
-  function render() {
+  function render(keepScroll = false) {
     clearTimeout(browseSearchTimer);
-    if (STATE.route === 'session') { return; } // セッションは自前描画
     if (STATE.route === 'home') app.innerHTML = renderHome();
     else if (STATE.route === 'decks') app.innerHTML = renderDecks(STATE.opts.deck);
     else if (STATE.route === 'stats') app.innerHTML = renderStats();
     else if (STATE.route === 'browse') app.innerHTML = renderBrowse(STATE.opts.deck);
     else if (STATE.route === 'settings') app.innerHTML = renderSettings();
     else if (STATE.route === 'feedback') app.innerHTML = window.renderFeedback ? window.renderFeedback() : renderHome();
+    else return; // セッションとフラッシュカードは自前描画
     bindGlobal();
-    window.scrollTo(0, 0);
+    if (!keepScroll) window.scrollTo(0, 0);
   }
 
   // ナビ
@@ -71,21 +83,28 @@
       '</nav>';
   }
 
-  function bindGlobal() {
-    document.querySelectorAll('[data-nav]').forEach(b => {
+  function bindNavigation(root) {
+    root.querySelectorAll('[data-nav]').forEach(b => {
       b.onclick = () => {
-        const t = b.getAttribute('data-nav');
-        if (t === 'decks' || t === 'browse') go(t, { deck: 'words' });
-        else go(t);
+        const route = b.dataset.nav;
+        const opts = route === 'decks' || route === 'browse' ? { deck: 'words' } : undefined;
+        go(route, opts);
       };
     });
+  }
+
+  function bindGlobal() {
+    bindNavigation(app);
     document.querySelectorAll('[data-go]').forEach(b => {
-      b.onclick = () => {
+      b.onclick = event => {
         const r = b.getAttribute('data-go');
         const d = b.getAttribute('data-deck');
         const g = b.getAttribute('data-group');
         if (r === 'session') { window.__startSession(d, g); return; }
         go(r, { deck: d, group: g });
+        if (r === 'decks' && event.detail === 0 && b.matches('.vf-tab')) {
+          app.querySelector('.vf-tab[aria-pressed="true"]')?.focus({ preventScroll: true });
+        }
       };
     });
 
@@ -283,7 +302,7 @@
   }
   window.__bindEtymChips = bindEtymChips;
 
-  window.VF = { DATA, STATE, go, deckCards, searchDeckCards, catLabel, nav, wordSections, useFullWords, loadFullWords, loadLeapWords, useFullPhrases, loadFullPhrases, etymCardsFor,
+  window.VF = { DATA, STATE, go, deckCards, searchDeckCards, catLabel, nav, bindNavigation, wordSections, useFullWords, loadFullWords, loadLeapWords, useFullPhrases, loadFullPhrases, etymCardsFor,
     // 語根テーマ索引（app-data.js）。themeOf は語根以外（単語・熟語）で null を返す。
     themeOf, rootThemeOf, categoryOf, debugThemeCounts };
   window.__showCardDetail = showDetail;
