@@ -524,13 +524,13 @@
       b.onclick = () => applyGrade(card, q, parseInt(b.getAttribute('data-grade'), 10), correct);
     });
     const em = $('#etym-more');
-    if (em) em.onclick = () => showEtymDetail(card.etymRef);
+    if (em) em.onclick = () => showEtymDetail(card.etymRef, em);
     const am = $('#answer-more');
-    if (am) am.onclick = () => window.__showCardDetail(card.id, card.deck);
+    if (am) am.onclick = () => window.__showCardDetail(card.id, card.deck, am);
     const wm = $('#wrongpick-more');
-    if (wm) wm.onclick = () => window.__showCardDetail(wp.cardId, wp.deck);
+    if (wm) wm.onclick = () => window.__showCardDetail(wp.cardId, wp.deck, wm);
     const cm = $('#confused-more');
-    if (cm) cm.onclick = () => window.__showCardDetail(extra.confused.id, extra.confused.deck);
+    if (cm) cm.onclick = () => window.__showCardDetail(extra.confused.id, extra.confused.deck, cm);
 
     s._keyHandler = (e) => {
       if (e.key >= '1' && e.key <= '4') {
@@ -605,7 +605,7 @@
     }
   }
 
-  function showEtymDetail(e) {
+  function showEtymDetail(e, opener) {
     if (!e) return;
     const ex = (e.examples || []).map(x =>
       '<div class="flex items-center justify-between gap-2 py-2 border-b border-slate-800/60 text-sm">' +
@@ -625,7 +625,7 @@
             (e.tips ? row('覚え方', e.tips) : '') + (e.confusion ? row('混同注意', e.confusion) : '') +
           '</div></div></div>';
     document.body.insertAdjacentHTML('beforeend', html);
-    window.__attachModal($('#etym-modal'), $('#close-modal'), (e.headword || '').replace(/`/g, ''));
+    window.__attachModal($('#etym-modal'), $('#close-modal'), (e.headword || '').replace(/`/g, ''), { opener });
   }
   function row(label, val) {
     if (!val) return '';

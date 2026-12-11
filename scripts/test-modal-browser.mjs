@@ -1,0 +1,187 @@
+// Run against a local VocaForge server: node scripts/test-modal-browser.mjs http://localhost:3000/
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const url = new URL(process.argv[2] || 'http://localhost:3000/');
+assert(['localhost', '127.0.0.1'].includes(url.hostname), 'Use an isolated local app server');
+const profile = await mkdtemp(join(tmpdir(), 'vocaforge-modal-'));
+const chrome = spawn(process.env.CHROMIUM_BIN || 'chromium', [
+  '--headless', '--no-sandbox', '--disable-dev-shm-usage', '--disable-background-networking',
+  '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank'
+], { stdio: 'ignore' });
+const closed = new Promise(resolve => chrome.once('close', resolve));
+
+async function until(fn, description) {
+  for (let i = 0; i < 150; i++) {
+    const value = await fn();
+    if (value) return value;
+    await delay(100);
+  }
+  throw new Error('Timed out waiting for ' + description);
+}
+
+let socket;
+try {
+  const port = await until(async () => {
+    try {
+      return (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0];
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+    }
+  }, 'Chromium');
+  const [page] = await fetch('http://127.0.0.1:' + port + '/json/list').then(r => r.json());
+  socket = new WebSocket(page.webSocketDebuggerUrl);
+  let id = 0;
+  const pending = new Map();
+  socket.addEventListener('message', ({ data }) => {
+    const message = JSON.parse(data);
+    const handle = pending.get(message.id);
+    if (!handle) return;
+    pending.delete(message.id);
+    if (message.error) handle.reject(new Error(message.error.message));
+    else handle.resolve(message.result);
+  });
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve, { once: true });
+    socket.addEventListener('error', reject, { once: true });
+  });
+  function send(method, params = {}) {
+    return new Promise((resolve, reject) => {
+      pending.set(++id, { resolve, reject });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async function evaluate(expression) {
+    const response = await send('Runtime.evaluate', { expression, returnByValue: true });
+    if (response.exceptionDetails) throw new Error(response.result.description);
+    return response.result.value;
+  }
+  async function key(key, code = key, modifiers = 0) {
+    const codes = { Tab: 9, Escape: 27, Enter: 13, Digit3: 51, ArrowRight: 39 };
+    const args = { key, code, modifiers, windowsVirtualKeyCode: codes[code] };
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', ...args, text: key === 'Enter' ? '\r' : undefined });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', ...args });
+  }
+
+  const failures = [];
+  async function check(label, test) {
+    try {
+      await test();
+      console.log('PASS ' + label);
+    } catch (error) {
+      failures.push(label + ': ' + error.message);
+    }
+  }
+  await send('Network.enable');
+  await send('Network.setBlockedURLs', { urls: ['https://esm.sh/*'] });
+  async function load() {
+    await send('Page.navigate', { url: url.href });
+    await until(() => evaluate('Boolean(window.VF?.DATA.words.length && document.querySelector("[data-nav]"))'), 'app boot');
+  }
+
+  await load();
+  await evaluate(`Store.setSettings({ formats: { 'mc-ej': true, 'mc-je': false, 'type-je': false, cloze: false } });
+    __startSession('words', 1);
+    const wrong = VF.STATE.session.current.q.options.findIndex(option => !option.correct);
+    document.querySelectorAll('.opt')[wrong].click();
+    document.querySelector('#answer-more').focus();
+    document.querySelector('#answer-more').click();`);
+  const snapshot = () => evaluate(`({ index: VF.STATE.session.idx, answered: VF.STATE.session.answered,
+    logs: Store.getLogs().length, cards: Object.keys(Store.getAllCards()).length })`);
+
+  await check('A-02/A-04 / initial focus, inert, and both Tab directions', async () => {
+    for (const modifiers of [0, 8]) {
+      for (let i = 0; i < 4; i++) {
+        await key('Tab', 'Tab', modifiers);
+        assert(await evaluate('document.querySelector("#vf-modal").contains(document.activeElement)'), 'focus escaped the modal');
+      }
+    }
+    assert(await evaluate('document.querySelector("#app").inert'), 'background is interactive');
+  });
+
+  await check('A-01 / digit leaves progress, saved cards and logs unchanged', async () => {
+    const before = await snapshot();
+    await key('3', 'Digit3');
+    assert.deepEqual(await snapshot(), before);
+  });
+
+  await check('A-04 / focus returns and normal grading resumes', async () => {
+    await key('Escape');
+    assert(await evaluate('!document.querySelector("#vf-modal") && document.activeElement.id === "answer-more"'));
+    const before = await snapshot();
+    await key('3', 'Digit3');
+    const after = await snapshot();
+    assert.equal(after.answered, before.answered + 1);
+    assert.equal(after.logs, before.logs + 1);
+  });
+
+  await load();
+  await evaluate(`__openFlash('etym'); document.querySelector('[data-fc-sec="all"]').click();
+    document.querySelector('#fc-card').focus();`);
+  await key('Enter');
+  await key('Enter');
+  await check('A-03 / Escape dismisses the etymology dialog only', async () => {
+    assert(await evaluate('Boolean(document.querySelector("#etym-modal"))'));
+    await key('Escape');
+    assert.deepEqual(await evaluate('[Boolean(document.querySelector("#etym-modal")), VF.STATE.route]'), [false, 'flash']);
+    assert.equal(await evaluate('document.activeElement.id'), 'fc-card');
+    await key('ArrowRight');
+    assert(!await evaluate('Boolean(document.querySelector("#etym-modal"))'));
+    await key('Escape');
+    assert.equal(await evaluate('VF.STATE.route'), 'flash-pick');
+  });
+
+  async function openStudyReturnDialog() {
+    await evaluate(`{ __openFlash('etym'); document.querySelector('[data-fc-sec="all"]').click();
+      document.querySelector('#fc-flip').click(); document.querySelector('#fc-card').click();
+      Store.setSettings({ studyTimeAskOnReturn: true });
+      window.dispatchEvent(new PageTransitionEvent('pagehide'));
+      const now = Date.now;
+      Date.now = () => now() + VFStudyTime.ASK_MIN_AWAY_MS + 1000;
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      Date.now = now; }`);
+  }
+
+  await check('A-04 / return-to-study dialog preserves the underlying modal', async () => {
+    await openStudyReturnDialog();
+    assert(await evaluate('document.querySelector("#etym-modal").inert'));
+    await key('Escape');
+    assert(await evaluate('Boolean(document.querySelector("#study-return-dialog"))'));
+    assert.equal(await evaluate('document.activeElement.dataset.srd'), 'resume');
+    await key('Enter');
+    assert(await evaluate('!document.querySelector("#study-return-dialog") && !document.querySelector("#etym-modal").inert'));
+    assert.equal(await evaluate('document.activeElement.id'), 'etym-modal');
+    await key('Escape');
+    assert.equal(await evaluate('VF.STATE.route'), 'flash');
+  });
+
+  await check('A-04 / ending study also closes underlying dialogs', async () => {
+    await load();
+    await openStudyReturnDialog();
+    await evaluate(`document.querySelector('[data-srd="end"]').click(); document.querySelector('[data-srd="home"]').click();`);
+    assert(await evaluate('VF.STATE.route === "home" && !document.querySelector("#app").inert && !document.querySelector("#etym-modal")'));
+  });
+
+  await check('A-04 / changed browse results restore focus to the search field', async () => {
+    await evaluate(`VF.go('browse', { deck: 'words' });
+      const input = document.querySelector('#browse-q');
+      input.value = 'no-such-english-word-000';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('[data-detail]').click();`);
+    await until(() => evaluate('!document.querySelector("[data-detail]")'), 'search results');
+    await key('Escape');
+    assert.equal(await evaluate('document.activeElement.id'), 'browse-q');
+  });
+
+  for (const failure of failures) console.error('FAIL ' + failure);
+  assert.equal(failures.length, 0);
+} finally {
+  if (socket) socket.close();
+  chrome.kill();
+  await closed;
+  await rm(profile, { recursive: true, force: true });
+}
