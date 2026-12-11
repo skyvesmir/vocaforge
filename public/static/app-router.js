@@ -148,7 +148,7 @@
     const replacement = key
       ? Array.from(results.querySelectorAll('[data-detail]')).find(el => el.dataset.detail === key.id && el.dataset.deck === key.deck)
       : results.querySelector('#browse-more');
-    (replacement || document.getElementById('browse-q'))?.focus({ preventScroll: true });
+    (replacement || document.getElementById('browse-q'))?.focus();
   }
 
   function bindBrowse(input) {
