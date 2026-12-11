@@ -26,7 +26,7 @@ It deploys to two Cloudflare Pages projects: the normal build (`npm run build`) 
 
 ## 4. Commands
 
-Run all three before opening a PR:
+Run all three baseline commands on the final candidate before opening a PR:
 
 ```
 npm run build
@@ -34,12 +34,19 @@ node scripts/test-quiz-multiword.mjs
 TZ=Asia/Tokyo node scripts/test-study-timer.mjs
 ```
 
+Run `node scripts/test-browse.mjs` for changes to vocabulary data/normalization, search, navigation, rendering, or sync-driven screen refresh. For changes to modal lifecycle, keyboard/focus behavior, study/session/flashcard routes, or study-timer dialogs, run `node scripts/test-modal-browser.mjs http://localhost:3000/` against an isolated local server with supported Chromium (set `CHROMIUM_BIN` if needed). Run `npm run build:tester` for build, auth, startup, shared asset or dependency changes affecting the tester. Add and register focused regression tests for newly fixed defects. Execute applicable checks on the combined final candidate; CI results may be reused for the identical revision and environment, but do not substitute an unrelated PR's success. Record skipped or unavailable required checks as blockers, not passes. Never test production authentication or mutate real learner data without explicit approval.
+
+Run the FSRS characterization (`scripts/test-fsrs-characterization.mjs`) and persistence (`scripts/test-persistence.mjs`) suites with `TZ=Asia/Tokyo` for every PR as part of the baseline once each is introduced. Register both in CI. After introduction, a missing suite is a failed baseline check. Treat these as persistent safeguards, not one-off audit scripts. For changes to HTML rendering, include an inert markup regression for externally supplied text where applicable.
+
+For protected FSRS, storage, and sync behavior, prefer characterization tests (existing output and data round-trip invariants) and independent specification checks. Tests do not authorize a change to the protected implementation. Use isolated fixtures, deterministic clocks/randomness, and mocked remote services; identify what is not covered. A characterization baseline is not proof of correctness.
+
 ## 5. Code conventions
 
 - Colors come from tokens (CSS variables). No new colour literals outside the token files.
 - No text smaller than 12px.
 - New CSS classes and variables follow the existing prefixes. Check for collisions before adding names.
 - Keep keyboard focus visible and respect `prefers-reduced-motion`.
+- Treat imported backups, synchronized data, network errors and user-provided strings as untrusted at the rendering boundary. Escape text/quoted attributes or use safe DOM text setters; do not interpret arbitrary external values as HTML. Preserve explicitly supported formatting only through narrowly defined handling. Do not change storage schemas as a shortcut for rendering safety.
 - Both dark and light themes must work.
 
 ## 6. Audit mandate
@@ -50,7 +57,7 @@ You may audit the whole repository, with any lens you choose: duplication, dead 
 - **Small fix**: behaviour does not change, one theme, a few files, tests pass. Make the change and open a PR.
 - **Large change**: storage formats, anything spanning several screens, adding or removing a dependency, deleting or moving files. Ask the maintainer and wait for permission first. When in doubt, treat it as large.
 
-## 7. Agent organization (v3 — trial)
+## 7. Agent organization (v3.1 — trial)
 
 Use an adaptive organization, not a mandatory hierarchy. Optimize total work and quality together. The maintainer retains authority over requirements, large changes and merge approval. Roles do not grant permissions that the environment does not provide. Resource savings never justify narrowing the requested scope, skipping required checks or silently accepting unresolved risk.
 
@@ -67,7 +74,7 @@ There is no mandatory President, Director, Expert or fixed team size. A single r
 ### 7.2 Models, reasoning and adaptive allocation
 
 - Permitted delegated models: `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6.2-astra`. Do not use Luna (including as a fallback). If the UI-selected root is Luna, ask the maintainer to select a permitted model before starting work.
-- Prefer Terra for narrow, well-defined exploration or routine checks; Sol for implementation, coordination and ordinary specialist analysis. Select reasoning effort by complexity, risk and uncertainty, not rank. Low is appropriate for mechanical tasks; increase Sol's effort when ambiguity, cross-system reasoning or critical review warrants it. Consider Astra as a specialist escalation, not a default. Do not require every escalation to pass through every model or effort level. Use only supported model/effort settings; no silent unapproved substitution.
+- Prefer Terra for narrow, well-defined exploration or routine checks; Sol for implementation, coordination and ordinary specialist analysis. Select reasoning effort by complexity, risk and uncertainty, not rank. Low is appropriate for mechanical tasks; increase Sol's effort when ambiguity, cross-system reasoning or critical review warrants it. Consider Astra as a specialist escalation, not a default. Choose verifier effort independently of implementer effort. Mechanical comparisons and deterministic regression checks may use Terra or low effort when sufficient; complex state transitions, cross-system interactions, and learner-data risks may require Sol at higher effort. Do not equate independent verification with High reasoning. For each substantial verifier assignment, record the specific risk, available executable evidence, why the selected effort is sufficient, a cheaper alternative considered, and a condition for escalating. Escalate when evidence or coverage requires it, not merely because a cheaper model is available. Do not require every escalation to pass through every model or effort level. Use only supported model/effort settings; no silent unapproved substitution.
 - Before substantive work, assess scope, consequence of error, difficulty, uncertainty, separability, verification cost and acceptance criteria. Select the minimum sufficient initial team. Reassess at meaningful milestones, when contradictory evidence appears, when a consequential causal or architectural question remains unresolved, or when an important blind spot or dependency warrants additional analysis. Severity alone does not imply a need for Astra; cheap reproducible evidence may resolve a severe issue. Conversely, do not skip necessary expertise because of quota savings. Distinguish a missing fact or maintainer decision from a reasoning problem.
 - For substantial or multi-agent tasks, record initial and revised allocation decisions in `.agent-state/<task-id>/decisions.md` at the time of decision: issue, available evidence, risk/uncertainty, expected value of additional work, why an Expert is or is not called, selected model/effort/role, alternatives or reuse, and conditions for reconsideration. Record actual expert contributions, adopted/rejected conclusions and remaining uncertainty. Keep entries concise and do not repeat unchanged decisions on every call. Do not treat the number of agents or use of a particular model as success.
 - When a planned model or spawning capability is unavailable, report the limitation and reassess with permitted alternatives. If needed expertise or independent verification cannot be arranged, report the blocker and stop the affected work before claiming completion or opening a PR. Do not silently bypass approvals or quality gates.
@@ -86,7 +93,7 @@ There is no mandatory President, Director, Expert or fixed team size. A single r
 1. Record the maintainer's request and constraints; establish scope, risk, acceptance criteria and initial allocation. Preserve the full requested scope.
 2. Discover and triage findings before expensive reproduction or edits. Use stable issue IDs and evidence, impact, confidence and proposed checks. Deduplicate, prioritize learning-record integrity and major user-visible failures, and retain rejected/deferred findings with reasons. Distinguish static evidence, isolated reproduction, end-to-end reproduction and unverified claims.
 3. Apply the small/large change rules in section 6 before implementation. A behavior-changing bug fix is not automatically small just because few files are involved. For large changes or uncertainty about deliberate behavior, wait for the maintainer's approval. Assign explicit write ownership; preserve unrelated work. Report changed files, reasons, evidence and limitations.
-4. Progressively verify important failure paths and regression boundaries. Use representative checks for lower-risk findings and expand when evidence, risk or acceptance criteria warrant it. An independent verifier checks the actual diff and requirements. Assign one owner for shared baseline tests per relevant revision; reuse valid evidence for the same unchanged inputs, rerun affected checks after changes, and do not repeatedly install or rebuild without a reason. Run all three commands in section 4 on the final PR candidate before opening a PR; check screenshots and both themes for UI changes. Record actual commands, outcomes, failures and anything not run. An unsupported assertion or a skipped check is not a pass.
+4. Progressively verify important failure paths and regression boundaries. Use representative checks for lower-risk findings and expand when evidence, risk or acceptance criteria warrant it. An independent verifier checks the actual diff and requirements. Assign one owner for shared baseline tests per relevant revision; reuse valid evidence for the same unchanged inputs, rerun affected checks after changes, and do not repeatedly install or rebuild without a reason. Run all baseline and applicable change-scoped commands in section 4 on the final PR candidate before opening a PR; check screenshots and both themes for UI changes. For stateful changes, identify state owners, transitions and cleanup responsibilities; cover normal, boundary, forced exit, asynchronous refresh, and restoration paths as applicable, including nested dialogs, visibility changes, stale timers, repeated inputs and lost focus. Include counterexamples and negative tests, not only successful normal paths. Explicitly mark excluded cases and their residual risk. Reuse deterministic test evidence to reduce repeated manual work without waiving independent review. Record actual commands, outcomes, failures and anything not run. An unsupported assertion or a skipped check is not a pass.
 5. The Orchestrator resolves findings or requests scoped corrections. If repeated attempts fail without new evidence, reassess the method, scope, or need for an Expert rather than looping. End when scope and acceptance criteria are covered, important claims and required checks are verified, and remaining risks are recorded. If not, report partial or blocked work. Do not confuse absence of a discovered bug with coverage.
 6. An authorized agent creates the commit and PR as applicable, following section 8. The Orchestrator reports results, unresolved issues, and any decisions needed from the maintainer. Never merge without the explicit numbered approval in section 8.
 
@@ -113,10 +120,10 @@ For substantial or multi-agent tasks, keep concise working-state files under `.a
 
 After compaction, a new context or handoff, re-read applicable AGENTS.md rules and the authoritative requirements/approval record; verify current working tree, task ownership and outstanding checks before resuming. Preserve exact prohibitions and approvals, including FSRS and storage restrictions, Luna prohibition, Staff Astra prohibition and merge authority. Missing or uncertain approvals remain ungranted. Treat checkpoint summaries as aids, not replacements for authoritative instructions.
 
-Evaluate changes to this policy using comparable tasks, commits, models and reasoning effort. Record available context and token metrics (cached and uncached separately where exposed), usage quota, compaction events, time, verification outcomes, constraint violations and repeated work. Do not equate API price with subscription quota or claim savings from unmeasured data. Prefer the policy that maintains quality and constraints while reducing actual consumption.
+For substantial or multi-agent tasks, retain a compact event ledger of available start/stop/resume timestamps, assigned models/efforts, scope and revisions, evidence-producing actions, actual additional contributions, failed/repeated work, and user-observed usage windows when supplied. Mark unavailable measurements as unknown. Distinguish elapsed intervals from total labor and subscription-quota points from token metrics; do not require exporting full conversations or secrets. Evaluate changes to this policy using comparable tasks, commits, models and reasoning effort. Record available context and token metrics (cached and uncached separately where exposed), usage quota, compaction events, time, verification outcomes, constraint violations and repeated work. Do not equate API price with subscription quota or claim savings from unmeasured data. Prefer the policy that maintains quality and constraints while reducing actual consumption.
 
 ## 8. Pull requests
 
 - One theme per PR.
-- State in the body what you checked (build, both tests, screenshots for UI changes).
+- State in the body the exact candidate revision, baseline and applicable change-scoped checks from section 4, independent verification evidence, screenshots for UI changes, and remaining unverified cases.
 - Never merge. The maintainer merges, and only by saying "PR #N をマージして" with the number.
