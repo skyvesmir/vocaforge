@@ -21,7 +21,7 @@
         icon = 'fa-cloud'; text = 'クラウド同期は自動で行われます'; cls = 'text-slate-400';
     }
     return '<div class="flex items-center gap-2 text-xs ' + cls + ' bg-slate-800/60 rounded-xl px-3 py-2.5 mb-3">' +
-      '<i class="fas ' + icon + '" aria-hidden="true"></i><span>' + text + '</span></div>';
+      '<i class="fas ' + icon + '" aria-hidden="true"></i><span>' + esc(text) + '</span></div>';
   }
 
   const SEC_KEY = 'vocaforge:settingsOpen';
@@ -194,18 +194,18 @@
               '<div class="py-3"><div class="flex justify-between text-sm font-medium mb-2"><span>目標保持率</span><span class="vf-ember font-bold vf-num" id="rr-val">' + Math.round(s.requestRetention * 100) + '%</span></div>' +
                 '<input type="range" aria-label="目標保持率" min="80" max="97" value="' + Math.round(s.requestRetention * 100) + '" data-set="requestRetention" class="w-full">' +
                 '<div class="text-xs text-slate-400 mt-1">高いほど復習頻度が上がり記憶が確実になります（推奨90%）。</div></div>' +
-              '<div class="py-3"><div class="flex justify-between text-sm font-medium mb-2"><span>1日の新規カード上限</span><span class="vf-ember font-bold vf-num" id="np-val">' + s.newPerDay + '</span></div>' +
-                '<input type="range" aria-label="1日の新規カード上限" min="5" max="80" step="5" value="' + s.newPerDay + '" data-set="newPerDay" class="w-full">' +
+              '<div class="py-3"><div class="flex justify-between text-sm font-medium mb-2"><span>1日の新規カード上限</span><span class="vf-ember font-bold vf-num" id="np-val">' + esc(s.newPerDay) + '</span></div>' +
+                '<input type="range" aria-label="1日の新規カード上限" min="5" max="80" step="5" value="' + esc(s.newPerDay) + '" data-set="newPerDay" class="w-full">' +
                 '<div class="text-xs text-slate-400 mt-1">燃え尽きを防ぎ、毎日続けられるペースに保ちます。</div></div>' +
               toggle('reviewCapEnabled', '1日の復習上限を使う', s.reviewCapEnabled !== false,
                 'OFFにすると期限カードをすべて出題します（長期休止後は大量に出ます）') +
               (s.reviewCapEnabled !== false
-                ? '<div class="py-3"><div class="flex justify-between text-sm font-medium mb-2"><span>1日の復習上限</span><span class="vf-ember font-bold vf-num" id="rp-val">' + (s.reviewPerDay || 200) + '</span></div>' +
-                  '<input type="range" aria-label="1日の復習上限" min="50" max="500" step="10" value="' + (s.reviewPerDay || 200) + '" data-set="reviewPerDay" class="w-full">' +
+                ? '<div class="py-3"><div class="flex justify-between text-sm font-medium mb-2"><span>1日の復習上限</span><span class="vf-ember font-bold vf-num" id="rp-val">' + esc(s.reviewPerDay || 200) + '</span></div>' +
+                  '<input type="range" aria-label="1日の復習上限" min="50" max="500" step="10" value="' + esc(s.reviewPerDay || 200) + '" data-set="reviewPerDay" class="w-full">' +
                   '<div class="text-xs text-slate-400 mt-1">上限を超えた期限カードは明日以降に繰り越されます。</div></div>'
                 : '') +
-              '<div class="py-3"><div class="flex justify-between text-sm font-medium mb-2"><span>セクション学習の新規カード数</span><span class="vf-ember font-bold vf-num" id="snl-val">' + (s.sectionNewLimit || 50) + '</span></div>' +
-                '<input type="range" aria-label="セクション学習の新規カード数" min="10" max="100" step="5" value="' + (s.sectionNewLimit || 50) + '" data-set="sectionNewLimit" class="w-full">' +
+              '<div class="py-3"><div class="flex justify-between text-sm font-medium mb-2"><span>セクション学習の新規カード数</span><span class="vf-ember font-bold vf-num" id="snl-val">' + esc(s.sectionNewLimit || 50) + '</span></div>' +
+                '<input type="range" aria-label="セクション学習の新規カード数" min="10" max="100" step="5" value="' + esc(s.sectionNewLimit || 50) + '" data-set="sectionNewLimit" class="w-full">' +
                 '<div class="text-xs text-slate-400 mt-1">セクション指定時の1回あたりの新規上限です。</div></div>' +
             '</div>', false) +
 
