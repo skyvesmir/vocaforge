@@ -36,6 +36,8 @@ TZ=Asia/Tokyo node scripts/test-study-timer.mjs
 
 Run `node scripts/test-browse.mjs` for changes to vocabulary data/normalization, search, navigation, rendering, or sync-driven screen refresh. For changes to modal lifecycle, keyboard/focus behavior, study/session/flashcard routes, or study-timer dialogs, run `node scripts/test-modal-browser.mjs http://localhost:3000/` against an isolated local server with supported Chromium (set `CHROMIUM_BIN` if needed). Run `npm run build:tester` for build, auth, startup, shared asset or dependency changes affecting the tester. Add and register focused regression tests for newly fixed defects. Execute applicable checks on the combined final candidate; CI results may be reused for the identical revision and environment, but do not substitute an unrelated PR's success. Record skipped or unavailable required checks as blockers, not passes. Never test production authentication or mutate real learner data without explicit approval.
 
+When `scripts/test-fsrs-characterization.mjs` and `scripts/test-persistence.mjs` exist in the candidate, run both with `TZ=Asia/Tokyo` for every PR as part of the baseline (and register them in CI). Treat these as persistent safeguards, not one-off audit scripts. For changes to HTML rendering, include an inert markup regression for externally supplied text where applicable.
+
 For protected FSRS, storage, and sync behavior, prefer characterization tests (existing output and data round-trip invariants) and independent specification checks. Tests do not authorize a change to the protected implementation. Use isolated fixtures, deterministic clocks/randomness, and mocked remote services; identify what is not covered. A characterization baseline is not proof of correctness.
 
 ## 5. Code conventions
@@ -44,6 +46,7 @@ For protected FSRS, storage, and sync behavior, prefer characterization tests (e
 - No text smaller than 12px.
 - New CSS classes and variables follow the existing prefixes. Check for collisions before adding names.
 - Keep keyboard focus visible and respect `prefers-reduced-motion`.
+- Treat imported backups, synchronized data, network errors and user-provided strings as untrusted at the rendering boundary. Escape text/quoted attributes or use safe DOM text setters; do not interpret arbitrary external values as HTML. Preserve explicitly supported formatting only through narrowly defined handling. Do not change storage schemas as a shortcut for rendering safety.
 - Both dark and light themes must work.
 
 ## 6. Audit mandate
