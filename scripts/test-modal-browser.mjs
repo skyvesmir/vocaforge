@@ -220,6 +220,7 @@ try {
         VF.DATA.words = [{id:'vf-test-single',term:'one',meaning:'一',section:1}];
         __openFlash('words');
         document.querySelector('[data-fc-sec="all"]').click();
+        window.dispatchEvent(new Event('pointerdown'));
         const before = Store.getStudyMs(clock);
         clock += 6000;
         document.querySelector('#fc-next').click();
@@ -227,6 +228,7 @@ try {
         clock += 11000;
         document.querySelector('#fc-again').click();
         const again = VF.STATE.route;
+        window.dispatchEvent(new Event('pointerdown'));
         clock += 4000;
         VF.go('home', {});
         VF.DATA.words = [];

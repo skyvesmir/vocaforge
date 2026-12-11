@@ -129,7 +129,7 @@
     FC.shuffled = false;
     FC.starred = {};
     // 語源は英→日（接辞→コア意味）をデフォルトに
-    setFlashRoute('flash');
+    if (FC.cards.length) setFlashRoute('flash');
     renderCard();
   }
 
