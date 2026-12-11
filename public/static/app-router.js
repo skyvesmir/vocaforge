@@ -236,7 +236,7 @@
           '<div class="flex gap-2 text-xs mt-4 flex-wrap">' +
             '<span class="px-2.5 py-1 rounded-full bg-slate-800">' + stateLabel + '</span>' +
             (st && st.due ? '<span class="px-2.5 py-1 rounded-full bg-slate-800 vf-num">次回: ' + new Date(st.due).toLocaleDateString('ja-JP') + '</span>' : '') +
-            (st && st.lapses ? '<span class="px-2.5 py-1 rounded-full vf-badge-danger vf-num">間違い ' + st.lapses + '回</span>' : '') +
+            (st && st.lapses ? '<span class="px-2.5 py-1 rounded-full vf-badge-danger vf-num">間違い ' + esc(st.lapses) + '回</span>' : '') +
           '</div></div></div>';
     document.body.insertAdjacentHTML('beforeend', html);
     window.__attachModal(document.getElementById('vf-modal'), document.getElementById('vf-close'), card.term, { opener });

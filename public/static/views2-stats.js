@@ -91,7 +91,7 @@
     missWeak.sort((a, b) => (b.lapses - a.lapses) || (b.diff - a.diff));
     const missTop = missWeak.slice(0, 30);
     const missRows = weakRowsHtml(missTop, w =>
-      '<div class="text-xs font-bold text-rose-300">' + w.lapses +
+      '<div class="text-xs font-bold text-rose-300">' + esc(w.lapses) +
         '<span class="text-[11px] text-slate-400 font-normal">回</span></div>');
     const missSection = weakBox(
       'もう一度を押した回数（練習を含む）',
