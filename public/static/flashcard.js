@@ -221,7 +221,7 @@
     const cardBox =
       '<div id="fc-card" role="button" tabindex="0" class="relative bg-slate-900 border-2 ' + (FC.flipped ? 'border-amber-500/40' : 'border-slate-800') + ' rounded-3xl px-6 vf-fc-card overflow-y-auto flex items-center justify-center cursor-pointer select-none active:scale-[0.99] transition" style="padding-top:2rem;padding-bottom:2rem">' +
         cardFace +
-        (learned ? '<span class="absolute top-3.5 right-3.5 text-xs font-bold px-2.5 py-0.5 rounded-full ' + (st.stability >= 21 ? 'vf-badge-quench' : 'vf-badge-steel') + '">' + (st.stability >= 21 ? '成熟' : '鍛錬中') + '</span>' : '') +
+        (learned ? '<span class="absolute top-3.5 right-3.5 text-xs font-bold px-2.5 py-0.5 rounded-full ' + (VF.displayNumber(st.stability) >= 21 ? 'vf-badge-quench' : 'vf-badge-steel') + '">' + (VF.displayNumber(st.stability) >= 21 ? '成熟' : '鍛錬中') + '</span>' : '') +
       '</div>';
 
     const controls =

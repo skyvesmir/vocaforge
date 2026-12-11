@@ -10,7 +10,8 @@
       VF.deckCards('words').map(c => c.id),
       VF.deckCards('phrases').map(c => c.id),
       VF.deckCards('etym').map(c => c.id));
-    const st = Store.stats(allIds);
+    const states = Store.getAllCards();
+    const st = VF.displayStats(allIds, states);
     if (window.VFStudyTime && window.VFStudyTime.flush) window.VFStudyTime.flush();   // 数えている分を先に保存
     const hist = Store.getDailyHistory();
 
@@ -18,21 +19,20 @@
     // 全カードを共通形で集約し、学習状態と結合
     const allCards = [].concat(
       VF.deckCards('words'), VF.deckCards('phrases'), VF.deckCards('etym'));
-    const states = Store.getAllCards();
     const deckJa = { words: '単語', phrases: '熟語', etym: '語源' };
 
     // 学習済みカードの共通情報を収集
     const learned = [];
     for (let i = 0; i < allCards.length; i++) {
       const c = allCards[i];
-      const s = states[c.id];
+      const s = VF.displayCard(states[c.id]);
       if (!s || s.state === 'new') continue;
       learned.push({
         term: c.term, meaning: c.meaning, deck: c.deck,
-        lapses: s.lapses || 0,
+        lapses: VF.displayNumber(s.lapses),
         leech: FSRS.isLeech(s),
-        diff: s.difficulty || 0,
-        stab: s.stability || 0,
+        diff: s.difficulty,
+        stab: VF.displayNumber(s.stability),
         state: s.state,
       });
     }
@@ -46,11 +46,11 @@
             '<div class="flex items-center gap-1.5 font-bold text-sm min-w-0"><span class="truncate">' + esc(w.term) + '</span>' +
               (w.leech ? '<span class="shrink-0 text-[11px] font-bold text-rose-400 bg-rose-500/10 rounded px-1 py-0.5">リーチ</span>' : '') +
             '</div>' +
-            '<div class="text-xs text-slate-400 truncate">' + esc((w.meaning || '').replace(/<br\s*\/?>/gi, ' ／ ')) + '</div>' +
+            '<div class="text-xs text-slate-400 truncate">' + esc(VF.displayText(w.meaning).replace(/<br\s*\/?>/gi, ' ／ ')) + '</div>' +
           '</div>' +
           '<div class="text-right shrink-0">' +
             render(w) +
-            '<div class="text-[11px] text-slate-400">' + (deckJa[w.deck] || w.deck) + '</div>' +
+            '<div class="text-[11px] text-slate-400">' + esc(deckJa[w.deck] || w.deck) + '</div>' +
           '</div>' +
         '</div>').join('');
     };
@@ -68,7 +68,7 @@
       w.leech || w.diff >= 7 || w.stab < 21
     ).map(w => {
       // スコア: リーチ最優先 → 難易度が高い → 記憶が浅い(stabilityが低い)
-      const score = (w.leech ? 100000 : 0) + w.diff * 1000 + (21 - Math.min(w.stab, 21)) * 10;
+      const score = (w.leech ? 100000 : 0) + VF.displayNumber(w.diff) * 1000 + (21 - Math.min(w.stab, 21)) * 10;
       return Object.assign({}, w, { score });
     });
     fsrsWeak.sort((a, b) => b.score - a.score);
@@ -76,9 +76,9 @@
     const fsrsRows = weakRowsHtml(fsrsTop, w => {
       const mature = w.stab >= 21;
       const label = mature ? '成熟' : '学習中';
-      const days = w.stab >= 1 ? Math.round(w.stab) + '日' : '<1日';
+      const difficulty = Number.isFinite(w.diff) ? w.diff.toFixed(1) : '—';
       return '<div class="text-xs font-bold ' + (mature ? 'text-emerald-300' : 'text-sky-300') + '">' +
-        '難' + w.diff.toFixed(1) + '<span class="text-[11px] text-slate-400 font-normal"> / ' + label + '</span></div>';
+        '難' + difficulty + '<span class="text-[11px] text-slate-400 font-normal"> / ' + label + '</span></div>';
     });
     const fsrsSection = weakBox(
       '定着の途中・推定難易度が高いカード',
@@ -88,7 +88,7 @@
 
     // --- リスト2: ミス回数による弱点（間違えた回数が多い順）---
     const missWeak = learned.filter(w => w.lapses >= 1);
-    missWeak.sort((a, b) => (b.lapses - a.lapses) || (b.diff - a.diff));
+    missWeak.sort((a, b) => (b.lapses - a.lapses) || (VF.displayNumber(b.diff) - VF.displayNumber(a.diff)));
     const missTop = missWeak.slice(0, 30);
     const missRows = weakRowsHtml(missTop, w =>
       '<div class="text-xs font-bold text-rose-300">' + esc(w.lapses) +
@@ -100,9 +100,9 @@
       'まだ「もう一度」を押した記録はありません。');
 
     // 弱点集中モードの起動ボタン（弱点があるときだけ表示）
-    const weakDrillBtn = (window.__weakCount && window.__weakCount() > 0)
+    const weakDrillBtn = (st.nLeech > 0)
       ? '<button data-go="session" data-deck="weak" class="w-full bg-rose-500/15 text-rose-200 border border-rose-500/40 rounded-xl py-3 text-sm font-bold mb-4 active:scale-[0.99] transition">' +
-          '<i class="fas fa-dumbbell mr-2"></i>弱点集中モードでドリルする（' + window.__weakCount() + '語）</button>'
+          '<i class="fas fa-dumbbell mr-2"></i>弱点集中モードでドリルする（' + st.nLeech + '語）</button>'
       : '';
 
     // 一覧の前に1行の説明。「弱点」は能力の固定評価ではなく、記憶モデルの目安と練習記録であることを示す。

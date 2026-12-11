@@ -8,7 +8,7 @@
  *   両方残る。どちらかを捨てる必要が原理的に無くなる。
  *
  * このファイルが持つもの:
- *   1. 送信待ちの箱（localStorage: vocaforge:outbox）
+ *   1. アカウント別の送信待ちの箱（localStorage: vocaforge:outbox:user:<uid>）
  *   2. card_states / review_logs / daily_stats への行単位の書き込み
  *   3. 読み込み用の取得関数（cloud-sync.js の初期同期が使う）
  *
@@ -26,7 +26,11 @@
   'use strict';
 
   // 箱のキー。Store.K には入れない（reset で消えないようにするため）。
+  // 保存済みの旧キーは所有者を判定できないため、そのまま保持する。
   const OUTBOX_KEY = 'vocaforge:outbox';
+  const GUEST_KEY = OUTBOX_KEY + ':guest';
+  const GUEST_OWNER_KEY = OUTBOX_KEY + ':guest-owner';
+  const keyFor = user => user ? OUTBOX_KEY + ':user:' + encodeURIComponent(user) : GUEST_KEY;
 
   const TBL_CARD = 'card_states';
   const TBL_LOG = 'review_logs';
@@ -42,9 +46,9 @@
   const LOG_BULK_LIMIT = 2000;
 
   // ---- 箱の読み書き ----
-  function readBox() {
+  function readBox(key) {
     try {
-      const raw = localStorage.getItem(OUTBOX_KEY);
+      const raw = localStorage.getItem(key);
       const arr = raw ? JSON.parse(raw) : [];
       return Array.isArray(arr) ? arr.filter(x => x && x.id && x.kind) : [];
     } catch (e) {
@@ -52,9 +56,9 @@
       return [];
     }
   }
-  function writeBox(items) {
+  function writeBox(key, items) {
     try {
-      localStorage.setItem(OUTBOX_KEY, JSON.stringify(items));
+      localStorage.setItem(key, JSON.stringify(items));
       return true;
     } catch (e) {
       // 容量超過など。箱は消さずに諦める（次の機会に再度書き込む）。
@@ -69,9 +73,22 @@
   //   ・日次記録も最新の1件だけで足りる（id は daily:<日付>）
   //   ・復習ログは1件ごとに別 id（log:<カードID>@<時刻>）なので溜まる
   // これで「重複送信を防ぐ」と「箱が無限に膨らまない」を同時に満たす。
+  // アカウント境界で同期的に画面を閉じる際、残り時間を元の箱へ保存する。
+  let enqueueKeyOverride;
+  function withAccount(user, fn) {
+    const previous = enqueueKeyOverride;
+    enqueueKeyOverride = keyFor(user);
+    try { return fn(); }
+    finally { enqueueKeyOverride = previous; }
+  }
+
   function enqueueMany(list) {
     if (!list || !list.length) return 0;
-    const box = readBox();
+    const user = uid();
+    if (!enqueueKeyOverride && global.VFSync?.ownsLocalData?.(user) === false) return 0;
+    const key = enqueueKeyOverride || keyFor(user);
+    if (key === GUEST_KEY && localStorage.getItem(GUEST_OWNER_KEY)) return 0;
+    const box = readBox(key);
     const idx = Object.create(null);
     box.forEach((it, i) => { idx[it.id] = i; });
     let n = 0;
@@ -86,27 +103,59 @@
       else { idx[e.id] = box.length; box.push(item); }
       n++;
     });
-    writeBox(box);
+    writeBox(key, box);
     return n;
   }
 
-  // 送信成功した項目を箱から消す。
-  // createdAt が変わっている場合は「送信中に新しい内容へ差し替わった」ということなので
-  // 消さずに残す（消すと最新の内容が送られないまま失われる）。
-  function removeItem(id, createdAt) {
-    const box = readBox();
-    const next = box.filter(it => !(it.id === id && it.createdAt === createdAt));
-    if (next.length !== box.length) writeBox(next);
+  // ミリ秒が同じでも、送信中に別の内容へ差し替えられた項目は残す。
+  function matches(item, sent) {
+    return item.id === sent.id && item.createdAt === sent.createdAt
+      && JSON.stringify(item.payload) === JSON.stringify(sent.payload);
   }
-  function bumpTries(id) {
-    const box = readBox();
-    let hit = null;
-    box.forEach(it => { if (it.id === id) { it.tries = (it.tries || 0) + 1; hit = it; } });
-    if (hit) {
-      writeBox(box);
-      if (hit.tries === WARN_TRIES) {
-        console.warn('[VFOutbox] ' + id + ' の送信が ' + hit.tries + '回失敗しています（箱には保持したまま再試行を続けます）');
+  function removeItem(key, sent) {
+    const box = readBox(key);
+    const next = box.filter(it => !matches(it, sent));
+    if (next.length !== box.length) writeBox(key, next);
+  }
+  function bumpTries(key, sent) {
+    const box = readBox(key);
+    const item = box.find(it => matches(it, sent));
+    if (!item) return;
+    item.tries = (item.tries || 0) + 1;
+    writeBox(key, box);
+    if (item.tries === WARN_TRIES) {
+      console.warn('[VFOutbox] ' + item.id + ' の送信が ' + item.tries + '回失敗しています（箱には保持したまま再試行を続けます）');
+    }
+  }
+
+  function claimGuestQueue(user) {
+    if (!user || user !== uid()) return;
+    try {
+      const owner = localStorage.getItem(GUEST_OWNER_KEY);
+      if (owner && owner !== user) return;
+      const guest = readBox(GUEST_KEY);
+      if (guest.length) {
+        // コピーに失敗しても、次のログインで別のアカウントに渡さない。
+        localStorage.setItem(GUEST_OWNER_KEY, user);
+        const key = keyFor(user);
+        const account = new Map(readBox(key).map(item => [item.id, item]));
+        for (const item of guest) {
+          const existing = account.get(item.id);
+          if (!existing) {
+            account.set(item.id, item);
+          } else if (item.kind === 'card') {
+            if (item.payload.updated_at_ms > existing.payload.updated_at_ms) account.set(item.id, item);
+          } else if (item.kind === 'daily' && global.Store?.mergeDailyRecord) {
+            const stats = global.Store.mergeDailyRecord(existing.payload.stats, item.payload.stats);
+            account.set(item.id, { ...existing, payload: { ...existing.payload, stats } });
+          }
+        }
+        if (!writeBox(key, [...account.values()])) return;
+        localStorage.removeItem(GUEST_KEY);
       }
+      localStorage.removeItem(GUEST_OWNER_KEY);
+    } catch (e) {
+      console.warn('[VFOutbox] ゲストの送信待ちを引き継げませんでした:', e);
     }
   }
 
@@ -118,6 +167,17 @@
     const u = (a && a.current) ? a.current() : null;
     return (u && u.uid) ? u.uid : null;
   }
+  let activeScope = { user: null };
+  const superseded = Object.freeze({ ok: false, reason: 'account-changed' });
+
+  function syncScope(user = uid()) {
+    if (activeScope.user !== user) activeScope = { user };
+    return activeScope;
+  }
+  function isCurrent(scope) {
+    return syncScope() === scope && global.VFSync?.ownsLocalData?.(scope.user) !== false;
+  }
+
   function isOffline() {
     return !!(global.navigator && global.navigator.onLine === false);
   }
@@ -168,7 +228,8 @@
   // （旧いデータで新しいデータを潰さないため）。
   // 一意制約の構成に依存しないよう on_conflict は使わず、
   // 「引いてから入れる／条件付きで更新する」形にしている。
-  async function sendCard(p, user) {
+  async function sendCard(p, scope) {
+    const user = scope.user;
     const db = client();
     const ts = num(p.updated_at_ms);
     const row = {
@@ -182,13 +243,14 @@
     };
     const cur = await db.from(TBL_CARD)
       .select('updated_at_ms').eq('user_id', user).eq('card_id', p.card_id).maybeSingle();
+    if (!isCurrent(scope)) return superseded;
     if (cur.error) return { ok: false, error: cur.error, retry: isTransient(cur.error) };
 
     if (!cur.data) {
       const ins = await db.from(TBL_CARD).insert(row);
       if (!ins.error) return { ok: true };
       // 同時に別端末が入れた → 更新に回す
-      if (isDuplicate(ins.error)) return await updateCard(db, row, ts);
+      if (isDuplicate(ins.error) && isCurrent(scope)) return await updateCard(db, row, ts);
       return { ok: false, error: ins.error, retry: isTransient(ins.error) };
     }
 
@@ -213,10 +275,12 @@
 
   // ---- 送信: 復習ログ ----
   // 追記のみ。(user_id, card_id, reviewed_at) が同じものは無視する。
-  async function sendLog(p, user) {
+  async function sendLog(p, scope) {
+    const user = scope.user;
     const db = client();
     const cur = await db.from(TBL_LOG).select('card_id')
       .eq('user_id', user).eq('card_id', p.card_id).eq('reviewed_at', p.reviewed_at).limit(1);
+    if (!isCurrent(scope)) return superseded;
     if (cur.error) return { ok: false, error: cur.error, retry: isTransient(cur.error) };
     if (cur.data && cur.data.length) return { ok: true, skipped: 'duplicate' };
 
@@ -239,13 +303,16 @@
   // その日の分を丸ごと upsert する（1日分は小さい）。
   // ただし丸ごと置き換えると別端末が数えた分を捨ててしまうので、
   // サーバーにある同じ日の記録と項目の型別に合体してから書く（絶対に足し算しない）。
-  async function sendDaily(p, user) {
+  async function sendDaily(p, scope) {
+    const user = scope.user;
     const db = client();
     const Store = global.Store;
     const cur = await db.from(TBL_DAILY).select('stats')
       .eq('user_id', user).eq('day', p.day).maybeSingle();
+    if (!isCurrent(scope)) return superseded;
     if (cur.error) return { ok: false, error: cur.error, retry: isTransient(cur.error) };
 
+    if (!isCurrent(scope)) return superseded;
     let stats = p.stats || {};
     if (cur.data) {
       if (Store && Store.mergeDailyRecord) stats = Store.mergeDailyRecord(stats, cur.data.stats);
@@ -256,10 +323,11 @@
     }
     const ins = await db.from(TBL_DAILY).insert({ user_id: user, day: p.day, stats: stats });
     if (!ins.error) return { ok: true };
-    if (isDuplicate(ins.error)) {
+    if (isDuplicate(ins.error) && isCurrent(scope)) {
       // 同時に別端末が入れた → 合体して更新に回す
       const again = await db.from(TBL_DAILY).select('stats')
         .eq('user_id', user).eq('day', p.day).maybeSingle();
+      if (!isCurrent(scope)) return superseded;
       if (!again.error && again.data && Store && Store.mergeDailyRecord) {
         stats = Store.mergeDailyRecord(stats, again.data.stats);
       }
@@ -271,10 +339,10 @@
     return { ok: false, error: ins.error, retry: isTransient(ins.error) };
   }
 
-  function sendOne(item, user) {
-    if (item.kind === 'card') return sendCard(item.payload || {}, user);
-    if (item.kind === 'log') return sendLog(item.payload || {}, user);
-    if (item.kind === 'daily') return sendDaily(item.payload || {}, user);
+  function sendOne(item, scope) {
+    if (item.kind === 'card') return sendCard(item.payload || {}, scope);
+    if (item.kind === 'log') return sendLog(item.payload || {}, scope);
+    if (item.kind === 'daily') return sendDaily(item.payload || {}, scope);
     // 未知の種類は捨てずに残すが、送りようがないので失敗扱いにする
     return Promise.resolve({ ok: false, error: { message: 'unknown kind: ' + item.kind }, retry: false });
   }
@@ -284,62 +352,69 @@
   //   ・成功したものだけ箱から消す
   //   ・失敗したら消さずに残し、後で再試行（間隔は徐々に広げる）
   //   ・オフラインなら送らずに溜めるだけ
-  let _flushing = false;
+  const passes = new Map();
   let _timer = null;
   let _delay = BASE_DELAY;
 
   function schedule(ms) {
+    const scope = syncScope();
     if (_timer) clearTimeout(_timer);
-    _timer = setTimeout(function () { _timer = null; flush(); }, Math.max(0, ms));
+    _timer = setTimeout(function () {
+      _timer = null;
+      if (isCurrent(scope)) flush();
+    }, Math.max(0, ms));
   }
 
-  async function flush() {
-    if (_flushing) return { ok: false, reason: 'busy' };
-    const box0 = readBox();
-    if (!box0.length) return { ok: true, sent: 0, failed: 0, left: 0 };   // 中身が無ければ何もしない
-    if (isOffline()) {
-      // オフライン → 送らずに溜めるだけ。online イベントで自動的に再開する。
-      return { ok: false, reason: 'offline', left: box0.length };
+  function flush() {
+    const scope = syncScope();
+    const user = scope.user;
+    const running = passes.get(user);
+    if (running) {
+      if (running.scope === scope) return running.promise;
+      return running.promise.then(() => isCurrent(scope) ? flush() : superseded);
     }
-    const user = uid();
+
+    const promise = Promise.resolve().then(() => drain(scope)).finally(() => passes.delete(user));
+    passes.set(user, { scope, promise });
+    return promise;
+  }
+
+  async function drain(scope) {
+    if (!isCurrent(scope)) return superseded;
+    const user = scope.user;
+    const key = keyFor(user);
+    const box0 = readBox(key);
+    if (!box0.length) return { ok: true, sent: 0, failed: 0, left: 0 };
+    if (isOffline()) return { ok: false, reason: 'offline', left: box0.length };
     if (!user || !client()) return { ok: false, reason: 'not-logged-in', left: box0.length };
 
-    _flushing = true;
     let sent = 0, failed = 0, aborted = false;
-    try {
-      const batch = box0.slice().sort(byCreatedAt).slice(0, PASS_LIMIT);
-      for (let i = 0; i < batch.length; i++) {
-        const it = batch[i];
-        if (isOffline()) { aborted = true; break; }
-        let res;
-        try { res = await sendOne(it, user); }
-        catch (e) { res = { ok: false, error: e, retry: true }; }
-        if (res && res.ok) {
-          removeItem(it.id, it.createdAt);
-          sent++;
-        } else {
-          failed++;
-          bumpTries(it.id);
-          if (res && res.retry) {
-            // 通信・認証系の失敗はこの先も同じように失敗するのでパスを中断する
-            aborted = true;
-            console.warn('[VFOutbox] 送信を中断して後で再試行します:', (res.error && res.error.message) || res.error);
-            break;
-          }
-          // 行ごとの失敗（項目の内容が原因）は、その項目を残したまま次へ進む。
-          // 先頭の1件が全体を止めてしまうのを防ぐ。
-          console.warn('[VFOutbox] ' + it.id + ' の送信に失敗:', (res.error && res.error.message) || res.error);
+    const batch = box0.slice().sort(byCreatedAt).slice(0, PASS_LIMIT);
+    for (const item of batch) {
+      if (!isCurrent(scope)) return superseded;
+      if (isOffline()) { aborted = true; break; }
+      let res;
+      try { res = await sendOne(item, scope); }
+      catch (e) { res = { ok: false, error: e, retry: true }; }
+      if (res.ok) {
+        removeItem(key, item);
+        sent++;
+      } else {
+        if (!isCurrent(scope)) return superseded;
+        failed++;
+        bumpTries(key, item);
+        if (res.retry) {
+          aborted = true;
+          console.warn('[VFOutbox] 送信を中断して後で再試行します:', (res.error && res.error.message) || res.error);
+          break;
         }
+        console.warn('[VFOutbox] ' + item.id + ' の送信に失敗:', (res.error && res.error.message) || res.error);
       }
-    } finally {
-      _flushing = false;
     }
 
-    // 間隔は徐々に広げる。成功したら元に戻す。
-    if (failed === 0) _delay = BASE_DELAY;
-    else _delay = Math.min(_delay * 2, MAX_DELAY);
-
-    const left = readBox().length;
+    if (!isCurrent(scope)) return superseded;
+    _delay = failed ? Math.min(_delay * 2, MAX_DELAY) : BASE_DELAY;
+    const left = readBox(key).length;
     if (left > 0) schedule((aborted || failed) ? _delay : 300);
     return { ok: failed === 0, sent: sent, failed: failed, left: left };
   }
@@ -349,11 +424,13 @@
   // 1000件ずつページで引く（PostgREST の既定上限が1000件のため）。
   async function fetchAll(table, columns) {
     const db = client();
-    const user = uid();
+    const scope = syncScope();
+    const user = scope.user;
     if (!db || !user) return { ok: false, error: 'not-logged-in' };
     const rows = [];
     for (let from = 0; ; from += PAGE) {
       const res = await db.from(table).select(columns).eq('user_id', user).range(from, from + PAGE - 1);
+      if (!isCurrent(scope)) return superseded;
       if (res.error) return { ok: false, error: res.error.message || String(res.error) };
       const chunk = res.data || [];
       for (let i = 0; i < chunk.length; i++) rows.push(chunk[i]);
@@ -412,6 +489,8 @@
   // ---- 公開API ----
   const VFOutbox = {
     KEY: OUTBOX_KEY,
+    claimGuestQueue,
+    withAccount,
 
     // 1問解答したあとに呼ぶ。その1枚分だけを箱に入れる
     // （カード状態1件 + 復習ログ1件 + その日の日次記録1件）。
@@ -561,7 +640,8 @@
 
     // 確認用: 箱の中身の件数をコンソールに出す
     pending() {
-      const box = readBox();
+      const user = uid();
+      const box = readBox(keyFor(user));
       const by = { card: 0, log: 0, daily: 0 };
       let maxTries = 0;
       box.forEach(function (it) {
@@ -570,7 +650,7 @@
       });
       const out = {
         total: box.length, card: by.card, log: by.log, daily: by.daily,
-        maxTries: maxTries, online: !isOffline(), loggedIn: !!uid(), sending: _flushing
+        maxTries: maxTries, online: !isOffline(), loggedIn: !!user, sending: passes.has(user)
       };
       console.log('[VFOutbox] 送信待ち ' + out.total + '件'
         + '（カード ' + out.card + ' / ログ ' + out.log + ' / 日次 ' + out.daily + '）'
@@ -598,14 +678,19 @@
     });
   } catch (e) {}
 
-  // 起動時に前回の残りがあれば、ログインが確定してから送り始める
-  function kickIfPending() {
-    if (readBox().length) schedule(1500);
+  function bindAuth() {
+    const a = auth();
+    if (!a) return;
+    let last = activeScope;
+    const changed = () => {
+      const scope = syncScope();
+      if (scope !== last) _delay = BASE_DELAY;
+      last = scope;
+      if (scope.user && readBox(keyFor(scope.user)).length) schedule(1500);
+    };
+    if (a.onChange) a.onChange(changed);
+    else changed();
   }
-  if (global.VFAuth) kickIfPending();
-  else {
-    try {
-      global.addEventListener('vfauth-ready', kickIfPending, { once: true });
-    } catch (e) {}
-  }
+  if (global.VFAuth) bindAuth();
+  else global.addEventListener('vfauth-ready', bindAuth, { once: true });
 })(window);

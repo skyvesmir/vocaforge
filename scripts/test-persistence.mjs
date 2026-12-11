@@ -7,14 +7,23 @@ import vm from 'node:vm';
 
 function createHarness(load, memory=new Map()){
   const clock=Date.UTC(2026,11,11,3);let timerId=0;
+  const listeners = new Map(), timers = new Map();
   const localStorage={getItem:k=>memory.has(k)?memory.get(k):null,setItem:(k,v)=>memory.set(k,String(v)),removeItem:k=>memory.delete(k)};
   class FixedDate extends Date {constructor(...args){super(...(args.length?args:[clock]));}static now(){return clock;}}
   const quiet={log(){},info(){},warn(){},error(){}};
-  const win={localStorage,Date:FixedDate,console:quiet,navigator:{onLine:true},setTimeout:()=>++timerId,clearTimeout(){},addEventListener(){}};
+  const win={localStorage,Date:FixedDate,console:quiet,navigator:{onLine:true},setTimeout(fn) { timers.set(++timerId, fn); return timerId; },
+    clearTimeout(id) { timers.delete(id); },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    }};
   win.window=win;
   const run=load(win);
   for(const f of ['fsrs.js','store.js','outbox.js'])run(f);
-  return {window:win,memory,run};
+  return {window:win,memory,run,
+    dispatch(type, event) { for (const fn of listeners.get(type) || []) fn(event); },
+    fireTimers() { for (const [id, fn] of [...timers]) { if (timers.delete(id)) fn(); } }
+  };
 }
 
 async function suite(make, assert) {
@@ -127,6 +136,7 @@ async function suite(make, assert) {
       },
         insert:async(row)=>{inserted.push(copy(row));return {error:null};}};
     }}};
+    B.claimGuestQueue('mock-user');
     const failed=await B.flush();assert.equal(failed.failed,1);assert.equal(B.pending().total,1);assert.equal(B.pending().maxTries,1);
     failure=false;
     const good=await B.flush();assert.equal(good.sent,1);assert.equal(B.pending().total,0);
@@ -190,12 +200,268 @@ async function suite(make, assert) {
     same(logout.data,activeData);
     assert.equal(routes[routes.length-1],'home');
   });
+  const deferred = () => {
+    let resolve, reject;
+    const promise = new Promise((a, b) => { resolve = a; reject = b; });
+    return { promise, resolve, reject };
+  };
+  const settle = async () => { for (let i = 0; i < 60; i++) await Promise.resolve(); };
+  function scenario(overrides = {}, memory, useRealOutbox = false, initialUid = null) {
+    const h = make(memory);
+    const w = h.window;
+    let user = initialUid ? { uid: initialUid } : null;
+    const listeners = [];
+    const routes = [], saves = [];
+    const auth = {
+      current: () => user,
+      onChange(fn) { listeners.push(fn); fn(user); },
+      loadCloud: async () => ({ ok: true, data: null }),
+      saveCloud: async (payload, stamp) => {
+        saves.push({ uid: user.uid, payload });
+        return { ok: true, updatedAt: stamp };
+      },
+      ...overrides
+    };
+    w.VFAuth = auth;
+    w.VF = { STATE: { route: 'browse' } };
+    w.__go = route => routes.push(route);
+    if (!useRealOutbox) {
+      w.VFOutbox = {
+        remote: {
+          fetchCardStates: async () => ({ ok: true, cards: {} }),
+          fetchReviewLogs: async () => ({ ok: true, logs: [] }),
+          fetchDailyStats: async () => ({ ok: true, daily: {} })
+        },
+        flush: async () => ({ ok: true })
+      };
+    } else {
+      h.dispatch('vfauth-ready');
+    }
+    h.run('cloud-sync.js');
+    return { ...h, store: w.Store, sync: w.VFSync, outbox: w.VFOutbox, auth, routes, saves,
+      change(uid) {
+        user = uid ? { uid } : null;
+        for (const fn of listeners) fn(user);
+      }
+    };
+  }
+  const cloudResult = id => ({ ok: true, data: { cards: { [id]: card(now) } }, updatedAt: now });
+  const rowResult = id => ({ ok: true, cards: { [id]: card(now) } });
+
+  await test('QV-04 logout during legacy pull discards late data, clock and rerender', async () => {
+    const old = deferred();
+    const h = scenario({ loadCloud: () => old.promise });
+    h.change('A');
+    await settle();
+    assert.equal(h.sync._initializing, true);
+    h.change(null);
+    old.resolve(cloudResult('old'));
+    await settle();
+    assert.equal(h.store.getCard('old'), null);
+    assert.equal(h.store.getLastSeenServerTime(), 0);
+    same(h.sync.snapshot(), { enabled: false, status: 'idle', lastSavedAt: null, lastError: null });
+    same(h.routes, ['home']);
+  });
+
+  await test('QV-04 direct switch during row pull fences subsequent requests and merges', async () => {
+    const old = deferred();
+    const h = scenario();
+    const logPulls = [];
+    h.outbox.remote.fetchCardStates = () => h.auth.current().uid === 'A' ? old.promise : Promise.resolve(rowResult('B-card'));
+    h.outbox.remote.fetchReviewLogs = async () => {
+      logPulls.push(h.auth.current().uid);
+      return { ok: true, logs: [] };
+    };
+    h.change('A');
+    await settle();
+    h.store.setCard('A-local', card(now));
+    h.change('B');
+    await settle();
+    old.resolve(rowResult('A-row'));
+    await settle();
+    same(Object.keys(h.store.getAllCards()), ['B-card']);
+    same(logPulls, ['B']);
+    assert.equal(h.sync.enabled, true);
+  });
+
+  await test('QV-04 same UID can relogin before obsolete rejection settles', async () => {
+    const old = deferred(), next = deferred();
+    let calls = 0;
+    const h = scenario({ loadCloud: () => (++calls === 1 ? old : next).promise });
+    h.change('A');
+    await settle();
+    h.change(null);
+    h.change('A');
+    h.change('A'); // token refresh/duplicate auth notification
+    await settle();
+    old.reject(new Error('obsolete network failure'));
+    await settle();
+    assert.equal(calls, 2);
+    assert.equal(h.sync._initializing, true);
+    assert.equal(h.sync.status, 'syncing');
+    next.resolve(cloudResult('new'));
+    await settle();
+    assert.ok(h.store.getCard('new'));
+    assert.equal(h.sync._initializing, false);
+    assert.equal(h.sync.lastError, null);
+  });
+
+  await test('QV-04 online retry and overlapping auth notifications start one pull', async () => {
+    const retry = deferred();
+    let calls = 0;
+    const h = scenario({ loadCloud: async () => ++calls === 1 ? { ok: false, error: 'network' } : retry.promise });
+    h.change('A');
+    await settle();
+    assert.equal(h.sync.status, 'error');
+    h.dispatch('online');
+    h.dispatch('online');
+    h.change('A');
+    await settle();
+    assert.equal(calls, 2);
+    retry.resolve(cloudResult('recovered'));
+    await settle();
+    assert.ok(h.store.getCard('recovered'));
+    assert.equal(h.sync.lastError, null);
+  });
+
+  await test('QV-04 old settings completion cannot affect B; queued A write is skipped', async () => {
+    const inFlight = deferred(), started = deferred();
+    let count = 0;
+    const h = scenario({ saveCloud: () => { count++; started.resolve(); return inFlight.promise; } });
+    h.change('A'); await settle();
+    h.store.setSettings({ reviewPerDay: 150 });
+    const first = h.sync.flush();
+    const queued = h.sync.flush();
+    await started.promise;
+    h.change('B'); await settle();
+    const before = h.sync.snapshot();
+    inFlight.resolve({ ok: true, updatedAt: now + 999 });
+    assert.equal((await first).skipped, true);
+    assert.equal((await queued).skipped, true);
+    assert.equal(count, 1);
+    same(h.sync.snapshot(), before);
+    assert.equal(h.store.getLastSeenServerTime(), 0);
+  });
+
+  await test('QV-04 account scoped retries and ownerless queue quarantine', async () => {
+    const h = scenario({}, undefined, true);
+    const old = deferred(), started = deferred();
+    const reads = [], writes = [];
+    h.auth.client = { from() {
+      const q = {
+        filters: [], select() { return q; }, eq(key, value) { q.filters.push([key, value]); return q; },
+        range: async () => ({ data: [] }),
+        maybeSingle() {
+          reads.push(q.filters);
+          if (reads.length === 1) { started.resolve(); return old.promise; }
+          return Promise.resolve({ data: null });
+        },
+        insert: async row => { writes.push(row); return {}; }
+      };
+      return q;
+    } };
+    const legacy = JSON.stringify([{ id: 'card:old', kind: 'card', payload: { card_id: 'old' } }]);
+    h.memory.set('vocaforge:outbox', legacy);
+    h.outbox.enqueueCards([{ cardId: 'guest', state: card(now) }]);
+    h.change('A');
+    await started.promise;
+    const aPass = h.outbox.flush();
+    h.change('B');
+    h.dispatch('online'); h.fireTimers();
+    await settle();
+    old.resolve({ data: null });
+    assert.equal((await aPass).reason, 'account-changed');
+    same(writes, []);
+    assert.equal(h.memory.get('vocaforge:outbox'), legacy);
+    h.change('A'); await settle();
+    same(writes.map(r => [r.user_id, r.card_id]), [['A', 'guest']]);
+    assert.equal(h.outbox.pending().total, 0);
+  });
+
+  await test('QV-04 same-millisecond queue replacement survives completion', async () => {
+    const h = scenario({}, undefined, true);
+    const inFlight = deferred(), started = deferred();
+    const sent = [];
+    h.auth.client = { from() {
+      const q = { select: () => q, eq: () => q, range: async () => ({ data: [] }),
+        maybeSingle: async () => ({ data: null }),
+        insert(row) {
+          sent.push(row.reps);
+          if (sent.length === 1) { started.resolve(); return inFlight.promise; }
+          return Promise.resolve({});
+        }
+      };
+      return q;
+    } };
+    h.change('A'); await settle();
+    h.outbox.enqueueCards([{ cardId: 'card', state: card(now, 2) }]);
+    const first = h.outbox.flush(); await started.promise;
+    h.outbox.enqueueCards([{ cardId: 'card', state: card(now + 1, 3) }]);
+    inFlight.resolve({});
+    await first;
+    assert.equal(h.outbox.pending().total, 1);
+    await h.outbox.flush();
+    same(sent, [2, 3]);
+  });
+  await test('QV-04 another tab switching accounts fences the stale tab before reload', async () => {
+    const shared = new Map();
+    const a = scenario({}, shared);
+    a.change('A'); await settle();
+    a.store.addLog(log('A-log', now));
+    const old = scenario({}, shared, false, 'A');
+    let reloads = 0;
+    old.window.location = { reload() { reloads++; } };
+    old.change('A'); await settle();
+    assert.equal(old.store.getLogs()[0].card_id, 'A-log'); // prime the old tab's memory cache
+    a.change('B'); await settle();
+    a.store.addLog(log('B-log', now));
+    assert.equal((await old.sync.flush()).skipped, true);
+    old.dispatch('storage', { key: 'vocaforge:outbox:local-owner' });
+    old.change('B');
+    await settle();
+    assert.equal(reloads, 1);
+    assert.equal(old.sync.enabled, false);
+    const reloaded = scenario({}, shared, false, 'B');
+    reloaded.change('B'); await settle();
+    same(reloaded.store.getLogs().map(item => item.card_id), ['B-log']);
+    assert.equal(reloaded.sync.enabled, true);
+  });
+
+  await test('QV-04 guest claim keeps newer cards and merges same-day pending counters', async () => {
+    const h = scenario({}, undefined, true);
+    const aKey = 'vocaforge:outbox:user:A';
+    h.outbox.withAccount('A', () => {
+      h.outbox.enqueueCards([{ cardId: 'shared', state: card(now + 500, 5) }]);
+      h.outbox.enqueueDaily([{ day, stats: { new: 4, review: 1 } }]);
+    });
+    h.outbox.enqueueCards([{ cardId: 'shared', state: card(now - 500, 1) }]);
+    h.outbox.enqueueDaily([{ day, stats: { new: 2, review: 6 } }]);
+    h.change('A'); await settle();
+    const byKind = Object.fromEntries(JSON.parse(h.memory.get(aKey)).map(item => [item.kind, item.payload]));
+    assert.equal(byKind.card.reps, 5);
+    assert.equal(byKind.daily.stats.new, 4);
+    assert.equal(byKind.daily.stats.review, 6);
+    assert.equal(h.memory.has('vocaforge:outbox:guest'), false);
+  });
+  await test('QV-04 logout preflight retains settings edited during an unfinished initial pull', async () => {
+    const delayed = deferred();
+    const h = scenario({ loadCloud: () => delayed.promise });
+    h.change('A'); await settle();
+    assert.equal((await h.sync.flushBeforeLogout()).ok, true);
+    h.store.setSettings({ reviewPerDay: 150 });
+    assert.equal((await h.sync.flushBeforeLogout()).error, 'settings-not-synced');
+    delayed.resolve({ ok: true, data: null });
+    await settle();
+    assert.equal((await h.sync.flushBeforeLogout()).ok, true);
+    assert.equal(h.saves.at(-1).payload.settings.reviewPerDay, 150);
+  });
   return tests;
 }
 
+const staticRoot = process.env.VF_TEST_STATIC_ROOT;
 const make = memory => createHarness(win => {
   const context = vm.createContext(win);
-  return file => vm.runInContext(readFileSync(new URL('../public/static/'+file, import.meta.url),'utf8'),context);
+  return file => vm.runInContext(readFileSync(staticRoot ? staticRoot + '/' + file : new URL('../public/static/'+file, import.meta.url),'utf8'),context);
 }, memory);
 const passed = await suite(make,assert);
 for(const label of passed) console.log('PASS '+label);
