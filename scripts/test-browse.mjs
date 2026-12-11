@@ -184,7 +184,7 @@ win.__go(VF.STATE.route);
 assert.equal(input, refreshingInput, '同期で変換中の入力欄を差し替えない');
 assert.equal(input.value, 'べん');
 
-for (const route of ['flash-pick', 'flash', 'session', 'session-message', 'session-result']) {
+for (const route of ['flash-pick', 'flash', 'flash-message', 'flash-result', 'session', 'session-message', 'session-result']) {
   VF.STATE.route = route;
   app.innerHTML = 'screen:' + route;
   const before = scrollCalls;
