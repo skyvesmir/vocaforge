@@ -153,7 +153,14 @@
 
   function renderCard() {
     const total = FC.cards.length;
-    if (total === 0) { app.innerHTML = '<div class="p-10 text-center text-slate-400">カードがありません</div>'; return; }
+    if (total === 0) {
+      cleanupKey();
+      VF.STATE.route = 'flash-message';
+      app.innerHTML = '<div class="p-10 text-center text-slate-400">カードがありません' +
+        '<button type="button" id="fc-empty-back" class="vf-btn-secondary mt-4 w-full">一覧へ戻る</button></div>';
+      document.getElementById('fc-empty-back').onclick = () => VF.go('browse', { deck: FC.deck });
+      return;
+    }
     const card = FC.cards[FC.idx];
     const st = Store.getCard(card.id);
     const learned = st && st.state !== 'new';
@@ -290,6 +297,7 @@
 
   function finishFlash() {
     cleanupKey();
+    VF.STATE.route = 'flash-result';
     const starred = Object.keys(FC.starred).filter(k => FC.starred[k]).length;
     app.innerHTML =
       '<div class="max-w-xl mx-auto min-h-screen flex flex-col items-center justify-center px-6 text-center">' +
