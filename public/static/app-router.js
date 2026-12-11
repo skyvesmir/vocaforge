@@ -87,7 +87,7 @@
     root.querySelectorAll('[data-nav]').forEach(b => {
       b.onclick = () => {
         const route = b.dataset.nav;
-        const opts = route === 'decks' || route === 'browse' ? { deck: 'words' } : undefined;
+        const opts = route === 'decks' || route === 'browse' ? { deck: 'words' } : {};
         go(route, opts);
       };
     });

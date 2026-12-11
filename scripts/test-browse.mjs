@@ -12,8 +12,9 @@ let input;
 let results;
 let scrollCalls = 0;
 const phrasesTab = { dataset: { browseTab: 'phrases' } };
+const homeNav = { dataset: { nav: 'home' } };
 const app = {
-  querySelectorAll: () => [],
+  querySelectorAll: selector => selector === '[data-nav]' ? [homeNav] : [],
   set innerHTML(value) {
     html = value;
     if (input) input.isConnected = false;
@@ -186,4 +187,10 @@ for (const route of ['flash-pick', 'flash', 'session', 'session-message', 'sessi
   assert.equal(html, 'screen:' + route);
   assert.equal(scrollCalls, before);
 }
+VF.go('home');
+const homeScrollCalls = scrollCalls;
+win.__go(VF.STATE.route);
+assert.equal(scrollCalls, homeScrollCalls, '同期によるホーム更新ではスクロールを保つ');
+homeNav.onclick();
+assert.equal(scrollCalls, homeScrollCalls + 1, 'ホームボタンの再選択では従来どおり先頭へ戻る');
 console.log('一覧の検索・IME・データセット・進捗・同期完了時の画面更新の回帰テスト成功');
