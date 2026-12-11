@@ -216,7 +216,7 @@
   global.addEventListener('pageshow', function (e) { if (e && e.persisted) onVisible(); });
 
   // ---- 「再開」ウィンドウ ----
-  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  const esc = global.__esc;
 
   function showReturnDialog(awayMs) {
     dialogOpen = true;

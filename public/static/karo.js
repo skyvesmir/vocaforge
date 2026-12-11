@@ -62,7 +62,7 @@
     return (parseInt(lsGet(KEY_STAGE) || '0', 10) || 0) >= STAGES.length ? 'カロ' : '？？？';
   }
 
-  const esc = s => (s == null ? '' : String(s)).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = window.__esc;
 
   // 案内役のHTML。opts.inline=true のときは、画面の流れの中に1行で置く（採点画面用）。
   // 隅に固定する場合は、ナビの上・右下に置く。

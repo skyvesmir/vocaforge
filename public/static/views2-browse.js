@@ -6,19 +6,11 @@
 
   // ====== 一覧（ブラウズ） ======
   const BROWSE_PAGE = 100;
-  let browseFilter = { deck: 'words', group: 'all', q: '', limit: BROWSE_PAGE };
-  window.renderBrowse = function (deck) {
-    if (deck) { browseFilter.deck = deck; browseFilter.limit = BROWSE_PAGE; }
+  const browseFilter = { deck: 'words', q: '', limit: BROWSE_PAGE };
+  function renderBrowseResults() {
     const d = browseFilter.deck;
-    const tabs = [['words','英単語'],['phrases','英熟語'],['etym','語源']];
-    const tabBtn = tabs.map(([k, l]) =>
-      '<button data-browse-tab="' + k + '" class="vb-seg-btn ' +
-      (k === d ? 'is-active' : '') + '">' + l + '</button>').join('');
-
-    let cards = VF.deckCards(d, 'all');
+    const cards = VF.searchDeckCards(d, browseFilter.q.trim().toLowerCase());
     const states = Store.getAllCards();
-    const q = browseFilter.q.trim().toLowerCase();
-    if (q) cards = cards.filter(c => c.term.toLowerCase().includes(q) || (c.meaning||'').toLowerCase().includes(q));
     const shown = cards.slice(0, browseFilter.limit);
 
     const rows = shown.map(c => {
@@ -37,6 +29,19 @@
         '<div class="text-xs text-slate-400 truncate mt-0.5">' + esc(meaning1) + '</div></div>' + badge + '</button>';
     }).join('');
 
+    return '<div class="text-xs text-slate-400 mb-2">' + cards.length + ' 件' + (cards.length > browseFilter.limit ? '（先頭' + browseFilter.limit + '件表示）' : '') + '</div>' +
+      '<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">' + (rows || '<div class="p-6 text-center text-slate-400 text-sm">該当なし</div>') + '</div>' +
+      (cards.length > browseFilter.limit
+        ? '<button id="browse-more" class="w-full mt-3 bg-slate-900 border border-slate-800 rounded-xl py-3 text-sm font-bold text-slate-300 active:scale-[0.99] transition">さらに' + Math.min(BROWSE_PAGE, cards.length - browseFilter.limit) + '件表示 <i class="fas fa-chevron-down ml-1"></i></button>'
+        : '');
+  }
+  window.renderBrowse = function (deck) {
+    if (deck) { browseFilter.deck = deck; browseFilter.limit = BROWSE_PAGE; }
+    const tabs = [['words','英単語'],['phrases','英熟語'],['etym','語源']];
+    const tabBtn = tabs.map(([k, l]) =>
+      '<button type="button" data-browse-tab="' + k + '" aria-pressed="' + (k === browseFilter.deck) + '" class="vb-seg-btn ' +
+      (k === browseFilter.deck ? 'is-active' : '') + '">' + l + '</button>').join('');
+
     return '<div class="vb-browse max-w-xl lg:max-w-3xl mx-auto pb-28 px-4 pt-5">' +
       '<h1 class="text-xl font-bold mb-3">語彙一覧</h1>' +
       // フラッシュカードモード入口（高コントラスト真鍮ジョイントガラス）
@@ -46,18 +51,15 @@
           '<span class="block text-xs text-slate-400 mt-0.5">セクションを選んでめくる</span></span>' +
         '<i class="fas fa-chevron-right shrink-0 text-slate-400" aria-hidden="true"></i>' +
       '</button>' +
-      '<div class="bg-slate-900 vb-assembly mb-3"><div class="vb-rail-3">' + tabBtn + '</div></div>' +
+      '<div class="bg-slate-900 vb-assembly mb-3"><div class="vb-rail-3" role="group" aria-label="デッキ">' + tabBtn + '</div></div>' +
       '<div class="relative mb-3"><i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>' +
-      '<input id="browse-q" value="' + esc(browseFilter.q) + '" placeholder="検索（英語・日本語）" ' +
-      'class="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-brand"></div>' +
-      '<div class="text-xs text-slate-400 mb-2">' + cards.length + ' 件' + (cards.length > browseFilter.limit ? '（先頭' + browseFilter.limit + '件表示）' : '') + '</div>' +
-      '<div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">' + (rows || '<div class="p-6 text-center text-slate-400 text-sm">該当なし</div>') + '</div>' +
-      (cards.length > browseFilter.limit
-        ? '<button id="browse-more" class="w-full mt-3 bg-slate-900 border border-slate-800 rounded-xl py-3 text-sm font-bold text-slate-300 active:scale-[0.99] transition">さらに' + Math.min(BROWSE_PAGE, cards.length - browseFilter.limit) + '件表示 <i class="fas fa-chevron-down ml-1"></i></button>'
-        : '') +
+      '<input id="browse-q" value="' + esc(browseFilter.q) + '" placeholder="検索（英語・日本語）" aria-label="語彙を検索（英語・日本語）" ' +
+      'class="w-full bg-slate-900 border border-slate-800 rounded-xl pl-9 pr-3 py-2.5 text-sm"></div>' +
+      '<div id="browse-results">' + renderBrowseResults() + '</div>' +
       VF.nav('browse') + '</div>';
   };
 
+  window.renderBrowseResults = renderBrowseResults;
   window.__browseFilter = browseFilter;
   window.__browsePage = BROWSE_PAGE;
 })();

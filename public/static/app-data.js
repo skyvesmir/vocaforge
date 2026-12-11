@@ -1,9 +1,34 @@
-/* 語彙データの保持・正規化・データセット切替（app.js から切り出し／内容は無変更） */
+/* 語彙データの保持・正規化・データセット切替 */
 (function () {
   'use strict';
   const ns = (window.__VFApp = window.__VFApp || {});
 
   const DATA = { words: [], phrases: [], etym: [], meta: null, wordsFull: null, etymLinks: null };
+
+  // 語彙JSONの配列・メタデータが差し替わったら再構築する。
+  // 進捗や設定はここに保存せず、呼び出しごとに現在の設定でデータセットを選ぶ。
+  const datasets = new Map();
+  function dataset(rows, normalize, meta) {
+    let current = datasets.get(normalize);
+    if (!current || current.rows !== rows || current.meta !== meta) {
+      current = { rows, normalize, meta, normalized: new Map() };
+      datasets.set(normalize, current);
+    }
+    return current;
+  }
+  function rawCard(source, id) {
+    if (!source.byId) {
+      source.byId = new Map();
+      for (const row of source.rows) {
+        if (!source.byId.has(row.id)) source.byId.set(row.id, row);
+      }
+    }
+    return source.byId.get(id);
+  }
+  function normalizedCard(source, row) {
+    if (!source.normalized.has(row)) source.normalized.set(row, source.normalize(row));
+    return source.normalized.get(row);
+  }
 
   // ====== データ正規化 ======
   // すべてのカードを共通形 {id, term, meaning, hint, group, deck, sub} に変換
@@ -38,9 +63,11 @@
   function useLeapWords() {
     return Store.getSettings().wordDataset === 'leap' && !!DATA.wordsLeap;
   }
-  function wordSource() {
-    if (useLeapWords()) return DATA.wordsLeap.map(normWordLeap);
-    return useFullWords() ? DATA.wordsFull.map(normWordFull) : DATA.words.map(normWord);
+  function wordDataset() {
+    const mode = Store.getSettings().wordDataset;
+    if (mode === 'leap' && DATA.wordsLeap) return dataset(DATA.wordsLeap, normWordLeap);
+    if (mode === 'full' && DATA.wordsFull) return dataset(DATA.wordsFull, normWordFull, DATA.meta);
+    return dataset(DATA.words, normWord);
   }
   function wordSections() {
     const m = DATA.meta || {};
@@ -106,8 +133,8 @@
   function useFullPhrases() {
     return Store.getSettings().phraseDataset === 'full' && !!DATA.phrasesFull;
   }
-  function phraseSource() {
-    return useFullPhrases() ? DATA.phrasesFull.map(normPhraseFull) : DATA.phrases.map(normPhrase);
+  function phraseDataset() {
+    return useFullPhrases() ? dataset(DATA.phrasesFull, normPhraseFull) : dataset(DATA.phrases, normPhrase);
   }
   // 全部バージョン熟語の遅延ロード
   async function loadFullPhrases() {
@@ -182,19 +209,6 @@
     return t === undefined ? null : t;
   }
 
-  // 単語/熟語の { カードID: カテゴリ文字列 }。データセット切替で作り直す。
-  let _catCache = { key: '', map: null };
-  function categoryMap() {
-    const s = Store.getSettings();
-    const key = s.wordDataset + '|' + s.phraseDataset + '|' +
-      (DATA.wordsFull ? 'F' : '') + (DATA.wordsLeap ? 'L' : '') + (DATA.phrasesFull ? 'P' : '');
-    if (_catCache.key === key && _catCache.map) return _catCache.map;
-    const map = Object.create(null);
-    wordSource().forEach(c => { map[c.id] = '単語:' + (c.groupLabel || c.group); });
-    phraseSource().forEach(c => { map[c.id] = '熟語:' + (c.groupLabel || c.group); });
-    _catCache = { key: key, map: map };
-    return map;
-  }
   // デイリーミッション「異なるカテゴリ2種類以上」判定用のカテゴリ文字列。
   //   単語   → "単語:セクション名"
   //   熟語   → "熟語:グループ名"
@@ -214,8 +228,21 @@
     }
     const tg = themeOf(cardOrId);
     if (tg) return '語根:' + tg;
-    const hit = categoryMap()[cardOrId];
-    return hit === undefined ? null : hit;
+    const map = categoryMap();
+    return map[cardOrId] === undefined ? null : map[cardOrId];
+  }
+
+  let categoryCache;
+  function categoryMap() {
+    const words = wordDataset();
+    const phrases = phraseDataset();
+    if (!categoryCache || categoryCache.words !== words || categoryCache.phrases !== phrases) {
+      const map = Object.create(null);
+      allCards(words).forEach(c => { map[c.id] = '単語:' + (c.groupLabel || c.group); });
+      allCards(phrases).forEach(c => { map[c.id] = '熟語:' + (c.groupLabel || c.group); });
+      categoryCache = { words, phrases, map };
+    }
+    return categoryCache.map;
   }
 
   // 確認用: 語根テーマ15種類それぞれの件数をコンソールに出す（表示は変えない）。
@@ -238,13 +265,47 @@
     return counts;
   }
 
+  function deckDataset(deck) {
+    if (deck === 'words') return wordDataset();
+    if (deck === 'phrases') return phraseDataset();
+    return dataset(DATA.etym, normEtym);
+  }
+  function allCards(source) {
+    if (!source.cards) {
+      const rows = source.normalize === normEtym ? source.rows.filter(e => e.learnable) : source.rows;
+      source.cards = rows.map(row => normalizedCard(source, row));
+    }
+    return source.cards;
+  }
   function deckCards(deck, group) {
-    let arr;
-    if (deck === 'words') arr = wordSource();
-    else if (deck === 'phrases') arr = phraseSource();
-    else arr = DATA.etym.filter(e => e.learnable).map(normEtym);
-    if (group != null && group !== 'all') arr = arr.filter(c => String(c.group) === String(group));
-    return arr;
+    const cards = allCards(deckDataset(deck));
+    return group != null && group !== 'all' ? cards.filter(c => String(c.group) === String(group)) : cards.slice();
+  }
+  function searchDeckCards(deck, query) {
+    const source = deckDataset(deck);
+    const cards = allCards(source);
+    if (!query) return cards;
+    if (source.query !== query) {
+      if (!source.searchText) {
+        source.searchText = cards.map(c => [c.term.toLowerCase(), (c.meaning || '').toLowerCase()]);
+      }
+      source.matches = cards.filter((c, i) => source.searchText[i].some(text => text.includes(query)));
+      source.query = query;
+    }
+    return source.matches;
+  }
+  function cardDetail(id, deck) {
+    const active = deckDataset(deck);
+    const row = rawCard(active, id);
+    if (deck !== 'words' && deck !== 'phrases') return row;
+    if (row) return normalizedCard(active, row);
+    // 混同検出などで、現在のデータセット外のカードを開くことがある。
+    const full = deck === 'words'
+      ? DATA.wordsFull && dataset(DATA.wordsFull, normWordFull, DATA.meta)
+      : DATA.phrasesFull && dataset(DATA.phrasesFull, normPhraseFull);
+    if (!full || full === active) return;
+    const fallback = rawCard(full, id);
+    return fallback && normalizedCard(full, fallback);
   }
 
   // 後続スクリプトで拡張
@@ -255,7 +316,7 @@
     if (!ids) return [];
     const out = [];
     for (const id of ids) {
-      const e = DATA.etym.find(x => x.id === id);
+      const e = cardDetail(id, 'etym');
       if (e) out.push(e);
     }
     return out;
@@ -268,7 +329,6 @@
   ns.normWordLeap = normWordLeap;
   ns.useFullWords = useFullWords;
   ns.useLeapWords = useLeapWords;
-  ns.wordSource = wordSource;
   ns.wordSections = wordSections;
   ns.loadFullWords = loadFullWords;
   ns.loadLeapWords = loadLeapWords;
@@ -276,12 +336,13 @@
   ns.normPhrase = normPhrase;
   ns.normPhraseFull = normPhraseFull;
   ns.useFullPhrases = useFullPhrases;
-  ns.phraseSource = phraseSource;
   ns.loadFullPhrases = loadFullPhrases;
   ns.etymMeaning = etymMeaning;
   ns.normEtym = normEtym;
   ns.catLabel = catLabel;
   ns.deckCards = deckCards;
+  ns.searchDeckCards = searchDeckCards;
+  ns.cardDetail = cardDetail;
   ns.etymCardsFor = etymCardsFor;
   ns.ROOT_THEMES = ROOT_THEMES;
   ns.buildThemeIndex = buildThemeIndex;

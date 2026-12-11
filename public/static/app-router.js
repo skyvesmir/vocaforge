@@ -7,10 +7,12 @@
   'use strict';
   const ns = (window.__VFApp = window.__VFApp || {});
   const app = document.getElementById('app');
+  const esc = s => (s == null ? '' : String(s)).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+  window.__esc = esc;
   const DATA = ns.DATA;
-  const wordSource = ns.wordSource;
-  const phraseSource = ns.phraseSource;
   const deckCards = ns.deckCards;
+  const searchDeckCards = ns.searchDeckCards;
+  const cardDetail = ns.cardDetail;
   const catLabel = ns.catLabel;
   const wordSections = ns.wordSections;
   const useFullWords = ns.useFullWords;
@@ -27,6 +29,7 @@
   function bindSettings() { return ns.bindSettings.apply(null, arguments); }
 
   const STATE = { route: 'home', session: null };
+  let browseSearchTimer;
 
   // ====== ルーター ======
   function go(route, opts) {
@@ -40,6 +43,7 @@
   window.__go = go;
 
   function render() {
+    clearTimeout(browseSearchTimer);
     if (STATE.route === 'session') { return; } // セッションは自前描画
     if (STATE.route === 'home') app.innerHTML = renderHome();
     else if (STATE.route === 'decks') app.innerHTML = renderDecks(STATE.opts.deck);
@@ -95,34 +99,11 @@
     if (fe) fe.onclick = () => window.__openFlash(window.__browseFilter.deck);
 
     // 一覧: タブ切替・検索・詳細
-    document.querySelectorAll('[data-browse-tab]').forEach(b => {
-      b.onclick = () => { window.__browseFilter.deck = b.getAttribute('data-browse-tab'); window.__browseFilter.q=''; go('browse', { deck: b.getAttribute('data-browse-tab') }); };
-    });
     const bq = document.getElementById('browse-q');
-    if (bq) {
-      let t;
-      bq.oninput = () => { clearTimeout(t); t = setTimeout(() => {
-        window.__browseFilter.q = bq.value;
-        window.__browseFilter.limit = window.__browsePage;
-        const pos = bq.selectionStart;
-        go('browse');
-        const nb = document.getElementById('browse-q'); if (nb) { nb.focus(); nb.setSelectionRange(pos, pos); }
-      }, 200); };
-    }
-    document.querySelectorAll('[data-detail]').forEach(b => {
-      b.onclick = () => {
-        const id = b.getAttribute('data-detail');
-        const deck = b.getAttribute('data-deck');
-        showDetail(id, deck, b);
-      };
+    if (bq) bindBrowse(bq);
+    else document.querySelectorAll('[data-detail]').forEach(b => {
+      b.onclick = () => showDetail(b.dataset.detail, b.dataset.deck, b);
     });
-    const bm = document.getElementById('browse-more');
-    if (bm) bm.onclick = () => {
-      const y = window.scrollY;
-      window.__browseFilter.limit += window.__browsePage;
-      go('browse');
-      window.scrollTo(0, y);
-    };
 
     // 設定操作
     bindSettings();
@@ -130,33 +111,70 @@
     if (window.VFKaro) window.VFKaro.bind(app);
   }
 
+  function bindBrowse(input) {
+    const filter = window.__browseFilter;
+    const pageSize = window.__browsePage;
+    const results = document.getElementById('browse-results');
+    let composing = false;
+    function scheduleSearch() {
+      clearTimeout(browseSearchTimer);
+      browseSearchTimer = setTimeout(() => {
+        if (STATE.route !== 'browse' || !input.isConnected || composing) return;
+        filter.q = input.value;
+        filter.limit = pageSize;
+        results.innerHTML = window.renderBrowseResults();
+      }, 200);
+    }
+    input.oninput = event => {
+      if (!composing && !event.isComposing) scheduleSearch();
+    };
+    input.addEventListener('compositionstart', () => {
+      composing = true;
+      clearTimeout(browseSearchTimer);
+    });
+    input.addEventListener('compositionend', () => {
+      composing = false;
+      scheduleSearch();
+    });
+
+    document.querySelectorAll('[data-browse-tab]').forEach(b => {
+      b.onclick = event => {
+        filter.q = '';
+        const tab = b.dataset.browseTab;
+        go('browse', { deck: tab });
+        if (event.detail === 0) app.querySelector('[data-browse-tab="' + tab + '"]').focus({ preventScroll: true });
+      };
+    });
+    results.onclick = event => {
+      const card = event.target.closest('[data-detail]');
+      if (card) showDetail(card.dataset.detail, card.dataset.deck, card);
+      const more = event.target.closest('#browse-more');
+      if (more) {
+        const firstNewRow = filter.limit;
+        const byKeyboard = event.detail === 0 && document.activeElement === more;
+        filter.limit += pageSize;
+        results.innerHTML = window.renderBrowseResults();
+        if (byKeyboard) {
+          results.querySelectorAll('[data-detail]')[firstNewRow]?.focus({ preventScroll: true });
+        }
+      }
+    };
+  }
+
   function showDetail(id, deck, opener) {
-    let card;
-    if (deck === 'words') {
-      card = wordSource().find(c => c.id === id);
-      // 現在のデータセット外の単語（混同検出など）は全部DBから探す
-      if (!card && DATA.wordsFull) {
-        const w = DATA.wordsFull.find(x => x.id === id);
-        if (w) card = normWordFull(w);
-      }
-    }
-    else if (deck === 'phrases') {
-      card = phraseSource().find(c => c.id === id);
-      // 現在のデータセット外の熟語（混同検出など）は全部DBから探す
-      if (!card && DATA.phrasesFull) {
-        const p = DATA.phrasesFull.find(x => x.id === id);
-        if (p) card = normPhraseFull(p);
-      }
-    }
-    else { const e = DATA.etym.find(x => x.id === id); if (e) { window.__showEtymDetail(e, opener); return; } }
+    const card = cardDetail(id, deck);
     if (!card) return;
+    if (deck !== 'words' && deck !== 'phrases') {
+      window.__showEtymDetail(card, opener);
+      return;
+    }
     const st = Store.getCard(id);
-    const esc = window.__esc;
     // <br>を活かして複数品詞の改行を再現（エスケープ後に戻す）
     const br = s => esc(s).replace(/&lt;br&gt;/gi, '<br>');
     const stateLabel = !st || st.state === 'new' ? '未学習'
       : (st.stability >= 21 ? '成熟（記憶定着）' : '学習中');
     // 全部バージョン：CSVの列（発音記号・品詞・意味・補足・例文・例文訳）をそのまま表示
+    const etymLinks = card.full ? renderEtymLinkChips(etymCardsFor(card.id)) : '';
     const fullInfo = card.full ?
       ((card.ipa ? '<div class="text-sm text-slate-400 mt-1">' + br(card.ipa) + (card.pos ? ' <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 ml-1">' + esc(card.pos) + '</span>' : '') + '</div>' : '') +
        '<div class="text-slate-200 mt-2 leading-relaxed">' + br(card.meaning) + '</div>' +
@@ -164,7 +182,7 @@
        (card.example ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs leading-relaxed"><div class="text-xs text-slate-400 font-bold mb-1"><i class="fas fa-quote-left mr-1" aria-hidden="true"></i>例文</div>' +
          '<div class="text-slate-200 vf-word">' + br(card.example) + '</div>' +
          (card.exampleJa ? '<div class="text-slate-400 mt-1.5">' + br(card.exampleJa) + '</div>' : '') + '</div>' : '') +
-       (card.etym || etymCardsFor(card.id).length ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed"><div class="text-xs text-slate-400 font-bold mb-1"><i class="fas fa-dna mr-1" aria-hidden="true"></i>語源</div>' + (card.etym ? br(card.etym) : '') + etymLinkChips(card.id) + '</div>' : '') +
+       (card.etym || etymLinks ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed"><div class="text-xs text-slate-400 font-bold mb-1"><i class="fas fa-dna mr-1" aria-hidden="true"></i>語源</div>' + (card.etym ? br(card.etym) : '') + etymLinks + '</div>' : '') +
        (card.syn ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed"><div class="text-xs text-slate-400 font-bold mb-1"><i class="fas fa-tags mr-1" aria-hidden="true"></i>類義語グループ</div>' + br(card.syn) + '</div>' : ''))
       : '<div class="text-slate-200 mt-2">' + br(card.meaning) + '</div>';
     const html =
@@ -242,29 +260,30 @@
 
   // 語源カードへのリンクチップ（タップで語源詳細モーダルを開く）
   function etymLinkChips(cardId) {
-    const list = etymCardsFor(cardId);
+    return renderEtymLinkChips(etymCardsFor(cardId));
+  }
+  function renderEtymLinkChips(list) {
     if (!list.length) return '';
     return '<div class="flex flex-wrap gap-2 mt-2">' + list.map(e =>
-      '<button type="button" data-etym-link="' + esc2(e.id) + '" class="vf-etym-chip">' +
-        '<i class="fas fa-dna text-xs" aria-hidden="true"></i>' + esc2((e.headword || '').split('（')[0]) +
-        '<span class="font-normal">' + esc2((e.core || '').slice(0, 8)) + '</span></button>').join('') + '</div>';
+      '<button type="button" data-etym-link="' + esc(e.id) + '" class="vf-etym-chip">' +
+        '<i class="fas fa-dna text-xs" aria-hidden="true"></i>' + esc((e.headword || '').split('（')[0]) +
+        '<span class="font-normal">' + esc((e.core || '').slice(0, 8)) + '</span></button>').join('') + '</div>';
   }
   window.__etymLinkChips = etymLinkChips;
-  function esc2(s){ return (s == null ? '' : String(s)).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c])); }
   // チップのクリックをバインド（root要素配下の [data-etym-link] 全て）
   function bindEtymChips(root) {
     if (!root) return;
     root.querySelectorAll('[data-etym-link]').forEach(b => {
       b.onclick = (ev) => {
         ev.stopPropagation();
-        const e = DATA.etym.find(x => x.id === b.getAttribute('data-etym-link'));
+        const e = cardDetail(b.dataset.etymLink, 'etym');
         if (e && window.__showEtymDetail) window.__showEtymDetail(e, b);
       };
     });
   }
   window.__bindEtymChips = bindEtymChips;
 
-  window.VF = { DATA, STATE, go, deckCards, catLabel, nav, wordSections, useFullWords, loadFullWords, loadLeapWords, useFullPhrases, loadFullPhrases, etymCardsFor,
+  window.VF = { DATA, STATE, go, deckCards, searchDeckCards, catLabel, nav, wordSections, useFullWords, loadFullWords, loadLeapWords, useFullPhrases, loadFullPhrases, etymCardsFor,
     // 語根テーマ索引（app-data.js）。themeOf は語根以外（単語・熟語）で null を返す。
     themeOf, rootThemeOf, categoryOf, debugThemeCounts };
   window.__showCardDetail = showDetail;
