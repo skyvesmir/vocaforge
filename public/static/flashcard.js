@@ -80,10 +80,10 @@
         header = '<h2 class="text-xs font-bold text-amber-300 mt-3 mb-1 px-1">' + esc(VF.catLabel(g.cat)) + '</h2>';
       }
       return header +
-      '<button type="button" data-fc-sec="' + g.key + '" class="w-full flex items-center gap-3 bg-slate-800 hover:bg-slate-700 border border-slate-800 rounded-xl p-3.5 text-left transition">' +
+      '<button type="button" data-fc-sec="' + esc(g.key) + '" class="w-full flex items-center gap-3 bg-slate-800 hover:bg-slate-700 border border-slate-800 rounded-xl p-3.5 text-left transition">' +
         '<span class="w-9 h-9 rounded-lg vf-badge-ember flex items-center justify-center shrink-0"><i class="fas fa-clone" aria-hidden="true"></i></span>' +
         '<div class="flex-1 min-w-0"><div class="font-bold text-sm truncate">' + esc(g.label) + '</div>' +
-        '<div class="text-xs text-slate-400 vf-num">' + g.count + '枚' + (g.sub ? ' ・ ' + g.sub : '') + '</div></div>' +
+        '<div class="text-xs text-slate-400 vf-num">' + esc(g.count) + '枚' + (g.sub ? ' ・ ' + esc(g.sub) : '') + '</div></div>' +
         '<i class="fas fa-chevron-right text-xs text-slate-500" aria-hidden="true"></i></button>';
     }).join('');
 

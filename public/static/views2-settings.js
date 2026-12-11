@@ -277,7 +277,7 @@
               var dateStr = d ? (d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate()) : '';
               body = '<div class="flex items-center gap-2 mb-2"><i class="fas fa-circle-check text-emerald-400" aria-hidden="true"></i>' +
                 '<span class="text-sm font-bold text-emerald-300">個人パラメータ適用中</span></div>' +
-                '<p class="text-xs text-slate-400 mb-3">' + dateStr + ' に ' + st.optimizedReviews + ' 件の履歴で最適化済み。' +
+                '<p class="text-xs text-slate-400 mb-3">' + dateStr + ' に ' + esc(st.optimizedReviews) + ' 件の履歴で最適化済み。' +
                 (st.suggestReoptimize ? ' <span class="text-amber-300 font-bold">履歴が増えたため再最適化を推奨します。</span>' : '') + '</p>';
             } else if (st.ready) {
               body = '<p class="text-xs text-slate-400 mb-3 leading-relaxed">復習履歴 ' + st.reviews + ' 件から、あなたの記憶傾向に合わせてFSRS-7パラメータを端末内で最適化します。</p>';
