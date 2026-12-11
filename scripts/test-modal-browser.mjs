@@ -177,6 +177,61 @@ try {
     assert.equal(await evaluate('document.activeElement.id'), 'browse-q');
   });
 
+  await check('PM-01 / forced dialog exit resumes counting in the next study', async () => {
+    await load();
+    const result = await evaluate(`(() => {
+      const originalNow = Date.now;
+      let clock = originalNow() + 60000;
+      if (Store.todayStr(clock) !== Store.todayStr(clock+60000)) clock += 60000;
+      Date.now = () => clock;
+      try {
+        Store.setSettings({ studyTimeAskOnReturn: true });
+        __openFlash('words');
+        document.querySelector('[data-fc-sec="all"]').click();
+        window.dispatchEvent(new Event('pointerdown'));
+        window.dispatchEvent(new PageTransitionEvent('pagehide'));
+        clock += VFStudyTime.ASK_MIN_AWAY_MS + 1000;
+        window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+        const shown = Boolean(document.querySelector('#study-return-dialog'));
+        VF.go('home', {});
+        const closed = !document.querySelector('#study-return-dialog') && !document.querySelector('#app').inert;
+        const before = Store.getStudyMs(clock);
+        __openFlash('words');
+        document.querySelector('[data-fc-sec="all"]').click();
+        window.dispatchEvent(new Event('pointerdown'));
+        clock += 10000;
+        window.dispatchEvent(new PageTransitionEvent('pagehide'));
+        return {shown, closed, delta: Store.getStudyMs(clock)-before};
+      } finally { Date.now = originalNow; }
+    })()`);
+    assert.deepEqual(result, {shown: true, closed: true, delta: 10000});
+  });
+
+  await check('PM-03 / flash result and empty views are not study routes', async () => {
+    await load();
+    const result = await evaluate(`(() => {
+      const original = VF.DATA.words;
+      try {
+        Store.setSettings({wordDataset: 'target1900'});
+        VF.DATA.words = [{id:'vf-test-single',term:'one',meaning:'一',section:1}];
+        __openFlash('words');
+        document.querySelector('[data-fc-sec="all"]').click();
+        document.querySelector('#fc-next').click();
+        const done = VF.STATE.route;
+        document.querySelector('#fc-again').click();
+        const again = VF.STATE.route;
+        VF.go('home', {});
+        VF.DATA.words = [];
+        __openFlash('words');
+        document.querySelector('[data-fc-sec="all"]').click();
+        const empty = VF.STATE.route;
+        document.querySelector('#fc-empty-back').click();
+        return {done, again, empty, back: VF.STATE.route};
+      } finally { VF.DATA.words = original; VF.go('home', {}); }
+    })()`);
+    assert.deepEqual(result, {done:'flash-result', again:'flash', empty:'flash-message', back:'browse'});
+  });
+
   for (const failure of failures) console.error('FAIL ' + failure);
   assert.equal(failures.length, 0);
 } finally {
