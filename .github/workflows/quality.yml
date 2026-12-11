@@ -31,8 +31,13 @@ jobs:
       - run: node scripts/test-browse.mjs
       - run: node scripts/test-fsrs-characterization.mjs
       - run: node scripts/test-persistence.mjs
-      - run: npm run build
-      - run: npm run build:tester
+      - run: |
+          npm run build
+          test -s dist/static/tailwind.css
+          cp dist/static/tailwind.css "$RUNNER_TEMP/vocaforge-tailwind.css"
+      - run: |
+          npm run build:tester
+          cmp "$RUNNER_TEMP/vocaforge-tailwind.css" dist/static/tailwind.css
       - name: Run isolated browser regressions
         env:
           CHROMIUM_BIN: google-chrome
