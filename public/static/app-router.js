@@ -42,6 +42,7 @@
     if (!refresh) {
       STATE.route = route;
       STATE.opts = opts || {};
+      window.VFStudyTime?.routeChanged();
     }
     if (refresh && route === 'browse') {
       const results = document.getElementById('browse-results');

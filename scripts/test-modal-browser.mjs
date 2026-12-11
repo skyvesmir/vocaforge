@@ -211,25 +211,35 @@ try {
     await load();
     const result = await evaluate(`(() => {
       const original = VF.DATA.words;
+      const originalNow = Date.now;
+      let clock = originalNow() + 60000;
+      if (Store.todayStr(clock) !== Store.todayStr(clock + 60000)) clock += 60000;
+      Date.now = () => clock;
       try {
         Store.setSettings({wordDataset: 'target1900'});
         VF.DATA.words = [{id:'vf-test-single',term:'one',meaning:'一',section:1}];
         __openFlash('words');
         document.querySelector('[data-fc-sec="all"]').click();
+        const before = Store.getStudyMs(clock);
+        clock += 6000;
         document.querySelector('#fc-next').click();
         const done = VF.STATE.route;
+        clock += 11000;
         document.querySelector('#fc-again').click();
         const again = VF.STATE.route;
+        clock += 4000;
         VF.go('home', {});
         VF.DATA.words = [];
         __openFlash('words');
         document.querySelector('[data-fc-sec="all"]').click();
         const empty = VF.STATE.route;
+        clock += 7000;
         document.querySelector('#fc-empty-back').click();
-        return {done, again, empty, back: VF.STATE.route};
-      } finally { VF.DATA.words = original; VF.go('home', {}); }
+        VFStudyTime.flush();
+        return {done, again, empty, back: VF.STATE.route, elapsed: Store.getStudyMs(clock) - before};
+      } finally { VF.DATA.words = original; VF.go('home', {}); Date.now = originalNow; }
     })()`);
-    assert.deepEqual(result, {done:'flash-result', again:'flash', empty:'flash-message', back:'browse'});
+    assert.deepEqual(result, {done:'flash-result', again:'flash', empty:'flash-message', back:'browse', elapsed:10000});
   });
 
   for (const failure of failures) console.error('FAIL ' + failure);

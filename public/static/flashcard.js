@@ -22,9 +22,14 @@
   };
 
   // ====== セクション選択画面 ======
+  function setFlashRoute(route) {
+    VF.STATE.route = route;
+    window.VFStudyTime?.routeChanged();
+  }
+
   function openPicker(deck) {
     FC.deck = deck || FC.deck;
-    VF.STATE.route = 'flash-pick';
+    setFlashRoute('flash-pick');
     app.innerHTML = renderPicker();
     bindPicker();
     window.scrollTo(0, 0);
@@ -124,7 +129,7 @@
     FC.shuffled = false;
     FC.starred = {};
     // 語源は英→日（接辞→コア意味）をデフォルトに
-    VF.STATE.route = 'flash';
+    setFlashRoute('flash');
     renderCard();
   }
 
@@ -155,7 +160,7 @@
     const total = FC.cards.length;
     if (total === 0) {
       cleanupKey();
-      VF.STATE.route = 'flash-message';
+      setFlashRoute('flash-message');
       app.innerHTML = '<div class="p-10 text-center text-slate-400">カードがありません' +
         '<button type="button" id="fc-empty-back" class="vf-btn-secondary mt-4 w-full">一覧へ戻る</button></div>';
       document.getElementById('fc-empty-back').onclick = () => VF.go('browse', { deck: FC.deck });
@@ -297,7 +302,7 @@
 
   function finishFlash() {
     cleanupKey();
-    VF.STATE.route = 'flash-result';
+    setFlashRoute('flash-result');
     const starred = Object.keys(FC.starred).filter(k => FC.starred[k]).length;
     app.innerHTML =
       '<div class="max-w-xl mx-auto min-h-screen flex flex-col items-center justify-center px-6 text-center">' +
@@ -318,7 +323,8 @@
     if (rs) rs.onclick = () => {
       FC.cards = FC.cards.filter(c => FC.starred[c.id]);
       FC.idx = 0; FC.flipped = false; FC.starred = {};
-      VF.STATE.route = 'flash'; renderCard();
+      setFlashRoute('flash');
+      renderCard();
     };
   }
 })();

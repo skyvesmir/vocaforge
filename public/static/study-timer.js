@@ -179,6 +179,7 @@
     if (t - lastSaveAt >= SAVE_EVERY_MS) commit(t);
     if (t - lastSyncAt >= SYNC_EVERY_MS && wasStudying) enqueueToday(t);
   }
+  global.VFStudyTime.routeChanged = tick;
   setInterval(tick, TICK_MS);
 
   // ---- 操作 ----
