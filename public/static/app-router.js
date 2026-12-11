@@ -35,7 +35,7 @@
   function go(route, opts) {
     const refresh = route === STATE.route && opts == null;
     if (route !== STATE.route) {
-      while (modalStack.length) modalStack[modalStack.length - 1].close();
+      while (modalStack.length) modalStack[modalStack.length - 1].close('route-change');
       if (STATE.route === 'session') window.__VFSession?.cleanupKeys();
       if (STATE.route === 'flash') window.__flashCleanup?.();
     }
@@ -242,7 +242,7 @@
     const entry = { modal, dismissible, close };
     modalStack.push(entry);
 
-    function close() {
+    function close(reason) {
       if (modalStack[modalStack.length - 1] !== entry) return;
       modalStack.pop();
       modal.remove();
@@ -255,7 +255,7 @@
         if (fallback === app) app.tabIndex = -1;
         fallback.focus({ preventScroll: true });
       }
-      if (onClose) onClose();
+      if (onClose) onClose(reason);
     }
 
     if (closeBtn) closeBtn.onclick = close;
