@@ -574,7 +574,7 @@
     let title, msg;
     if (reason === 'cap') {
       title = '今日の復習の上限に達しました';
-      msg = 'まだ期限切れが ' + dueLeft + ' 件あり、明日以降に回ります（期限は動かしません）。1日の復習上限（' +
+      msg = '復習期限が来たカードが ' + dueLeft + ' 件残っています。復習枠を追加しない場合、期限はそのままで明日以降に繰り越します。1日の復習上限（' +
         ((settings && settings.reviewPerDay) || 200) + '件）は設定で変えられます。';
     } else if (reason === 'otherDue') {
       title = reviewOnly ? '復習は完了！' : '先に復習を終わらせましょう';

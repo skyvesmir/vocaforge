@@ -8,9 +8,13 @@
 
   // ファセットのリング。面の境目は、本当の件数（復習の期限／何もなければ未学習）に従う。
   // 色相・彩度は CSS の変数 --vt-h1..3 / --vt-s1..3、明るさだけを面ごとに変える。
+  let lastDial;
   function dial(values) {
     const sum = values.reduce((a, b) => a + b, 0), n = 52;
     const cuts = [values[0] / (sum || 1), (values[0] + values[1]) / (sum || 1)];
+    // 同じ配分の再描画では、固定の頂点と色指定から SVG を組み立て直す必要がない。
+    const key = [Boolean(sum), ...cuts].join(':');
+    if (lastDial && lastDial.key === key) return lastDial.html;
     const at = (a, r, z = 0) => {
       const x = Math.cos(a) * r, y = Math.sin(a) * r * 0.59;
       return [119 + x * 0.95 + y * 0.31, 81 - x * 0.31 + y * 0.95 + z];
@@ -33,8 +37,10 @@
               face([o, p, at(b, 97), at(a, 97)], lit + 22)
       });
     }
-    return '<svg class="vt-dial" viewBox="0 0 240 178" aria-hidden="true" focusable="false">' +
+    const html = '<svg class="vt-dial" viewBox="0 0 240 178" aria-hidden="true" focusable="false">' +
       units.sort((a, b) => a.y - b.y).map(u => u.html).join('') + '</svg>';
+    lastDial = { key, html };
+    return html;
   }
 
   // o = { todayDue, totalDue, carryDue, reviewCap, wd, pd, ed }
@@ -44,6 +50,7 @@
     const counts = ds.map(d => fresh ? d.fresh : d.due);
     const anyNew = ds.some(d => d.fresh > 0);
     const legend = ['英単語', '英熟語', '語源'].map((t, i) => '<li><i aria-hidden="true"></i>' + t + ' <b>' + num(counts[i]) + '</b></li>').join('');
+    const legendTitle = fresh ? '未学習の内訳' : o.carryDue ? '期限の内訳（上限適用前）' : '期限の内訳';
     const button = (attr, icon, label) => '<button type="button" class="vf-cta" ' + attr + '>' + fa(icon, 'text-sm') + '<span>' + label + '</span></button>';
     const action = fresh
       ? button('data-go="decks"', 'plus', anyNew ? '新規学習を始める' : 'デッキを確認する')
@@ -60,8 +67,11 @@
           ? '<strong class="vt-clear-title">' + (anyNew ? '新しい語へ' : '復習完了') + '</strong><span>今日の復習は完了です</span>'
           : '<div class="vt-big-number' + (o.todayDue >= 1000 ? ' vt-many' : '') + '">' + num(o.todayDue) + '<small>件</small></div><span>' + (cap ? '今日の復習はここまで' : '今日取り組むカード') + '</span>') +
       '</div>' + dial(counts) + '</div>' +
-      '<div class="vt-breakdown"><span class="' + (o.carryDue ? 'vt-cap-legend' : 'vt-sr') + '">' + (fresh ? '未学習の内訳' : '期限の内訳') + '</span><ul>' + legend + '</ul></div>' +
-      (o.carryDue ? '<p class="vt-cap-note">' + (cap ? '今日の上限は' + o.reviewCap + '件です。' : '') + '残り' + num(o.carryDue) + '件は明日以降に復習します。</p>' : '') +
+      '<div class="vt-breakdown"><span class="' + (o.carryDue ? 'vt-cap-legend' : 'vt-sr') + '">' + legendTitle + '</span><ul>' + legend + '</ul></div>' +
+      (o.carryDue
+        ? '<p class="vt-cap-note">' + (cap ? '設定の上限は' + num(o.reviewCap) + '件です。' : '') +
+          '復習枠を追加しない場合、残り' + num(o.carryDue) + '件は明日以降に繰り越します。</p>'
+        : '') +
       '<div class="vt-today-action">' + action + (fresh ? lower : '') + '</div>' +
       (fresh ? '' : lower) +
     '</section>';
