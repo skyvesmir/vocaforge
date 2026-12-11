@@ -193,7 +193,8 @@
         optimizedReviews,
         ready: logs.length >= MIN_REVIEWS,
         // Anki公式推奨「レビュー数が倍になったら再最適化」（累計で判定）
-        suggestReoptimize: optimizedReviews > 0 && cum >= optimizedReviews * 2
+        suggestReoptimize: (typeof optimizedReviews === 'number' || typeof optimizedReviews === 'string')
+          && optimizedReviews > 0 && cum >= optimizedReviews * 2
       };
     },
 
