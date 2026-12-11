@@ -11,10 +11,12 @@ let html;
 let input;
 let results;
 let scrollCalls = 0;
+let focusedSelector;
 const phrasesTab = { dataset: { browseTab: 'phrases' } };
 const homeNav = { dataset: { nav: 'home' } };
 const app = {
   querySelectorAll: selector => selector === '[data-nav]' ? [homeNav] : [],
+  querySelector: selector => ({ focus() { focusedSelector = selector; } }),
   set innerHTML(value) {
     html = value;
     if (input) input.isConnected = false;
@@ -168,8 +170,11 @@ assert.equal(input, stableInput);
 assert.match(results.innerHTML, /another word/);
 // 同期完了時に cloud-sync.js が使う画面更新の入口。
 VF.go('decks', { deck: 'phrases' });
+document.activeElement = { closest: () => ({ dataset: { deck: 'etym' } }) };
 win.__go(VF.STATE.route);
 assert.equal(html, 'decks:phrases');
+assert.equal(focusedSelector, '.vf-tab[data-deck="etym"]');
+document.activeElement = null;
 
 VF.go('browse', { deck: 'words' });
 const refreshingInput = input;

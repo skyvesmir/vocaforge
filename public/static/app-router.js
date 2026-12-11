@@ -56,6 +56,9 @@
 
   function render(keepScroll = false) {
     clearTimeout(browseSearchTimer);
+    const focusedDeck = keepScroll && STATE.route === 'decks'
+      ? document.activeElement?.closest('.vf-tab')?.dataset.deck
+      : null;
     if (STATE.route === 'home') app.innerHTML = renderHome();
     else if (STATE.route === 'decks') app.innerHTML = renderDecks(STATE.opts.deck);
     else if (STATE.route === 'stats') app.innerHTML = renderStats();
@@ -64,6 +67,9 @@
     else if (STATE.route === 'feedback') app.innerHTML = window.renderFeedback ? window.renderFeedback() : renderHome();
     else return; // セッションとフラッシュカードは自前描画
     bindGlobal();
+    if (focusedDeck) {
+      app.querySelector('.vf-tab[data-deck="' + focusedDeck + '"]')?.focus({ preventScroll: true });
+    }
     if (!keepScroll) window.scrollTo(0, 0);
   }
 
