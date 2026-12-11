@@ -1,12 +1,11 @@
 // テスター版ビルド: 通常の vite build のあとに dist/static/config.js を
-// 「クラウド接続なし」の設定へ差し替える。
+// 「クラウド接続なし」の設定へ差し替える。tester モードでは認証スクリプトも読み込まない。
 //   npm run build:tester
 // 本番ビルド（npm run build）には一切影響しない。ソースの config.js も触らない。
-// supabase-auth.js は SUPABASE_URL/KEY が空だと client を作らず「ローカルのみ」で動く。
 import { execSync } from 'node:child_process';
 import { writeFileSync, existsSync } from 'node:fs';
 
-execSync('npx vite build', { stdio: 'inherit' });
+execSync('npx vite build --mode tester', { stdio: 'inherit' });
 
 const target = 'dist/static/config.js';
 if (!existsSync('dist/static')) {
