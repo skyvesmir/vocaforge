@@ -58,7 +58,10 @@
         if (STATE.route === 'settings') render();
       });
     } catch (err) {
-      app.innerHTML = '<div class="p-8 text-center text-red-400">データ読み込み失敗: ' + err.message + '</div>';
+      const notice = document.createElement('div');
+      notice.className = 'p-8 text-center text-red-400';
+      notice.textContent = 'データ読み込み失敗: ' + err.message;
+      app.replaceChildren(notice);
     }
   }
 

@@ -44,7 +44,7 @@
     const deckRow = (deck, title, icon, badgeCls, d) => {
       const learned = d.total - d.fresh;
       const pct = d.total ? Math.round((learned / d.total) * 100) : 0;
-      return '<button type="button" data-go="decks" data-deck="' + deck + '" class="vf-ledger-row">' +
+      return '<button type="button" data-go="decks" data-deck="' + esc(deck) + '" class="vf-ledger-row">' +
         '<span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ' + badgeCls + '">' +
           '<i class="fas ' + icon + '" aria-hidden="true"></i></span>' +
         '<span class="flex-1 min-w-0">' +
@@ -183,10 +183,10 @@
       }
       const d = dueMap[String(g.key)] || { due: 0, fresh: 0 };
       const pct = g.count ? Math.round(((g.count - d.fresh) / g.count) * 100) : 0;
-      return header + '<button type="button" data-go="session" data-deck="' + deck + '" data-group="' + g.key + '" ' +
+      return header + '<button type="button" data-go="session" data-deck="' + esc(deck) + '" data-group="' + esc(g.key) + '" ' +
         'class="w-full flex items-center gap-3 bg-slate-800 hover:bg-slate-700 border border-slate-800 rounded-xl p-3.5 text-left transition">' +
         '<div class="flex-1 min-w-0"><div class="font-bold text-sm truncate">' + esc(g.label) + '</div>' +
-        '<div class="text-xs text-slate-400 mt-0.5 vf-num">' + g.count + '語 ・ 未学習 ' + d.fresh +
+        '<div class="text-xs text-slate-400 mt-0.5 vf-num">' + esc(g.count) + '語 ・ 未学習 ' + d.fresh +
           (d.due > 0 ? ' ・ <span class="text-rose-300 font-bold">復習 ' + d.due + '</span>' : '') + '</div>' +
         '<div class="mt-1.5 h-1.5 bg-slate-700 rounded-full overflow-hidden"><div class="h-full vf-heat-bar" style="width:' +
           pct + '%"></div></div></div>' +
@@ -200,7 +200,7 @@
       '</header>' +
       '<main>' +
         '<div class="vf-tab-row mb-3" role="group" aria-label="デッキ">' + tabBtn + '</div>' +
-        '<button type="button" data-go="session" data-deck="' + deck + '" data-group="all" class="vf-btn-primary w-full mb-4">' +
+        '<button type="button" data-go="session" data-deck="' + esc(deck) + '" data-group="all" class="vf-btn-primary w-full mb-4">' +
           '<i class="fas fa-shuffle" aria-hidden="true"></i><span>全体からおまかせ出題</span></button>' +
         '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2">' + list + '</div>' +
       '</main>' +

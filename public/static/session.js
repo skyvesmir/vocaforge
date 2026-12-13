@@ -590,7 +590,7 @@
     return '<main class="max-w-xl mx-auto min-h-screen flex flex-col items-center justify-center px-6 text-center">' +
       '<div class="w-16 h-16 rounded-2xl vf-badge-steel flex items-center justify-center mb-4"><i class="fas fa-fire-burner text-2xl" aria-hidden="true"></i></div>' +
       '<h1 class="text-xl font-bold mb-1">' + title + '</h1>' +
-      '<p class="text-slate-400 text-sm mb-6 leading-relaxed">' + msg + '</p>' +
+      '<p class="text-slate-400 text-sm mb-6 leading-relaxed">' + esc(msg) + '</p>' +
       (reason === 'cap'
         ? '<button type="button" id="extra-btn" class="vf-btn-primary px-8 mb-3">' +
             '<i class="fas fa-forward" aria-hidden="true"></i><span>あと' + Math.min(20, dueLeft) + '件続ける</span></button>'

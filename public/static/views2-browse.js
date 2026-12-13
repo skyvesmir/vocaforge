@@ -24,7 +24,7 @@
         (c.pos ? '<span class="text-xs px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 ml-1">' + esc(c.pos) + '</span>' : '')
         : '';
       const meaning1 = (c.meaning || '').replace(/<br\s*\/?>/gi, ' ／ ');
-      return '<button data-detail="' + c.id + '" data-deck="' + d + '" class="w-full min-h-[52px] text-left flex items-center gap-3 px-3.5 py-2.5 hover:bg-slate-800 border-b border-slate-800/60">' +
+      return '<button data-detail="' + esc(c.id) + '" data-deck="' + esc(d) + '" class="w-full min-h-[52px] text-left flex items-center gap-3 px-3.5 py-2.5 hover:bg-slate-800 border-b border-slate-800/60">' +
         '<div class="flex-1 min-w-0"><div class="font-bold text-sm truncate text-slate-100">' + esc(c.term) + meta + '</div>' +
         '<div class="text-xs text-slate-400 truncate mt-0.5">' + esc(meaning1) + '</div></div>' + badge + '</button>';
     }).join('');

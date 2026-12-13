@@ -135,6 +135,32 @@ try {
     assert.equal(await evaluate('VF.STATE.route'), 'flash-pick');
   });
 
+  await check('render escaping / imported text is not interpreted as markup', async () => {
+    await load();
+    const result = await evaluate(`(() => {
+      const original = JSON.parse(JSON.stringify(Store.exportData()));
+      const marker = '<vf-audit-marker>' + String.fromCharCode(34, 39, 38);
+      const id = VF.DATA.words[0].id;
+      try {
+        const fixture = JSON.parse(JSON.stringify(original));
+        fixture.data.cards[id] = {state:'review', stability:2, difficulty:5, lapses:marker};
+        fixture.data.settings = {...fixture.data.settings, newPerDay:marker, reviewPerDay:marker, sectionNewLimit:marker, fsrsWeights:[1], fsrsOptimizedReviews:marker};
+        const imported = Store.importData(fixture,'replace').ok;
+        VF.go('browse',{deck:'words'});
+        __showCardDetail(id,'words');
+        const dialog = document.querySelector('#vf-modal');
+        const detail = dialog.textContent.includes(marker) && !dialog.querySelector('vf-audit-marker');
+        VF.go('settings',{});
+        const settings = ['np-val','rp-val','snl-val'].every(id => document.getElementById(id)?.textContent === marker);
+        const attributes = ['newPerDay','reviewPerDay','sectionNewLimit'].every(key =>
+          document.querySelector('[data-set="' + key + '"]').getAttribute('value') === marker);
+        const optimizer = document.querySelector('button#fsrs-opt-btn').parentElement.textContent.includes(marker);
+        return {imported, detail, settings, attributes, optimizer, noMarkup: !document.querySelector('vf-audit-marker')};
+      } finally { Store.importData(original,'replace'); VF.go('home',{}); }
+    })()`);
+    assert.deepEqual(result,{imported:true,detail:true,settings:true,attributes:true,optimizer:true,noMarkup:true});
+  });
+
   async function openStudyReturnDialog() {
     await evaluate(`{ __openFlash('etym'); document.querySelector('[data-fc-sec="all"]').click();
       document.querySelector('#fc-flip').click(); document.querySelector('#fc-card').click();
