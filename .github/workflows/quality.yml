@@ -1,0 +1,48 @@
+name: VocaForge quality checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vocaforge-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Tokyo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/test-quiz-multiword.mjs
+      - run: node scripts/test-study-timer.mjs
+      - run: node scripts/test-browse.mjs
+      - run: node scripts/test-fsrs-characterization.mjs
+      - run: node scripts/test-persistence.mjs
+      - run: npm run build
+      - run: npm run build:tester
+      - name: Run isolated browser regressions
+        env:
+          CHROMIUM_BIN: google-chrome
+        run: |
+          "$CHROMIUM_BIN" --version
+          node node_modules/vite/bin/vite.js --mode tester --host 127.0.0.1 --port 3000 --strictPort > "$RUNNER_TEMP/vocaforge-vite.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          if ! curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/ > /dev/null; then
+            cat "$RUNNER_TEMP/vocaforge-vite.log"
+            exit 1
+          fi
+          node scripts/test-modal-browser.mjs http://127.0.0.1:3000/

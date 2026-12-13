@@ -183,5 +183,5 @@ try {
   if (socket) socket.close();
   chrome.kill();
   await closed;
-  await rm(profile, { recursive: true, force: true });
+  await rm(profile, { recursive: true, force: true, maxRetries: 5 });
 }
