@@ -79,6 +79,16 @@
   // オフライン学習を信じる上限（72時間）。これより古い時刻は 72時間前に丸める。
   const OFFLINE_TRUST_MS = 72 * 60 * 60 * 1000;
 
+  function validDailyRecord(stats) {
+    const object = value => !!value && typeof value === 'object' && !Array.isArray(value);
+    const valid = (key, check) => !Object.hasOwn(stats, key) || check(stats[key]);
+    return object(stats) && valid('game', object) &&
+      valid('themes', value => object(value) && Object.values(value).every(object)) &&
+      valid('categories', value => Array.isArray(value) && value.every(x => typeof x === 'string')) &&
+      valid('sessionStarts', value => Array.isArray(value) && value.every(x =>
+        object(x) && typeof x.startedAt === 'string' && x.startedAt !== ''));
+  }
+
   // 旧レコード（new/review しか無い）を現行スキーマへ広げる。
   // 足りない項目は 0 / [] / {} で埋めるだけ。過去分の遡り補完はしない（遡れない）。
   function normalizeDaily(rec) {
@@ -86,6 +96,7 @@
     const num = (v) => (typeof v === 'number' && isFinite(v)) ? v : 0;
     const g = (src.game && typeof src.game === 'object' && !Array.isArray(src.game)) ? src.game : {};
     const out = {
+      ...src,
       new: num(src.new),
       review: num(src.review),
       studyMs: Math.max(0, num(src.studyMs)),
@@ -95,15 +106,16 @@
       newFirstPassed: num(src.newFirstPassed),
       sessionStarts: Array.isArray(src.sessionStarts)
         ? src.sessionStarts.filter(x => x && typeof x === 'object' && !Array.isArray(x))
-            .map(x => ({ startedAt: String(x.startedAt || ''), dueDone: num(x.dueDone) }))
+            .map(x => ({ ...x, startedAt: String(x.startedAt || ''), dueDone: num(x.dueDone) }))
         : [],
       weakTotal: num(src.weakTotal),
       weakDone: num(src.weakDone),
       categories: Array.isArray(src.categories)
         ? src.categories.filter(c => typeof c === 'string')
         : [],
-      themes: {},
+      themes: Object.create(null),
       game: {
+        ...g,
         stageClears: num(g.stageClears),
         bossChallenges: num(g.bossChallenges),
         upgrades: num(g.upgrades),
@@ -115,7 +127,7 @@
       Object.keys(src.themes).forEach(name => {
         const t = src.themes[name];
         if (!t || typeof t !== 'object' || Array.isArray(t)) return;
-        out.themes[name] = { done: num(t.done), correct: num(t.correct) };
+        out.themes[name] = { ...t, done: num(t.done), correct: num(t.correct) };
       });
     }
     // categories は重複なし
@@ -128,9 +140,23 @@
   // 日次レコード1件ぶんのマージ（同期・手動インポート共通）。
   // 数値は「大きい方」（その日の累計スナップショットなので加算してはいけない）。
   // 配列/オブジェクトの項目は Math.max が使えないので項目ごとに規則を決める。
+  // SQL vf_daily_preserve_v1 と同じく、未知の同一キーは先に保存した値を優先。
+  // 読み込んだ JSON のキーに Object.prototype の名前があってもデータとして扱う。
+  function preserveDailyFields(a, b) {
+    const object = v => v && typeof v === 'object' && !Array.isArray(v);
+    if (!object(a) || !object(b)) return a;
+    const result = { ...b, ...a };
+    for (const key of Object.keys(b)) {
+      if (Object.hasOwn(a, key) && object(a[key]) && object(b[key])) {
+        result[key] = preserveDailyFields(a[key], b[key]);
+      }
+    }
+    return result;
+  }
+
   function mergeDailyRec(aRaw, bRaw) {
     const a = normalizeDaily(aRaw), b = normalizeDaily(bRaw);
-    const out = {};
+    const out = preserveDailyFields(a, b);
     ['new', 'review', 'studyMs', 'dueTotal', 'dueDone', 'dueCorrect',
       'newFirstPassed', 'weakTotal', 'weakDone'].forEach(k => {
       out[k] = Math.max(a[k], b[k]);
@@ -140,25 +166,29 @@
     const order = [];
     a.sessionStarts.concat(b.sessionStarts).forEach(s => {
       if (!s.startedAt) return;
-      if (!(s.startedAt in byStart)) { byStart[s.startedAt] = s.dueDone; order.push(s.startedAt); }
-      else if (s.dueDone > byStart[s.startedAt]) byStart[s.startedAt] = s.dueDone;
+      if (!(s.startedAt in byStart)) { byStart[s.startedAt] = s; order.push(s.startedAt); }
+      else {
+        const prev = byStart[s.startedAt];
+        byStart[s.startedAt] = { ...preserveDailyFields(prev, s), dueDone: Math.max(prev.dueDone, s.dueDone) };
+      }
     });
     order.sort();
-    out.sessionStarts = order.map(key => ({ startedAt: key, dueDone: byStart[key] }));
+    out.sessionStarts = order.map(key => byStart[key]);
     // categories: 和集合（重複なし）
     out.categories = a.categories.slice();
     b.categories.forEach(c => { if (out.categories.indexOf(c) === -1) out.categories.push(c); });
     // themes: テーマごとに done / correct の大きい方
-    out.themes = {};
+    out.themes = Object.create(null);
     Object.keys(a.themes).concat(Object.keys(b.themes)).forEach(name => {
       if (out.themes[name]) return;
       const ta = a.themes[name] || { done: 0, correct: 0 };
       const tb = b.themes[name] || { done: 0, correct: 0 };
-      out.themes[name] = { done: Math.max(ta.done, tb.done), correct: Math.max(ta.correct, tb.correct) };
+      out.themes[name] = { ...preserveDailyFields(ta, tb), done: Math.max(ta.done, tb.done), correct: Math.max(ta.correct, tb.correct) };
     });
     // game: キーごとに大きい方
-    out.game = {};
-    Object.keys(a.game).forEach(k => { out.game[k] = Math.max(a.game[k], b.game[k]); });
+    for (const k of ['stageClears', 'bossChallenges', 'upgrades', 'dispatches']) {
+      out.game[k] = Math.max(a.game[k], b.game[k]);
+    }
     return out;
   }
 
@@ -210,12 +240,56 @@
       return v ? JSON.parse(v) : fallback;
     } catch (e) { return fallback; }
   }
+
+  // 設定値と未送信の編集を同じキーに保存する。所有者切替で学習Storeが初期化されても編集は残す。
+  const SETTINGS_OWNER_KEY = NS + 'outbox:local-owner';
+  const SETTINGS_SYNC_PREFIX = NS + 'settings-sync:';
+  function storedSettingsOwner() {
+    try { return localStorage.getItem(SETTINGS_OWNER_KEY); }
+    catch (e) { return undefined; }
+  }
+  let settingsOwner = storedSettingsOwner();
+  function settingsSyncKey(owner = settingsOwner) {
+    return SETTINGS_SYNC_PREFIX + (owner ? 'user:' + owner : 'guest');
+  }
+  function isSettingsObject(value) {
+    return !!value && typeof value === 'object' && !Array.isArray(value);
+  }
+  function settingsSyncState() {
+    const state = load(settingsSyncKey(), null);
+    if (isSettingsObject(state?.value)) return state;
+    const legacy = load(K.settings, {});
+    return { value: isSettingsObject(legacy) ? legacy : {}, base: null, edit: null, conflict: null };
+  }
+  function writeSettingsSyncState(state) {
+    assertStoreOwner();
+    if (settingsOwner !== storedSettingsOwner()) throw new Error('settings-account-changed');
+    localStorage.setItem(settingsSyncKey(), JSON.stringify(state));
+  }
+  function settingsEdit() {
+    return { at: Date.now(), id: global.crypto?.randomUUID?.() || Math.random().toString(36).slice(2) };
+  }
   // 書き込み時に変更を通知（クラウド同期トリガー用）。
   // _suspendDirty 中（インポート/同期適用中）は通知しない。
   let _dirtyHandlers = [];
   let _suspendDirty = false;
+  function saveSettings(value) {
+    const state = settingsSyncState();
+    writeSettingsSyncState(_suspendDirty
+      ? { value, base: null, edit: null, conflict: null }
+      : { ...state, value, edit: settingsEdit() });
+    if (!_suspendDirty) _dirtyHandlers.forEach(fn => { try { fn(K.settings); } catch (e) {} });
+  }
+  function assertStoreOwner() {
+    // 別タブの storage イベントが届く前でも、切替先の領域へ旧タブから保存しない。
+    if (['local-data-belongs-to-another-account', 'local-owner-storage-failed'].includes(global.VFSync?.lastError)) throw new Error('store-account-held');
+    if (global.VFSync && settingsOwner !== storedSettingsOwner()) throw new Error('store-account-changed');
+  }
   function save(key, val) {
-    localStorage.setItem(key, JSON.stringify(val));
+    assertStoreOwner();
+    const raw = JSON.stringify(val);
+    localStorage.setItem(key, raw);
+    if (key === K.logs) { _logsRaw = raw; _logsCache = val; }
     // 学習データが変わったら最終更新時刻を刻む（updatedAt 自身の書き込みは除外）。
     // suspendDirty 中（クラウドからの適用中）は別途 setUpdatedAt() で時刻を合わせる。
     if (!_suspendDirty && key !== K.updatedAt) {
@@ -229,14 +303,21 @@
   // 一度パースした配列を保持して再パースを排除する（stringifyは書き込みに必要なので残る）。
   // 注意: getLogs() はこのキャッシュ配列をそのまま返す。外部で要素を変更する場合は
   // 必ず slice() してから使うこと（optimizer.js は既に slice 済み）。
-  let _logsCache = null;
+  let _logsCache = null, _logsRaw;
   function loadLogs() {
-    if (_logsCache === null) _logsCache = load(K.logs, []);
+    // 同じ利用者の別タブが追記したときは、古いキャッシュで上書きしない。
+    const raw = localStorage.getItem(K.logs);
+    if (_logsCache === null || raw !== _logsRaw) {
+      const logs = raw === null ? [] : JSON.parse(raw);
+      if (!Array.isArray(logs)) throw new Error('invalid-stored-logs');
+      _logsCache = logs;
+      _logsRaw = raw;
+    }
     return _logsCache;
   }
   function saveLogs(logs) {
-    _logsCache = logs;
-    save(K.logs, logs);
+    try { save(K.logs, logs); }
+    catch (e) { _logsCache = null; throw e; }
   }
 
   function todayStr(now) {
@@ -358,18 +439,40 @@
     K,
     // ---- 設定 ----
     getSettings() {
-      return Object.assign({}, DEFAULT_SETTINGS, load(K.settings, {}),
-        { formats: Object.assign({}, DEFAULT_SETTINGS.formats, (load(K.settings, {}).formats || {})) });
+      const stored = this.getStoredSettings();
+      return Object.assign({}, DEFAULT_SETTINGS, stored,
+        { formats: Object.assign({}, DEFAULT_SETTINGS.formats, (stored.formats || {})) });
     },
     setSettings(patch) {
       const s = Object.assign(this.getSettings(), patch);
-      save(K.settings, s);
+      saveSettings(s);
       return s;
     },
     // 保存されている設定そのまま（既定値を混ぜない）。
-    // エクスポート／user_data への保存が送るのと同じ内容なので、
-    // 「サーバーの設定と変わったか」を比べるのに使う。
-    getStoredSettings() { return load(K.settings, {}); },
+    getStoredSettings() { return settingsSyncState().value; },
+    getSettingsSyncState: settingsSyncState,
+    setSettingsSyncState: writeSettingsSyncState,
+    settingsSyncKey() { return settingsSyncKey(); },
+    useSettingsAccount(uid) {
+      if (uid !== storedSettingsOwner()) return;
+      const fromGuest = settingsOwner === null;
+      settingsOwner = uid;
+      if (!uid) return;
+      const guestKey = settingsSyncKey(null);
+      const guest = load(guestKey, null);
+      if (!guest?.edit || (guest.claimedBy ? guest.claimedBy !== uid : !fromGuest)) return;
+      const account = load(settingsSyncKey(), null);
+      try {
+        if (!account?.edit) {
+          // 容量不足や中断でコピーが残っても、別のアカウントが拾わないように先に所有者を記録する。
+          if (!guest.claimedBy) localStorage.setItem(guestKey, JSON.stringify({ ...guest, claimedBy: uid }));
+          writeSettingsSyncState({ value: guest.value, edit: guest.edit, base: null, conflict: null });
+        }
+        if (!account?.edit || account.edit.id === guest.edit.id) localStorage.removeItem(guestKey);
+      } catch (e) {
+        return 'settings-guest-transfer-failed';
+      }
+    },
 
     // ---- カード状態 ----
     getAllCards() { return load(K.cards, {}); },
@@ -443,6 +546,10 @@
     updateDaily(now, updater) {
       const all = load(K.daily, {});
       const t = todayStr(now);
+      if (Object.hasOwn(all, t) && !validDailyRecord(all[t])) {
+        global.VFSync?.requestRecovery?.();
+        return null;
+      }
       const rec = normalizeDaily(all[t]);
       updater(rec);
       all[t] = rec;
@@ -481,7 +588,7 @@
         if (r.dueTotal > 0) return;   // 他端末から同期された値があれば尊重する
         r.dueTotal = total;
       });
-      this._markDailyFixed('dueTotal', now);
+      if (rec) this._markDailyFixed('dueTotal', now);
       return rec;
     },
     // 期限カードを1枚消化した。correct は「入力/選択した答えが合っていたか」の
@@ -505,7 +612,7 @@
         if (r.weakTotal > 0) return;
         r.weakTotal = total;
       });
-      this._markDailyFixed('weakTotal', now);
+      if (rec) this._markDailyFixed('weakTotal', now);
       return rec;
     },
     incDailyWeakDone(now) {
@@ -722,8 +829,11 @@
       try { localStorage.setItem(K.updatedAt, JSON.stringify(ms || Date.now())); } catch (e) {}
     },
 
-    reset() {
+    reset({ preserveAccountSettings = false } = {}) {
+      assertStoreOwner();
+      if (!preserveAccountSettings && settingsOwner === storedSettingsOwner()) localStorage.removeItem(settingsSyncKey());
       Object.values(K).forEach(k => localStorage.removeItem(k));
+      _logsRaw = undefined;
       _logsCache = null; // メモリキャッシュも破棄
       _dirtyHandlers.forEach(fn => { try { fn('reset'); } catch (e) {} });
     },
@@ -737,7 +847,7 @@
     // 同期経路はこれを使う。「どちらか一方で全置換」をやめ、両端末の学習を残す。
     // remote: exportData().data と同形（+ 任意で updatedAt）
     // 戻り値: 合体後のデータ（exportData().data と同形。updatedAt を含む）
-    mergeData(remote) {
+    mergeData(remote, { includeSettings = true } = {}) {
       const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
       const r = isObj(remote) ? remote : {};
       const rCards = isObj(r.cards) ? r.cards : {};
@@ -752,7 +862,7 @@
       const lLogs = loadLogs();
       const lDaily = load(K.daily, {});
       const lSeen = load(K.seen, {});
-      const lSettings = load(K.settings, {});
+      const lSettings = this.getStoredSettings();
       const lCount = this.getReviewCount();
       const lUpdatedAt = this.getUpdatedAt();
 
@@ -769,7 +879,7 @@
       const reviewCount = core.reviewCount;
 
       // 6) settings: レコード全体の updatedAt が新しい側をそのまま採用（項目別マージしない）
-      const settings = (rUpdatedAt > lUpdatedAt) ? rSettings : lSettings;
+      const settings = (includeSettings && rUpdatedAt > lUpdatedAt) ? rSettings : lSettings;
 
       // 7) updatedAt: 大きい方
       const updatedAt = Math.max(lUpdatedAt || 0, rUpdatedAt || 0);
@@ -781,7 +891,7 @@
         saveLogs(logs);
         save(K.daily, daily);
         save(K.seen, seen);
-        save(K.settings, settings);
+        if (includeSettings && settings !== lSettings) saveSettings(settings);
         save(K.reviewCount, reviewCount);
       } finally {
         _suspendDirty = false;
@@ -894,6 +1004,7 @@
     // 1日分の日次レコードを合体する規則を外へ出したもの（outbox.js が使う）。
     // 保存はしない。純粋な計算。
     mergeDailyRecord(a, b) { return mergeDailyRec(a, b); },
+    validDailyRecord,
 
     // カードを「実際に触った時刻」(ms)。行単位同期の updated_at_ms に入れる値。
     cardTouchedAt(c) { return cardTouchedAt(c); },
@@ -934,7 +1045,7 @@
         data: {
           cards: load(K.cards, {}),
           logs: loadLogs(),
-          settings: load(K.settings, {}),
+          settings: this.getStoredSettings(),
           // 日次記録は指示書1-C で増やした項目（game を含む）を必ず全部入れる
           daily: this.getAllDaily(),
           seen: load(K.seen, {}),
@@ -981,14 +1092,14 @@
           // 設定は取り込み側で上書き（空なら現状維持）。
           // ※ mergeData（同期）は「レコードの updatedAt が新しい側を丸ごと採用」だが、
           //   手動インポートはユーザーが明示的に選んだ操作なので取り込み側を優先する。
-          if (Object.keys(settings).length) save(K.settings, Object.assign(load(K.settings, {}), settings));
+          if (Object.keys(settings).length) saveSettings(Object.assign(this.getStoredSettings(), settings));
         } else {
           // replace: 完全置換
           save(K.cards, cards);
           saveLogs(logs.slice());
           save(K.daily, daily);
           save(K.seen, seen);
-          save(K.settings, settings);
+          saveSettings(settings);
           save(K.reviewCount, Math.max(inCount, logs.length));
         }
         return { ok: true };

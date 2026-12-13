@@ -55,6 +55,7 @@
       });
       // クラウド同期ステータスが変化したら設定画面を更新
       if (window.VFSync) window.VFSync.onChange(() => {
+        ns.showSyncHold();
         if (STATE.route === 'settings') render();
       });
     } catch (err) {

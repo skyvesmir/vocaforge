@@ -270,6 +270,42 @@ try {
     assert.deepEqual(result, {done:'flash-result', again:'flash', empty:'flash-message', back:'browse', elapsed:10000});
   });
 
+  await check('SB-01/04 / quarantine, owner hold, safe conflict details and stale click', async () => {
+    await load();
+    const result = await evaluate(`(() => {
+      const calls = [];
+      const marker = '<vf-audit-marker>test</vf-audit-marker>';
+      const user = {uid:'a', email:'a@example.invalid'};
+      window.VFAuth = {current:()=>user};
+      window.confirm = () => true;
+      window.VFSync = {
+        status:'saved',
+        snapshot:()=>({settingsConflict:{local:{reviewPerDay:150, extra:marker},remote:{reviewPerDay:250},token:'observed'}}),
+        recoveryStatus:()=>({quarantined:2, pending:3, requiresConfirmation:true, token:'queue', localCounts:{log:2}}),
+        resolveSettingsConflict:(choice,token)=>calls.push([choice,token]),
+        confirmRecovery:(id,token)=>calls.push([id,token])
+      };
+      VF.go('settings',{});
+      const panel = document.querySelector('[data-sec="account"]');
+      const text = panel.textContent;
+      document.getElementById('sync-confirm').click();
+      document.getElementById('sync-local').click();
+      user.uid = 'b';
+      document.getElementById('sync-cloud').click();
+      VFSync.lastError = 'local-data-belongs-to-another-account';
+      __VFApp.showSyncHold();
+      const hidden = document.getElementById('app').inert && !!document.getElementById('sync-hold');
+      let guarded = false;
+      try { Store.setSettings({reviewPerDay:100}); } catch { guarded = true; }
+      VFSync.lastError = null;
+      __VFApp.showSyncHold();
+      return {calls, hidden, guarded, shown: !document.getElementById('app').hidden,
+        safe: !panel.querySelector('vf-audit-marker') && text.includes(marker),
+        status: text.includes('同期未完了') && !text.includes('保存済み') && text.includes('150') && text.includes('250')};
+    })()`);
+    assert.deepEqual(result, {calls:[['a','queue'],['local','observed']], hidden:true, guarded:true, shown:true, safe:true, status:true});
+  });
+
   for (const failure of failures) console.error('FAIL ' + failure);
   assert.equal(failures.length, 0);
 } finally {

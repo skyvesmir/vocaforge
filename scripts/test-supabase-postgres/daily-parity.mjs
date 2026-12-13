@@ -5,8 +5,9 @@ import vm from 'node:vm';
 const window = {};
 vm.runInNewContext(fs.readFileSync('public/static/store.js', 'utf8'), { window });
 const merge = window.Store.mergeDailyRecord;
-// Keep this parity matrix usable on PR #62 as well. mixed-client.sql covers the new unknown-field rule.
 const pairs = [
+  [{ extension: { old: true }, game: { x: { a: 1 } }, themes: { topic: { extra: 1 } }, sessionStarts: [{ startedAt: '10', old: 1 }] },
+   { extension: { new: true }, game: { x: { b: 1 } }, themes: { topic: { extra: 2, next: 3 } }, sessionStarts: [{ startedAt: '10', next: 2 }] }],
   [{ review: 10, new: 5 }, { review: 12, new: 2 }],
   [{ dueDone: 3, studyMs: 33, weakDone: 2 }, { dueDone: 2, studyMs: 22, weakDone: 7 }],
   [{ dueTotal: -3, dueDone: -1, new: -4, studyMs: -9 }, { dueTotal: -5, dueDone: -2, studyMs: -3 }],

@@ -1,10 +1,6 @@
 /* クラウド同期マネージャ（非module IIFE）
- * - ログイン検知 → クラウド読み込み
- *   - クラウドが空: ローカル（ゲスト）データをそのままアップロードして引き継ぎ
- *   - ローカルが空: クラウドを取り込む
- *   - 両方にデータあり: Store.mergeData() で合体してから push（全置換はしない）
- *   - 時刻が完全に一致（＝何も変わっていない）: 何もしない
- * - 以降、ローカル更新（Store.onDirty）をデバウンスしてクラウドへ自動保存
+ * - ログイン時に行単位データと旧バックアップを読み込み、学習記録を合体する。
+ * - 設定の編集は、最後に確認したクラウドの版と設定内容を使って保存する。
  * window.VFSync 経由で状態を公開する。
  */
 (function (global) {
@@ -26,24 +22,17 @@
       }
     },
     snapshot() {
-      return { enabled: this.enabled, status: this.status, lastSavedAt: this.lastSavedAt, lastError: this.lastError };
+      const recovery = this.status === 'saved' && this.recoveryStatus?.();
+      const blocked = recovery && (recovery.pending || recovery.quarantined || recovery.requiresConfirmation ||
+        recovery.quarantineUnreadable || recovery.error || recovery.settingsPending || recovery.recovering || recovery.checkPending);
+      return { enabled: this.enabled, status: blocked ? 'pending' : this.status, lastSavedAt: this.lastSavedAt, lastError: this.lastError,
+        settingsConflict: this.getSettingsConflict?.() || null };
     },
     _emit() {
       const s = this.snapshot();
       this._listeners.forEach(fn => { try { fn(s); } catch (e) {} });
     }
   };
-
-  // ---- 旧方式（user_data への丸ごと送信）の停止スイッチ ----
-  // 行単位同期（outbox.js + card_states / review_logs / daily_stats）が本流に
-  // なったため、「学習データ全体を毎回送る」処理を止める。
-  //  ・コードは残してあり、送信部分だけを無効化している
-  //  ・恒久的に戻すなら下の既定値を true にする
-  //  ・その場で戻すならコンソールで  VFSync.legacyFullPush = true
-  //  ・user_data の cards / logs / daily / seen は削除しない。
-  //    バックアップとして残し、読み込み（ログイン時の合体）だけ従来どおり続ける
-  const LEGACY_FULL_PUSH_DEFAULT = false;
-  VFSync.legacyFullPush = LEGACY_FULL_PUSH_DEFAULT;
 
   global.VFSync = VFSync;
 
@@ -60,128 +49,104 @@
   // ===== ここから先は VFAuth 確定後に動く =====
   function setup(Auth) {
 
-  // ---- 旧方式を止めるための状態 ----
-  // user_data に入っている学習データ（バックアップ）の写し。
-  // 「設定だけ」を保存するときにこれを一緒に書き戻し、
-  // cards / logs / daily / seen を消さないようにする。
-  // ログイン時の読み込みが成功したときだけ有効（_cloudBackupOk）になる。
-  // 退避が取れていない状態で書くとバックアップを消してしまうため、その場合は送らない。
-  let _cloudBackup = null;
-  let _cloudBackupOk = false;
-  // サーバーに入っている設定の写し。中身が変わっていなければ送信しない。
-  let _serverSettingsJSON = null;
-  // 旧方式が止まっていることを確認するためのカウンタ
-  let _fullPushCount = 0;        // 丸ごと送信した回数（停止中なら 0 のまま）
-  let _settingsPushCount = 0;    // 設定のみ送信した回数
-  let _skipCount = 0;            // 送信を省略した回数
-  let _lastPayloadKind = null;   // 'full' | 'settings'
+  let _settingsPushCount = 0;
+  let _skipCount = 0;
   let _lastPayloadBytes = 0;
+  const emptySettingsBase = Object.freeze({ version: 0, settings: null });
 
-  // 設定の比較用。キーの並び順の違いで「変わった」と誤判定しないよう並べて文字列化する。
+  // JSONB はオブジェクトのキー順を比較しない。
   function stableJSON(v) {
-    if (v === null || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
+    if (v === null || typeof v !== 'object') return JSON.stringify(v);
     if (Array.isArray(v)) return '[' + v.map(stableJSON).join(',') + ']';
-    const keys = Object.keys(v).sort();
-    return '{' + keys.map(k => JSON.stringify(k) + ':' + stableJSON(v[k])).join(',') + '}';
+    return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stableJSON(v[k])).join(',') + '}';
   }
-
-  // 送信する中身を作る。送るものが無ければ null（＝通信しない）。
-  //   旧方式ON : 学習データ全体（従来どおり）
-  //   旧方式OFF: 設定のみ。cards/logs/daily/seen はサーバーにある物をそのまま書き戻す
-  function buildPushPayload() {
-    if (VFSync.legacyFullPush) {
-      return { kind: 'full', payload: Store.exportData().data, settingsJSON: null };
+  function equal(a, b) { return stableJSON(a) === stableJSON(b); }
+  function isObject(value) { return !!value && typeof value === 'object' && !Array.isArray(value); }
+  function versionValid(version) { return Number.isSafeInteger(version) && version >= 0; }
+  function readSettings(result) {
+    const settings = result.data?.settings;
+    return { version: result.settingsVersion, settings: isObject(settings) ? settings : null };
+  }
+  function cleanSettings(remote, value = remote.settings || {}) {
+    return { value, base: versionValid(remote.version) ? remote : null, edit: null, conflict: null };
+  }
+  function acceptSettingsRead(remote, started) {
+    const current = Store.getSettingsSyncState();
+    // 別タブで読み込み中に確定済みの版が変わったら、そのタブの結果を維持する。
+    if (!equal(current.base, started.base) || !equal(current.conflict, started.conflict)) return;
+    if (!versionValid(remote.version)) {
+      if (!current.edit && !current.base && remote.settings) Store.setSettingsSyncState(cleanSettings(remote));
+      return;
     }
-    if (!_cloudBackupOk) { _skipCount++; return null; }
-
-    // 比べるのも送るのも「保存されている設定そのまま」。
-    // getSettings() は既定値を混ぜて返すため、それで比べるとサーバーの内容と
-    // 必ず食い違い、学習しただけで送信が起きてしまう。
-    const settings = Store.getStoredSettings ? Store.getStoredSettings() : {};
-    const json = stableJSON(settings);
-    if (_serverSettingsJSON !== null && json === _serverSettingsJSON) { _skipCount++; return null; }
-
-    const b = _cloudBackup || {};
-    return {
-      kind: 'settings',
-      settingsJSON: json,
-      payload: {
-        // ここは「サーバーにある物をそのまま返す」= バックアップを維持する
-        cards: b.cards || {},
-        logs: b.logs || [],
-        daily: b.daily || {},
-        seen: b.seen || {},
-        reviewCount: (typeof b.reviewCount === 'number') ? b.reviewCount : 0,
-        // 変えるのは設定だけ
-        settings: settings
-      }
-    };
+    if (current.conflict) {
+      if (equal(current.value, remote.settings)) Store.setSettingsSyncState(cleanSettings(remote));
+      else if (!equal(current.conflict, remote)) Store.setSettingsSyncState({ ...current, conflict: remote });
+      return;
+    }
+    if (current.edit) {
+      if (equal(current.value, remote.settings)) Store.setSettingsSyncState(cleanSettings(remote));
+      else if (equal(current.base || emptySettingsBase, remote)) {
+        if (!current.base) Store.setSettingsSyncState({ ...current, base: remote });
+      } else Store.setSettingsSyncState({ ...current, conflict: remote });
+    } else if (!equal(current.base, remote)) {
+      // 旧版のこの端末だけにある設定も、次に利用者が編集するまで維持する。
+      const value = !current.base && equal(remote, emptySettingsBase) ? current.value : undefined;
+      Store.setSettingsSyncState(cleanSettings(remote, value));
+    }
+  }
+  function settingsConflict(state) {
+    if (!state.conflict || !state.edit) return null;
+    return { local: state.value, remote: state.conflict.settings,
+      token: stableJSON([state.edit, state.conflict]) };
   }
 
-  // 旧方式の送信が止まっているかを確認するための関数（コンソールから呼ぶ）
   VFSync.legacyStatus = function () {
-    const o = {
-      legacyFullPush: !!VFSync.legacyFullPush,
-      fullPushCount: _fullPushCount,
-      settingsPushCount: _settingsPushCount,
-      skippedCount: _skipCount,
-      lastPayloadKind: _lastPayloadKind,
-      lastPayloadBytes: _lastPayloadBytes,
-      backupKept: _cloudBackupOk ? {
-        cards: Object.keys((_cloudBackup && _cloudBackup.cards) || {}).length,
-        logs: ((_cloudBackup && _cloudBackup.logs) || []).length,
-        daily: Object.keys((_cloudBackup && _cloudBackup.daily) || {}).length
-      } : null
-    };
-    console.log('[VFSync] 旧方式の丸ごと送信: ' + (o.legacyFullPush ? '⚠ 有効（戻されています）' : '停止中')
-      + ' / 丸ごと送信 ' + o.fullPushCount + '回'
-      + ' / 設定のみ送信 ' + o.settingsPushCount + '回'
-      + ' / 省略 ' + o.skippedCount + '回'
-      + ' / 最後に送った中身 ' + (o.lastPayloadKind || 'なし')
-      + (o.lastPayloadBytes ? '（' + o.lastPayloadBytes + ' バイト）' : ''));
-    if (o.backupKept) {
-      console.log('[VFSync] user_data に残しているバックアップ: カード ' + o.backupKept.cards + '件'
-        + ' / ログ ' + o.backupKept.logs + '件 / 日次 ' + o.backupKept.daily + '日分');
-    }
-    return o;
+    return { legacyFullPush: false, fullPushCount: 0,
+      settingsPushCount: _settingsPushCount, skippedCount: _skipCount,
+      lastPayloadKind: _lastPayloadBytes ? 'settings' : null, lastPayloadBytes: _lastPayloadBytes };
   };
 
   // ---- 自動保存（デバウンス）----
   let saveTimer = null;
   let session = null;
+  let heldOwner = null;
   const stale = Object.freeze({ ok: false, skipped: true });
   function ownsLocalData(uid) {
     const owner = localOwner();
-    return owner === undefined || owner === uid;
+    return owner !== undefined && owner === uid;
   }
   function isCurrent(scope) {
     return !!scope && session === scope && Auth.current()?.uid === scope.uid && ownsLocalData(scope.uid);
   }
   VFSync.ownsLocalData = ownsLocalData;
 
+  VFSync.getSettingsConflict = function () {
+    return isCurrent(session) ? settingsConflict(Store.getSettingsSyncState()) : null;
+  };
+
   function scheduleSave() {
     const scope = session;
     if (!isCurrent(scope) || !VFSync.enabled) return;
     clearTimeout(saveTimer);
-    // 引数なしで呼ぶ（Store の updatedAt がそのまま使われる）
     saveTimer = setTimeout(function () {
       if (!isCurrent(scope)) return;
       saveTimer = null;
-      pushNow(undefined, scope);
+      pushNow(scope);
     }, 1500);
   }
-  // 戻り値: {ok:boolean} — ログアウト前の「未同期分の保存確認」に使う
-  // contentUpdatedAt を明示しない場合は Store の updatedAt（＝その内容が最後に
-  // 変わった時刻）をそのまま送る。送信時刻(Date.now())は使わない。
-  // これをしないと「古い内容を送っただけ」でサーバー時刻が進み、
-  // 別端末の新しいデータを潰してしまう。
-  // 送信は必ず1本ずつ直列に流す。
-  // 並行して走ると「古い内容の送信が後着してサーバーを巻き戻す」順序逆転が起きるため。
+
+  // 同じアカウントへの送信と競合解決を直列に流し、別のログインの応答は適用しない。
   const pushChains = new Map();
-  function pushNow(contentUpdatedAt, scope = session) {
+  function queueSettings(scope, operation) {
     if (!isCurrent(scope) || !VFSync.enabled) return Promise.resolve(stale);
     const previous = pushChains.get(scope.uid) || Promise.resolve();
-    const run = previous.then(() => doPush(contentUpdatedAt, scope));
+    const run = previous.then(async () => {
+      if (!isCurrent(scope) || !VFSync.enabled) return stale;
+      const perform = () => isCurrent(scope) && VFSync.enabled ? operation() : stale;
+      const locks = global.navigator?.locks;
+      try { return await (locks ? locks.request(Store.settingsSyncKey(), perform) : perform()); }
+      catch (e) { return isCurrent(scope) ? settingsFailed(e?.message || String(e)) : stale; }
+    });
     const tail = run.catch(() => {});
     pushChains.set(scope.uid, tail);
     tail.then(() => {
@@ -189,75 +154,129 @@
     });
     return run;
   }
-
-  async function doPush(contentUpdatedAt, scope) {
-    if (!isCurrent(scope) || !VFSync.enabled) return stale;
-
-    // 旧方式の丸ごと送信は停止中。設定に変化が無ければ何も送らない。
-    const built = buildPushPayload();
-    if (!built) {
-      VFSync.status = 'saved';
-      VFSync.lastSavedAt = Date.now();
-      VFSync.lastError = null;
-      VFSync._emit();
-      return { ok: true, skipped: 'legacy-push-disabled' };
-    }
-
-    VFSync.status = 'syncing'; VFSync._emit();
-    if (!isCurrent(scope)) return stale;
-    const payload = built.payload;
-    const stamp = (typeof contentUpdatedAt === 'number' && contentUpdatedAt > 0)
-      ? contentUpdatedAt
-      : (Store.getUpdatedAt ? Store.getUpdatedAt() : 0);
-    _lastPayloadKind = built.kind;
-    try { _lastPayloadBytes = JSON.stringify(payload).length; } catch (e) { _lastPayloadBytes = 0; }
-    let res;
-    try {
-      res = await Auth.saveCloud(payload, stamp);
-    } catch (e) {
-      res = { ok: false, error: e?.message || String(e) };
-    }
-    if (!isCurrent(scope)) return stale;
-    if (res.ok) {
-      if (built.kind === 'full') {
-        // 旧方式に戻して丸ごと送った場合。退避の写しも新しい内容に更新する。
-        _fullPushCount++;
-        _cloudBackup = {
-          cards: payload.cards, logs: payload.logs, daily: payload.daily,
-          seen: payload.seen, reviewCount: payload.reviewCount
-        };
-        _cloudBackupOk = true;
-        _serverSettingsJSON = stableJSON(payload.settings || {});
-      } else {
-        _settingsPushCount++;
-        _serverSettingsJSON = built.settingsJSON;
-      }
-      // サーバー由来の時刻を基準として保存（端末時計を検証するため）。
-      noteServerTime(res.updatedAt);
-      VFSync.status = 'saved';
-      VFSync.lastSavedAt = Date.now();
-      VFSync.lastError = null;
-      // クラウドに反映済みの内容としてローカル時刻を確定（新旧判定のズレ防止）。
-      // ただし送信を待っている間にユーザーが学習していた場合、ローカルの時刻は
-      // すでに stamp より進んでいる。そこへ stamp を書くと時刻が巻き戻り、
-      // 次回起動時に「クラウドと同じ＝送信不要」と誤判定して未送信分を取り残す。
-      // そのため「進んでいなければ確定、進んでいたら触らず再送」に分ける。
-      const after = Store.getUpdatedAt ? Store.getUpdatedAt() : 0;
-      if (typeof res.updatedAt === 'number' && after <= res.updatedAt) {
-        Store.setUpdatedAt(res.updatedAt);
-      } else {
-        // 送信中に更新された分は未送信として残っている → 改めて送る
-        scheduleSave();
-      }
-    } else {
-      VFSync.status = 'error';
-      VFSync.lastError = res.error;
-    }
+  function settingsFailed(error) {
+    VFSync.status = 'error';
+    VFSync.lastError = error;
     VFSync._emit();
-    return { ok: !!res.ok, error: res.error };
+    return { ok: false, error };
   }
-  // 外部から誤って引数（イベント等）が渡っても時刻を汚さないよう、数値だけ通す
-  VFSync.flush = function (ms) { return pushNow(typeof ms === 'number' ? ms : undefined); };
+  function settingsSaved() {
+    VFSync.status = 'saved';
+    VFSync.lastSavedAt = Date.now();
+    VFSync.lastError = null;
+    VFSync._emit();
+    return { ok: true };
+  }
+
+  function pushNow(scope = session) {
+    return queueSettings(scope, () => doPush(scope));
+  }
+  async function doPush(scope, resolutionToken) {
+    const state = Store.getSettingsSyncState();
+    if (resolutionToken !== undefined && resolutionToken !== settingsConflict(state)?.token) {
+      return { ok: false, error: 'settings-conflict-changed' };
+    }
+    if (!state.edit) {
+      _skipCount++;
+      return { ok: true, skipped: 'settings-clean' };
+    }
+    if (state.conflict && resolutionToken === undefined) return settingsFailed('settings-conflict');
+    if (!scope.settingsAvailable) return settingsFailed('settings-cas-unavailable');
+    const expected = state.conflict || state.base;
+    if (!expected) return settingsFailed('settings-base-unavailable');
+
+    VFSync.status = 'syncing';
+    VFSync._emit();
+    if (!isCurrent(scope)) return stale;
+    if (!equal(state, Store.getSettingsSyncState())) return { ok: false, error: 'settings-edit-changed' };
+    _lastPayloadBytes = JSON.stringify(state.value).length;
+    const res = await Auth.saveSettings(scope.uid, expected, state.value);
+    if (!isCurrent(scope)) return stale;
+    if (!res.ok) {
+      if (res.error === 'settings-cas-unavailable') scope.settingsAvailable = false;
+      return settingsFailed(res.error);
+    }
+
+    const remote = { version: res.version, settings: res.settings };
+    if (!versionValid(remote.version) || (remote.settings !== null && !isObject(remote.settings))) {
+      return settingsFailed('settings-invalid-response');
+    }
+    const latest = Store.getSettingsSyncState();
+    // 別タブで先に保存・解決済みなら、その結果を書き換えない。
+    const sameLineage = latest.edit && equal(latest.base, state.base) && equal(latest.conflict, state.conflict);
+    if (res.applied === false && res.reason === 'conflict') {
+      if (sameLineage) {
+        // 前回の応答だけが失われた場合は、改めて読み取り、反映済みか確認する。
+        if (equal(latest.value, remote.settings)) {
+          const read = await Auth.loadCloud(scope.uid);
+          if (!isCurrent(scope)) return stale;
+          if (!equal(latest, Store.getSettingsSyncState())) return { ok: false, error: 'settings-edit-changed' };
+          const verified = read.ok && readSettings(read);
+          if (verified && versionValid(verified.version)) {
+            if (equal(latest.value, verified.settings)) {
+              Store.setSettingsSyncState(cleanSettings(verified));
+              return settingsSaved();
+            }
+            Store.setSettingsSyncState({ ...latest, conflict: verified });
+            return settingsFailed('settings-conflict');
+          }
+        }
+        Store.setSettingsSyncState({ ...latest, conflict: remote });
+        return settingsFailed('settings-conflict');
+      }
+      if (latest.conflict) return settingsFailed('settings-conflict');
+      if (latest.edit) scheduleSave();
+      return { ok: false, error: 'settings-conflict-changed' };
+    }
+    if (res.applied !== true || !equal(remote.settings, state.value) ||
+        (remote.version !== expected.version + 1 &&
+          !(remote.version === expected.version && equal(remote.settings, expected.settings)))) {
+      return settingsFailed('settings-invalid-response');
+    }
+
+    _settingsPushCount++;
+    if (sameLineage) {
+      if (equal(latest.edit, state.edit)) Store.setSettingsSyncState(cleanSettings(remote));
+      else if (resolutionToken === undefined) Store.setSettingsSyncState({ ...latest, base: remote });
+      else Store.setSettingsSyncState({ ...latest, conflict: remote });
+    }
+    const after = Store.getSettingsSyncState();
+    if (after.conflict) return settingsFailed('settings-conflict');
+    if (after.edit) {
+      scheduleSave();
+      return { ok: true, pending: true };
+    }
+    return settingsSaved();
+  }
+  VFSync.flush = function () { return pushNow(); };
+
+  VFSync.resolveSettingsConflict = function (choice, token) {
+    const scope = session;
+    if ((choice !== 'local' && choice !== 'cloud') || typeof token !== 'string') {
+      return Promise.resolve({ ok: false, error: 'settings-invalid-resolution' });
+    }
+    return queueSettings(scope, async () => {
+      if (choice === 'local') return doPush(scope, token);
+      const state = Store.getSettingsSyncState();
+      if (token !== settingsConflict(state)?.token) return { ok: false, error: 'settings-conflict-changed' };
+      const res = await Auth.loadCloud(scope.uid);
+      if (!isCurrent(scope)) return stale;
+      const latest = Store.getSettingsSyncState();
+      if (token !== settingsConflict(latest)?.token) return { ok: false, error: 'settings-conflict-changed' };
+      if (!res.ok) return settingsFailed(res.error);
+      const remote = readSettings(res);
+      if (!versionValid(remote.version)) return settingsFailed('settings-cas-unavailable');
+      scope.settingsAvailable = true;
+      if (!equal(remote, state.conflict)) {
+        Store.setSettingsSyncState({ ...latest, conflict: remote });
+        return settingsFailed('settings-conflict-changed');
+      }
+      Store.setSettingsSyncState(cleanSettings(remote));
+      const result = settingsSaved();
+      rerenderIfSettingsChanged(state.value);
+      return result;
+    });
+  };
 
   // ログアウト前の防御: 未同期分をクラウドへ確実に保存してから抜ける。
   // ログアウト後は Store.reset() でローカルが消えるため、ここでの保存失敗は
@@ -268,29 +287,36 @@
     clearTimeout(saveTimer);
     saveTimer = null;
     if (!isCurrent(scope)) return { ok: true, skipped: true };
+    if ((localHasData() && !scope.recoveryVerified) || scope.retry || scope.needsRecovery || scope.recoveryError) {
+      return { ok: false, error: 'recovery-not-complete' };
+    }
 
     const outbox = global.VFOutbox;
     for (let i = 0; i < 3; i++) {
       const before = Store.getUpdatedAt ? Store.getUpdatedAt() : 0;
       if (outbox?.flush) {
-        try { await outbox.flush(); }
+        let sent;
+        try { sent = await outbox.flush(); }
         catch (e) { return { ok: false, error: e?.message || String(e) }; }
         if (!isCurrent(scope)) return { ok: false, error: 'account-changed' };
-        const left = outbox.pending?.().total || 0;
-        if (left > 0) return { ok: false, error: 'outbox-not-empty(' + left + ')' };
+        const report = outbox.pending?.();
+        if (!sent?.ok || report?.error) return { ok: false, error: report?.error || sent?.error || sent?.reason };
+        if (report?.total) return { ok: false, error: 'outbox-not-empty(' + report.total + ')' };
       }
 
       if (!VFSync.enabled) {
-        if (stableJSON(Store.getStoredSettings?.() || {}) !== scope.settingsAtStart) {
+        if (Store.getSettingsSyncState().edit) {
           return { ok: false, error: 'settings-not-synced' };
         }
         return { ok: true, skipped: true };
       }
-      const saved = await pushNow(before, scope);
+      const saved = await pushNow(scope);
       if (!isCurrent(scope)) return { ok: false, error: 'account-changed' };
       if (!saved.ok) return saved;
       const after = Store.getUpdatedAt ? Store.getUpdatedAt() : 0;
-      if (after <= before && !outbox?.pending?.().total) return saved;
+      const queue = outbox?.queueReport?.();
+      if (after <= before && !Store.getSettingsSyncState().edit && !queue?.items.length && !queue?.error &&
+          !scope.retry && !scope.needsRecovery) return saved;
       clearTimeout(saveTimer);
       saveTimer = null;
     }
@@ -299,7 +325,11 @@
   };
 
   // ローカル書き込みを監視 → クラウドへ反映
-  Store.onDirty(() => scheduleSave());
+  Store.onDirty(key => {
+    if (key !== Store.K.settings || !isCurrent(session)) return;
+    if (VFSync.getSettingsConflict()) settingsFailed('settings-conflict');
+    else { scheduleSave(); VFSync._emit(); }
+  });
 
   // ページを閉じる/バックグラウンドに移る直前に、保留中の保存を確定させる
   // （デバウンス待ち中の未保存分が失われないように）
@@ -315,13 +345,246 @@
   });
   global.addEventListener('pagehide', flushIfPending);
 
+  const LEGACY_QUEUE_KEY = 'vocaforge:outbox';
+  const LEGACY_CLAIM_KEY = LEGACY_QUEUE_KEY + ':recovery-owner';
+  let legacyCache;
+  const recoveryConfirmations = new WeakMap();
+  const storeKeys = ['cards', 'logs', 'daily', 'seen', 'reviewCount'];
+  function ownerlessGuest() {
+    return global.VFOutbox?.guestReport?.() || { items: [], unreadable: false };
+  }
+  function confirmationRecord(scope, legacy, guest, includeLocal) {
+    return {
+      scope, raw: legacy.raw, claim: legacy.claim, guest: guest.items,
+      local: includeLocal ? storeKeys.map(key => localStorage.getItem(Store.K[key])) : null
+    };
+  }
+
+  function legacyQueue() {
+    let raw;
+    try {
+      raw = localStorage.getItem(LEGACY_QUEUE_KEY);
+      const claim = JSON.parse(localStorage.getItem(LEGACY_CLAIM_KEY));
+      if (!raw) return { raw, items: [], claim: null };
+      if (legacyCache?.raw !== raw) {
+        const items = JSON.parse(raw);
+        if (!Array.isArray(items) || items.some(item => !item?.id || !item.payload ||
+          !['card', 'log', 'daily'].includes(item.kind))) throw new Error('invalid-legacy-outbox');
+        legacyCache = { raw, items };
+      }
+      return { ...legacyCache, claim };
+    } catch (e) {
+      return { raw, items: [], unreadable: true };
+    }
+  }
+
+  function localCounts() {
+    try {
+      const { cards, logs, daily } = Store.exportData().data;
+      return { card: Object.keys(cards).length, log: logs.length, daily: Object.keys(daily).length };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  VFSync.recoveryStatus = function () {
+    const user = Auth.current() || null;
+    const scope = session;
+    const legacy = legacyQueue();
+    const guest = ownerlessGuest();
+    const owned = isCurrent(scope);
+    const localUnconfirmed = !!scope?.localUnconfirmed && localOwner() === null && Auth.current()?.uid === scope.uid;
+    const requiresConfirmation = !!user && (localUnconfirmed ||
+      (owned && (guest.items.length > 0 || (legacy.items.length > 0 && (!legacy.claim || scope.legacyChanged)))));
+    const counts = localUnconfirmed ? localCounts() : null;
+    let token = null;
+    if (requiresConfirmation && !legacy.unreadable && !guest.unreadable && (!localUnconfirmed || counts)) {
+      try {
+        token = {};
+        recoveryConfirmations.set(token, confirmationRecord(scope, legacy, guest, localUnconfirmed));
+      } catch (e) {}
+    }
+    const queued = owned ? global.VFOutbox?.queueReport?.() : null;
+    const pending = new Set(owned ? scope.remaining : null);
+    for (const item of queued?.items || []) pending.add(item.id);
+    return {
+      settingsPending: owned && !!Store.getSettingsSyncState().edit,
+      checkPending: owned && !!(scope.needsRecovery || scope.retry),
+      user, token, pending: pending.size, quarantined: legacy.items.length + guest.items.length,
+      recovering: !!(owned && (scope.initializing || scope.needsRecovery)),
+      quarantineUnreadable: !!(legacy.unreadable || guest.unreadable || (localUnconfirmed && !counts)), requiresConfirmation,
+      localCounts: counts || { card: 0, log: 0, daily: 0 },
+      error: (owned && (scope.recoveryError || queued?.error)) || scope?.confirmationError || null
+    };
+  };
+  VFSync.refreshRecovery = () => VFSync._emit();
+
+  VFSync.recoveryExport = function () {
+    const scope = session;
+    if (!scope || Auth.current()?.uid !== scope.uid) return null;
+    if (!isCurrent(scope) && !(scope.localUnconfirmed && localOwner() === null)) return null;
+    const legacy = legacyQueue();
+    let local = null, localRaw = null;
+    try { local = Store.exportData(); }
+    catch (e) { localRaw = Object.fromEntries(storeKeys.map(key => [key, localStorage.getItem(Store.K[key])])); }
+    return {
+      local, localRaw,
+      localDailyRaw: localStorage.getItem(Store.K.daily),
+      pending: global.VFOutbox?.queueReport?.().items || [],
+      guest: ownerlessGuest().items.map(entry => entry.item),
+      legacyQueue: !legacy.claim || legacy.claim.uid === scope.uid ? legacy.raw : null
+    };
+  };
+
+  async function digest(raw) {
+    const bytes = new TextEncoder().encode(raw);
+    const hash = await global.crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  VFSync.confirmRecovery = async function (uid, token) {
+    const scope = session;
+    const locks = global.navigator?.locks;
+    const approved = recoveryConfirmations.get(token);
+    if (!scope || approved?.scope !== scope || scope.uid !== uid || Auth.current()?.uid !== uid) return stale;
+    recoveryConfirmations.delete(token);
+    if (!locks) return { ok: false, error: 'recovery-lock-unavailable' };
+    let accepted;
+    try {
+      accepted = await locks.request(LEGACY_CLAIM_KEY, async () => {
+        const local = localOwner();
+        if (session !== scope || Auth.current()?.uid !== uid ||
+            !(local === uid || (local === null && scope.localUnconfirmed))) return false;
+        const legacy = legacyQueue();
+        const guest = ownerlessGuest();
+        const matchesApproval = (oldQueue, guestQueue) => !oldQueue.unreadable && !guestQueue.unreadable &&
+          equal({ ...approved, scope: null }, {
+            ...confirmationRecord(scope, oldQueue, guestQueue, scope.localUnconfirmed), scope: null
+          });
+        if (!matchesApproval(legacy, guest)) return false;
+        if (legacy.items.length && (!legacy.claim || legacy.claim.uid === uid)) {
+          const hash = await digest(legacy.raw);
+          if (session !== scope || Auth.current()?.uid !== uid || localOwner() !== local ||
+              !matchesApproval(legacyQueue(), ownerlessGuest())) return false;
+          localStorage.setItem(LEGACY_CLAIM_KEY, JSON.stringify({ uid, hash }));
+        }
+        if (local === null) localStorage.setItem(LOCAL_OWNER_KEY, uid);
+        if (guest.items.length && !global.VFOutbox.claimGuestQueue(uid)) throw new Error('guest-queue-claim-failed');
+        scope.settingsGuestError = Store.useSettingsAccount(uid);
+        scope.localUnconfirmed = false;
+        scope.legacyChanged = false;
+        scope.confirmationError = null;
+        scope.needsRecovery = true;
+        return true;
+      });
+    } catch (e) {
+      scope.confirmationError = e?.message || String(e);
+      VFSync._emit();
+      return { ok: false, error: scope.confirmationError };
+    }
+    if (!accepted || !isCurrent(scope)) return stale;
+    if (!scope.initializing) initialSync(scope);
+    VFSync._emit();
+    return { ok: true };
+  };
+
+  function retryRecovery(scope) {
+    if (!isCurrent(scope) || scope.retryTimer) return;
+    scope.retryDelay = Math.min((scope.retryDelay || 1500) * 2, 60000);
+    scope.retryTimer = setTimeout(() => {
+      scope.retryTimer = null;
+      if (isCurrent(scope)) initialSync(scope);
+    }, scope.retryDelay);
+  }
+  VFSync.requestRecovery = function () {
+    if (!isCurrent(session)) return;
+    session.needsRecovery = true;
+    VFSync._emit();
+    retryRecovery(session);
+  };
+
+  function recoverableRows(remote, ...sources) {
+    const cardRows = new Map(), logRows = new Map(), dailyRows = new Map();
+    const logKey = x => JSON.stringify([String(x.card_id), Number(x.reviewed_at)]);
+    const remoteLogs = new Set(remote.logs.map(logKey));
+    for (const { cards = {}, logs = [], daily = {} } of sources) {
+      for (const [cardId, state] of Object.entries(cards || {})) {
+        const time = Store.cardTouchedAt(state);
+        if (!state || (remote.cards[cardId] && Store.cardTouchedAt(remote.cards[cardId]) >= time)) continue;
+        const prev = cardRows.get(cardId);
+        if (!prev || prev.payload.updated_at_ms < time) {
+          cardRows.set(cardId, { id: 'card:' + cardId, kind: 'card',
+            payload: { ...state, card_id: cardId, updated_at_ms: time } });
+        }
+      }
+      for (const log of logs || []) {
+        if (!log?.card_id || !Number.isFinite(Number(log.reviewed_at)) || remoteLogs.has(logKey(log))) continue;
+        const key = logKey(log);
+        if (!logRows.has(key)) logRows.set(key, { id: 'log:' + log.card_id + '@' + log.reviewed_at,
+          kind: 'log', payload: log });
+      }
+      for (const [day, stats] of Object.entries(daily || {})) {
+        const prev = dailyRows.get(day);
+        const merged = global.VFOutbox.mergedDaily(prev?.payload.stats || remote.daily[day], stats);
+        dailyRows.set(day, { id: 'daily:' + day, kind: 'daily', payload: { day, stats: merged } });
+      }
+    }
+    function comparison(stats) {
+      return stableJSON({ ...stats, categories: [...stats.categories].sort() });
+    }
+    return [...cardRows.values(), ...dailyRows.values()].filter(row => {
+      if (row.kind !== 'daily' || !Object.hasOwn(remote.daily, row.payload.day)) return true;
+      const existing = global.VFOutbox.mergedDaily(remote.daily[row.payload.day], {});
+      return comparison(existing) !== comparison(row.payload.stats);
+    }).concat([...logRows.values()]);
+  }
+
+  async function recoverRows(scope, rows) {
+    const OB = global.VFOutbox;
+    if (!OB?.recover) return { ok: false, error: 'outbox-recovery-unavailable' };
+    scope.needsRecovery = false;
+
+    // 2万件の Store 上限に近い場合も、ローカルの未送信ログは合体より先に送る。
+    const candidates = recoverableRows(rows, Store.exportData().data);
+    scope.remaining = new Set(candidates.map(item => item.id));
+    VFSync._emit();
+    let from = 0;
+    const sent = await OB.recover(candidates, count => {
+      for (const row of candidates.slice(from, from + count)) scope.remaining.delete(row.id);
+      from += count;
+      VFSync._emit();
+    }, () => isCurrent(scope));
+    if (!isCurrent(scope) || !sent.ok) return sent;
+
+    const legacy = legacyQueue();
+    if (legacy.claim?.uid === scope.uid && legacy.items.length) {
+      if (await digest(legacy.raw) !== legacy.claim.hash) {
+        scope.legacyChanged = true;
+      } else {
+        const continues = () => isCurrent(scope) && localStorage.getItem(LEGACY_QUEUE_KEY) === legacy.raw;
+        const sorted = legacy.items.slice().sort((a, b) => a.kind.localeCompare(b.kind));
+        const ack = await OB.recover(sorted, () => {}, continues);
+        if (!isCurrent(scope) || !ack.ok) return ack;
+        if (!continues()) return { ok: false, error: 'legacy-queue-changed' };
+        localStorage.removeItem(LEGACY_QUEUE_KEY);
+        localStorage.removeItem(LEGACY_CLAIM_KEY);
+      }
+    }
+    if (!scope.needsRecovery) OB.clearStorageError();
+    return { ok: true };
+  }
+
   // ---- ローカルにゲストデータが存在するか ----
   function localHasData() {
-    const d = Store.exportData().data;
-    return (d.cards && Object.keys(d.cards).length > 0) ||
-           (Array.isArray(d.logs) && d.logs.length > 0) ||
-           (d.daily && Object.keys(d.daily).length > 0) ||
-           (d.seen && Object.keys(d.seen).length > 0);
+    try {
+      const d = Store.exportData().data;
+      return (d.cards && Object.keys(d.cards).length > 0) ||
+             (Array.isArray(d.logs) && d.logs.length > 0) ||
+             (d.daily && Object.keys(d.daily).length > 0) ||
+             (d.seen && Object.keys(d.seen).length > 0) || d.reviewCount > 0;
+    } catch (e) {
+      return true;
+    }
   }
   function cloudHasData(data) {
     if (!data) return false;
@@ -335,6 +598,7 @@
   function initialSync(scope) {
     if (!isCurrent(scope) || scope.initializing) return;
     scope.initializing = true;
+    scope.recoveryVerified = false;
     VFSync._initializing = true;
     // Supabase の認証通知内で通信を開始しない。
     Promise.resolve().then(async () => {
@@ -354,23 +618,12 @@
         if (isCurrent(scope)) {
           scope.initializing = false;
           VFSync._initializing = false;
+          if (scope.retry || scope.needsRecovery) retryRecovery(scope);
+          else scope.retryDelay = 0;
+          VFSync._emit();
         }
       }
     });
-  }
-
-  // サーバーから受け取った時刻を「実時間はこれ以降」という基準として記録し、
-  // 保存済みのセッション記録を新しい基準で再検証する（未来を捨て、72時間で丸める）。
-  function noteServerTime(ms) {
-    if (typeof ms !== 'number' || !isFinite(ms) || ms <= 0) return;
-    try {
-      const before = Store.getLastSeenServerTime ? Store.getLastSeenServerTime() : 0;
-      if (Store.setLastSeenServerTime) Store.setLastSeenServerTime(ms);
-      if (ms > before && Store.reconcileDailySessions) {
-        const n = Store.reconcileDailySessions(Date.now());
-        if (n) console.info('[VFSync] session times reconciled: ' + n);
-      }
-    } catch (e) {}
   }
 
   // ---- ログイン時の読み込み: カード1枚ずつの「合体」----
@@ -392,12 +645,28 @@
     if (!isCurrent(scope)) return stale;
     if (!ds.ok) return { ok: false, error: ds.error };
 
+    return { ok: true, cards: cs.cards, logs: rl.logs, daily: ds.daily };
+  }
+
+  // 旧領域だけのキーを発見したら専用移行を待つ。先に同じ日の新規行を作ると
+  // 非上書きのバックフィルが旧日次の値を取り込めなくなる。
+  function legacyCovered(cloud, rows) {
+    if (!cloud) return true;
+    const key = x => JSON.stringify([x?.card_id, x?.reviewed_at]);
+    const logs = new Set(rows.logs.map(key));
+    return Object.keys(cloud.cards || {}).every(id => Object.hasOwn(rows.cards, id))
+      && Object.keys(cloud.daily || {}).every(day => Object.hasOwn(rows.daily, day))
+      && (cloud.logs == null || (Array.isArray(cloud.logs) && cloud.logs.every(x => logs.has(key(x)))));
+  }
+  VFSync.canDrainRows = uid => isCurrent(session) && session.uid === uid && !!session.rowsChecked;
+
+  function mergeRows(rows) {
     // 1) カード状態: カードID単位で updated_at_ms が新しい方を採用
-    const cards = Store.mergeCardStatesByTime(cs.cards);
+    const cards = Store.mergeCardStatesByTime(rows.cards);
     // 2) 復習ログ: 手元に無いものだけ追加して時刻順に並べ直す（手元のログは消さない）
-    const logs = Store.appendMissingLogs(rl.logs);
+    const logs = Store.appendMissingLogs(rows.logs);
     // 3) 日次記録: 同じ日付は項目の型ごとに合体（絶対に足し算しない）
-    const daily = Store.mergeDailyStatsRows(ds.daily);
+    const daily = Store.mergeDailyStatsRows(rows.daily);
 
     // dueTotal は「その日の期限カード総数」なので本来どの端末でも同じ値になるはず。
     // 食い違いは確定処理のバグの兆候なので、大きい方を採用した上で警告する。
@@ -407,35 +676,17 @@
         + ' → 大きい方を採用しました（確定処理のバグの可能性）');
     });
 
-    // 5) 合体の結果「手元の方が新しかった」カードは箱に入れてサーバーへ反映する
-    let queued = 0;
-    const toPush = cards.toPush || [];
-    if (toPush.length && OB.enqueueCards) {
-      const all = Store.getAllCards();
-      queued = OB.enqueueCards(toPush.map(function (id) {
-        return { cardId: id, state: all[id] };
-      }));
-    }
-
-    // 7) 合体の結果をログ出力する
-    console.log('[VFSync] 合体: サーバーから ' + cards.fromServer + '件'
-      + ' / 手元が新しい ' + cards.localNewer + '件'
-      + ' / 新規取得 ' + cards.added + '件'
-      + '（カード合計 ' + cards.total + '件・同時刻 ' + cards.same + '件'
-      + '・手元のみ ' + cards.localOnly + '件'
-      + '／ログ +' + logs.added + '件（計 ' + logs.total + '件）'
-      + '／日次 ' + daily.days + '日分'
-      + '／送信待ちに追加 ' + queued + '件）');
-
-    return { ok: true, cards: cards, logs: logs, daily: daily, queued: queued, remoteCards: cs.cards };
+    return !!(cards.fromServer || cards.added || logs.added || daily.changed);
   }
 
   async function runInitialSync(scope) {
     VFSync.status = 'syncing'; VFSync._emit();
     if (!isCurrent(scope)) return;
 
-    // 1) 設定は従来どおり user_data から読む（ここはまだ変えない）。
-    const res = await Auth.loadCloud();
+    if (scope.settingsGuestError) scope.settingsGuestError = Store.useSettingsAccount(scope.uid);
+    // 設定は学習データ全体の時刻とは独立して照合する。
+    const settingsAtRead = Store.getSettingsSyncState();
+    const res = await Auth.loadCloud(scope.uid);
     if (!isCurrent(scope)) return;
     if (!res.ok) {
       scope.retry = true;
@@ -445,99 +696,76 @@
       return;
     }
 
-    // サーバー由来の時刻を基準として保存し、貯まっていたセッション記録を再検証する。
-    // ・基準より未来の時刻を持つセッションは捨てる
-    // ・72時間より古いものは 72時間前に丸める
-    noteServerTime(res.updatedAt);
+    // 壊れた日次コレクションを正規化や時計補正で失わないよう、保存原本を先に確かめる。
+    const rawDaily = JSON.parse(localStorage.getItem(Store.K.daily) ?? '{}');
+    if (!isObject(rawDaily) || Object.values(rawDaily).some(stats =>
+      !Store.validDailyRecord(stats))) throw new Error('daily-record-unreadable');
+
+    // updated_at_ms は旧版が記録した内容の時刻。現在のサーバー時計として
+    // 使用すると、それ以降のオフラインセッションを未来扱いで失う。
 
     const cloud = res.data;            // null もしくは {cards,logs,settings,daily,seen}
     const cloudUpdatedAt = res.updatedAt || 0;
-    const localUpdatedAt = Store.getUpdatedAt();
     const hasCloud = cloudHasData(cloud);
     const hasLocal = localHasData();
 
-    // 旧方式の user_data の中身を退避しておく。
-    // 「設定だけ」を保存するときにこれを一緒に書き戻すため、
-    // cards / logs / daily / seen がサーバーから消えることはない。
-    _cloudBackup = {
-      cards: (cloud && cloud.cards) || {},
-      logs: (cloud && cloud.logs) || [],
-      daily: (cloud && cloud.daily) || {},
-      seen: (cloud && cloud.seen) || {},
-      reviewCount: (cloud && typeof cloud.reviewCount === 'number') ? cloud.reviewCount : 0
-    };
-    _cloudBackupOk = true;
-    _serverSettingsJSON = stableJSON((cloud && cloud.settings) || {});
+    const settingsRemote = readSettings(res);
+    let settingsStorageError = scope.settingsGuestError;
+    try {
+      acceptSettingsRead(settingsRemote, settingsAtRead);
+      scope.settingsAvailable = versionValid(settingsRemote.version);
+    } catch (e) {
+      scope.settingsAvailable = false;
+      settingsStorageError ||= e?.message || String(e);
+    }
 
-    let action = 'none';
-    if (!hasCloud && hasLocal) action = 'push';
-    else if (!hasLocal && hasCloud) action = 'pull';
-    else if (hasCloud && hasLocal) action = (cloudUpdatedAt === localUpdatedAt) ? 'none' : 'merge';
-    console.log('[VFSync] initialSync cloud=' + cloudUpdatedAt + ' local=' + localUpdatedAt + ' action=' + action);
-
-    // 2) 行単位（card_states / review_logs / daily_stats）の合体。これが新しい本流。
-    //    旧方式の取り込みより先に行う。後にすると旧方式が先に同じ内容を入れてしまい、
-    //    合体の件数が実態を表さなくなる（旧方式を消したときに動くのはこちらなので、
-    //    こちらが主役として動いていることをログで確認できるようにしておく）。
-    //    失敗しても既存の丸ごと同期は止めない。
+    // 読取に失敗した場合は差分を確定できないため、ローカルへの合体も待つ。
     const rows = await pullRows(scope);
     if (!isCurrent(scope)) return;
-    scope.retry = !rows.ok && rows.error !== 'outbox-unavailable';
-    if (!rows.ok) {
-      console.warn('[VFSync] 行単位の読み込みに失敗しました（丸ごと同期は継続します）:', rows.error);
-    }
-
-    // 3) 旧方式（user_data の丸ごと保存）の内容も取り込む。
-    //    ここは「合体」であって全置換ではないので、何も捨てない。
-    //    行単位テーブルへの移行が済むまでの保険として残している。
-    if (hasCloud) {
-      Store.mergeData(Object.assign({}, cloud, { updatedAt: cloudUpdatedAt }));
-
-      // 旧方式からだけ入ってきたカード（行単位テーブルにまだ無い過去分）も箱に入れる。
-      // mergeCardStatesByTime は何度実行しても結果が変わらないので、取得済みの
-      // サーバー内容ともう一度突き合わせ、まだ送っていない分だけ拾う。
-      if (rows.ok && global.VFOutbox && global.VFOutbox.enqueueCards) {
-        try {
-          const already = Object.create(null);
-          (rows.cards.toPush || []).forEach(function (id) { already[id] = 1; });
-          const again = Store.mergeCardStatesByTime(rows.remoteCards);
-          const extra = (again.toPush || []).filter(function (id) { return !already[id]; });
-          if (extra.length) {
-            const all2 = Store.getAllCards();
-            const n = global.VFOutbox.enqueueCards(extra.map(function (id) {
-              return { cardId: id, state: all2[id] };
-            }));
-            if (n) console.log('[VFSync] 旧方式から取り込んだ分を送信待ちに追加 ' + n + '件');
-          }
-        } catch (e) { /* 保険の処理なので失敗しても同期は続ける */ }
-      }
-    }
-
-    // 4) 以降の自動保存を有効化。
-    //    旧方式が停止中の場合、ここでの pushNow は「設定のみ」の送信になる
-    //    （設定に変化が無ければ通信も起きない）。
-    VFSync.enabled = true;
-
-    // クラウドの丸ごとバックアップが空 = この端末の学習データがまだサーバーに無い。
-    // 旧方式の丸ごと送信を止めたので、代わりに行単位テーブルへまとめて移送する。
-    if (!hasCloud && hasLocal && !VFSync.legacyFullPush
-        && global.VFOutbox && global.VFOutbox.enqueueAllLocal) {
-      console.log('[VFSync] サーバーに学習データがありません。行単位テーブルへ移送します。');
-      try { global.VFOutbox.enqueueAllLocal(); } catch (e) {}
-    }
-    if (action === 'push' || action === 'merge') {
-      const stamp = Math.max(cloudUpdatedAt, Store.getUpdatedAt() || 0, localUpdatedAt || 0);
-      await pushNow(stamp, scope);
-      if (!isCurrent(scope)) return;
-    } else if (action === 'none' && !hasCloud && !hasLocal) {
-      // どちらも空 → 何もしない（ページを開いただけでサーバー時刻を進めない）
-      VFSync.status = 'idle';
-      VFSync.lastError = null;
+    if (rows.ok && !legacyCovered(cloud, rows)) {
+      scope.retry = true;
+      scope.rowsChecked = false;
+      scope.recoveryError = '旧学習記録の移行待ちです。端末のデータを残したまま移行後に再試行してください。';
+      VFSync.status = 'error';
+      VFSync.lastError = scope.recoveryError;
       VFSync._emit();
+      return;
+    }
+    scope.rowsChecked = rows.ok;
+    const recovery = rows.ok ? await recoverRows(scope, rows) : rows;
+    if (!isCurrent(scope)) return;
+    scope.retry = !recovery.ok;
+    scope.recoveryError = recovery.ok ? null : recovery.error || recovery.reason || 'row-sync-failed';
+    if (!recovery.ok) {
+      VFSync.status = 'error';
+      VFSync.lastError = scope.recoveryError;
+      VFSync._emit();
+      return;
+    }
+
+    // 照合中に箱へ入らなかった学習分は、Store 上限で消える前に改めて照合する。
+    if (scope.needsRecovery) {
+      scope.retry = true;
+      return;
+    }
+    const rowsBrought = mergeRows(rows);
+    // user_data のカード・ログ・日次は専用の DB 移行に委ねる。
+    // 行単位テーブルを持たない既存メタデータだけをここで取り込む。
+    if (hasCloud) {
+      Store.mergeData({ seen: cloud.seen, reviewCount: cloud.reviewCount, updatedAt: cloudUpdatedAt },
+        { includeSettings: false });
+    }
+    scope.recoveryVerified = true;
+    VFSync.enabled = true;
+    if (settingsStorageError) {
+      settingsFailed(settingsStorageError);
+    } else if (Store.getSettingsSyncState().edit) {
+      await pushNow(scope);
+      if (!isCurrent(scope)) return;
+    } else if (hasCloud || hasLocal || settingsRemote.settings) {
+      settingsSaved();
     } else {
-      // 時刻が完全に一致（何も変わっていない）／取り込むだけ → push しない
-      VFSync.status = 'saved';
-      VFSync.lastSavedAt = Date.now();
+      VFSync.status = 'idle';
       VFSync.lastError = null;
       VFSync._emit();
     }
@@ -549,10 +777,13 @@
     }
 
     if (!isCurrent(scope)) return;
-    if (_serverSettingsJSON !== stableJSON(Store.getStoredSettings?.() || {})) scheduleSave();
-    const rowsBrought = !!(rows.ok && (rows.cards.fromServer || rows.cards.added || rows.logs.added || rows.daily.changed));
     if (hasCloud || rowsBrought) rerender();
-    console.log('[VFSync] initialSync done action=' + action + ' local=' + Store.getUpdatedAt());
+    else rerenderIfSettingsChanged(settingsAtRead.value);
+  }
+
+  function rerenderIfSettingsChanged(previous) {
+    const route = global.VF?.STATE?.route;
+    if (route !== 'session' && route !== 'flash' && !equal(previous, Store.getStoredSettings())) rerender();
   }
 
   function rerender() {
@@ -602,12 +833,10 @@
   }
 
   function stopSync() {
+    clearTimeout(session?.retryTimer);
     session = null;
     clearTimeout(saveTimer);
     saveTimer = null;
-    _cloudBackup = null;
-    _cloudBackupOk = false;
-    _serverSettingsJSON = null;
     VFSync._initializing = false;
     VFSync.enabled = false;
     VFSync.status = 'idle';
@@ -620,28 +849,63 @@
   let authResolved = false;
   function reloadIfOwnerChanged() {
     if (reloading) return true;
-    if (!authResolved || ownsLocalData(session?.uid || null)) return false;
+    const owner = localOwner();
+    if (!authResolved || ownsLocalData(session?.uid || null) || (heldOwner && owner === heldOwner) ||
+        (session?.localUnconfirmed && owner === null)) return false;
     stopSync();
     reloading = true;
     global.location?.reload();
     return true;
   }
   global.addEventListener('storage', event => {
-    if (event.key === LOCAL_OWNER_KEY || event.key === null) reloadIfOwnerChanged();
+    if ((event.key === LOCAL_OWNER_KEY || event.key === null) && reloadIfOwnerChanged()) return;
+    if (event.key?.startsWith(LEGACY_QUEUE_KEY)) VFSync._emit();
+    if (isCurrent(session) && event.key === Store.settingsSyncKey()) {
+      const state = Store.getSettingsSyncState();
+      if (state.conflict) settingsFailed('settings-conflict');
+      else if (!state.edit && VFSync.enabled) settingsSaved();
+      else {
+        VFSync._emit();
+        if (state.edit) scheduleSave();
+      }
+      let previous;
+      try { previous = event.oldValue ? JSON.parse(event.oldValue).value : {}; }
+      catch (e) { previous = {}; }
+      rerenderIfSettingsChanged(previous);
+    }
   });
 
   // 同じ UID への再ログインも別の同期セッション。旧セッションの結果は適用しない。
   Auth.onChange((user) => {
     if (reloadIfOwnerChanged()) return;
     const uid = user?.uid || null;
-    const previous = localOwner() || session?.uid || null;
-    if (uid === (session?.uid || null) && uid === previous) {
+    const previous = localOwner();
+    if (uid === (session?.uid || null) && (uid === previous || session?.localUnconfirmed)) {
       authResolved = true;
-      if (session?.retry) initialSync(session);
+      if (session && (session.retry || session.needsRecovery || !session.settingsAvailable || session.settingsGuestError)) initialSync(session);
       return;
     }
     authResolved = true;
+    const safeToLeave = !!(session?.uid === previous && session.recoveryVerified &&
+      !session.retry && !session.needsRecovery && !session.recoveryError);
     stopSync();
+    heldOwner = null;
+
+    // 別のアカウントになっても、照合中・復旧中の Store は元の所有者のまま保持する。
+    if (previous && previous !== uid && localHasData() && !safeToLeave) {
+      const route = global.VF?.STATE?.route;
+      if (global.__go && (route === 'session' || route === 'flash')) {
+        const leave = () => global.__go('home');
+        if (global.VFOutbox?.withAccount) global.VFOutbox.withAccount(previous, leave);
+        else leave();
+      }
+      heldOwner = previous;
+      VFSync.status = 'error';
+      VFSync.lastError = 'local-data-belongs-to-another-account';
+      if (global.__go) global.__go('home');
+      VFSync._emit();
+      return;
+    }
 
     // A → B（ログアウト通知を挟まない切り替え）も、A のデータを先に退避。
     if (previous && previous !== uid) {
@@ -652,20 +916,26 @@
         else leave();
       }
       backupBeforeReset();
-      Store.reset();
+      Store.reset({ preserveAccountSettings: true });
       if (global.__go) global.__go('home');
     }
-    rememberLocalOwner(uid);
-    if (uid) global.VFOutbox?.claimGuestQueue?.(uid);
+    const guest = ownerlessGuest();
+    const localUnconfirmed = !!uid && previous === null && (localHasData() || guest.items.length > 0 || guest.unreadable);
+    if (!localUnconfirmed && previous !== undefined) rememberLocalOwner(uid);
+    const settingsGuestError = ownsLocalData(uid) && Store.useSettingsAccount(uid);
     session = uid ? {
-      uid, initializing: false, retry: false, settingsAtStart: stableJSON(Store.getStoredSettings?.() || {})
+      uid, initializing: false, retry: false, settingsAvailable: false, localUnconfirmed, settingsGuestError
     } : null;
+    if (!localUnconfirmed && !ownsLocalData(uid)) {
+      VFSync.status = 'error';
+      VFSync.lastError = 'local-owner-storage-failed';
+    }
     VFSync._emit();
     if (session) initialSync(session);
   });
 
   global.addEventListener('online', () => {
-    if (session?.retry) initialSync(session);
+    if (session && (session.retry || session.needsRecovery || !session.settingsAvailable || session.settingsGuestError)) initialSync(session);
     else if (VFSync.enabled && VFSync.status === 'error') pushNow();
   });
 
