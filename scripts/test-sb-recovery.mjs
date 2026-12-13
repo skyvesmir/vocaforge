@@ -163,7 +163,7 @@ function tab(localStorage, db, initialUser, cloud = null, initialize = () => {})
 }
 async function settled(tab) {
   for (let i = 0; i < 100; i++) {
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise(resolve => setTimeout(resolve, 5));
     if (!tab.VFSync._initializing) return;
   }
   assert.fail('initial sync did not settle');
@@ -394,3 +394,38 @@ console.log('Unmigrated legacy keys block recovery and queued writes');
   assert.equal(db.data.review_logs.some(row => row.card_id === 'later-local'), true);
   console.log('A failed enqueue during a second pull remains recoverable before the local log cap');
 }
+
+{
+  const db = database(), local = storage();
+  local.setItem(owner, 'A');
+  const raw = { [day]: { review: 3, themes: { prior: ['keep'] } } };
+  db.beforeRead = table => {
+    if (table === 'daily_stats') {
+      // A second tab replaces the snapshot after loadCloud but before the row read returns.
+      local.setItem('vocaforge:daily', JSON.stringify(raw));
+    }
+  };
+  const a = tab(local, db, 'A');
+  await settled(a);
+  assert.equal(a.VFSync.lastError, 'daily-record-unreadable');
+  assert.deepEqual(JSON.parse(local.getItem('vocaforge:daily')), raw);
+  assert.deepEqual(db.writes, []);
+  console.log('A malformed snapshot introduced during the row read stays untouched');
+}
+
+for (const malformedLocal of [true, false]) {
+  const db = database(), local = storage();
+  local.setItem(owner, 'A');
+  const bad = { [day]: { themes: { old: ['keep'] } } };
+  const good = { '2026-12-09': { review: 1 } };
+  const before = JSON.stringify(malformedLocal ? bad : good);
+  local.setItem('vocaforge:daily', before);
+  const a = tab(local, db, 'A');
+  const result = a.Store.importData({ type: 'vocaforge-backup',
+    data: { cards: { extra: card(now) }, daily: malformedLocal ? good : bad } }, 'merge');
+  assert.equal(result.ok, false);
+  assert.equal(local.getItem('vocaforge:daily'), before);
+  assert.equal(a.Store.getCard('extra'), null);
+  await settled(a);
+}
+console.log('Merge checks both daily sources before any write');

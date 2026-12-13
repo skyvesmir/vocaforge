@@ -539,6 +539,13 @@
     }).concat([...logRows.values()]);
   }
 
+  // 取得待ちの間にもインポートや別タブで保存原本が変わり得る。
+  function checkDailySource() {
+    const rawDaily = JSON.parse(localStorage.getItem(Store.K.daily) ?? '{}');
+    if (!isObject(rawDaily) || Object.values(rawDaily).some(stats =>
+      !Store.validDailyRecord(stats))) throw new Error('daily-record-unreadable');
+  }
+
   async function recoverRows(scope, rows) {
     const OB = global.VFOutbox;
     if (!OB?.recover) return { ok: false, error: 'outbox-recovery-unavailable' };
@@ -696,11 +703,6 @@
       return;
     }
 
-    // 壊れた日次コレクションを正規化や時計補正で失わないよう、保存原本を先に確かめる。
-    const rawDaily = JSON.parse(localStorage.getItem(Store.K.daily) ?? '{}');
-    if (!isObject(rawDaily) || Object.values(rawDaily).some(stats =>
-      !Store.validDailyRecord(stats))) throw new Error('daily-record-unreadable');
-
     // updated_at_ms は旧版が記録した内容の時刻。現在のサーバー時計として
     // 使用すると、それ以降のオフラインセッションを未来扱いで失う。
 
@@ -731,6 +733,8 @@
       VFSync._emit();
       return;
     }
+    scope.rowsChecked = false;
+    checkDailySource();
     scope.rowsChecked = rows.ok;
     const recovery = rows.ok ? await recoverRows(scope, rows) : rows;
     if (!isCurrent(scope)) return;
@@ -748,6 +752,7 @@
       scope.retry = true;
       return;
     }
+    checkDailySource();
     const rowsBrought = mergeRows(rows);
     // user_data のカード・ログ・日次は専用の DB 移行に委ねる。
     // 行単位テーブルを持たない既存メタデータだけをここで取り込む。

@@ -1070,6 +1070,12 @@
         const inCount = typeof d.reviewCount === 'number' ? d.reviewCount : logs.length;
 
         if (mode === 'merge') {
+          // 合体で正規化できない日を黙って落とさない。書き込み開始前に双方を検査する。
+          const localDaily = JSON.parse(localStorage.getItem(K.daily) ?? '{}');
+          if (!isObj(localDaily) || (d.daily != null && !isObj(d.daily)) ||
+              [localDaily, daily].some(days => Object.values(days).some(v => !validDailyRecord(v)))) {
+            return { ok: false, error: '日次記録の形式を確認してください。統合を中止しました。' };
+          }
           // cards / logs / daily / seen / reviewCount は同期経路と同じ共通規則で合体する。
           // （以前はここだけ「カードは取り込み側で上書き」「日次は加算」という別規則で、
           //   同じファイルを2回取り込むと日次が二重計上され、復習済みカードが
@@ -1078,7 +1084,7 @@
             {
               cards: load(K.cards, {}),
               logs: loadLogs(),
-              daily: load(K.daily, {}),
+              daily: localDaily,
               seen: load(K.seen, {}),
               reviewCount: this.getReviewCount()
             },
