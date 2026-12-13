@@ -179,6 +179,7 @@
     if (t - lastSaveAt >= SAVE_EVERY_MS) commit(t);
     if (t - lastSyncAt >= SYNC_EVERY_MS && wasStudying) enqueueToday(t);
   }
+  global.VFStudyTime.routeChanged = tick;
   setInterval(tick, TICK_MS);
 
   // ---- 操作 ----
@@ -243,7 +244,16 @@
 
     const close = global.__attachModal(root, null, null, {
       dismissible: false,
-      onClose() { dialogOpen = false; }
+      onClose(reason) {
+        dialogOpen = false;
+        // 外部の画面遷移ではボタンの resume 処理を通らない。
+        // 旧学習画面の計測を終了し、非表示中は復帰時まで停止を維持する。
+        if (reason === 'route-change') {
+          const t = Date.now();
+          counter.setStudying(t, false);
+          if (global.document.visibilityState !== 'hidden') counter.resume(t);
+        }
+      }
     });
     function leaveStudy() {
       const r = route();
