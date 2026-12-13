@@ -49,12 +49,22 @@ SELECT count(*) FILTER (WHERE data IS NOT NULL AND jsonb_typeof(data) <> 'object
        count(*) FILTER (WHERE data ? 'logs' AND jsonb_typeof(data->'logs') NOT IN ('array', 'null')) AS bad_logs,
        count(*) FILTER (WHERE data ? 'daily' AND jsonb_typeof(data->'daily') NOT IN ('object', 'null')) AS bad_daily
 FROM public.user_data;
-SELECT count(*) FILTER (WHERE jsonb_typeof(stats) IS DISTINCT FROM 'object') AS bad_existing_daily,
-       count(*) FILTER (WHERE EXISTS (
-         SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(stats->'sessionStarts') = 'array'
-           THEN stats->'sessionStarts' ELSE '[]'::jsonb END) AS session(value)
-         WHERE jsonb_typeof(value) = 'object' AND jsonb_typeof(value->'startedAt') <> 'string'
-           AND value->'startedAt' NOT IN ('null'::jsonb, 'false'::jsonb, '0'::jsonb)
-       )) AS bad_existing_daily_session_keys
-FROM public.daily_stats;
+-- Inventory writers that require explicit approval and tests for helper EXECUTE.
+SELECT rolname AS additional_daily_writer FROM pg_roles
+WHERE rolname NOT IN ('anon','authenticated','service_role', current_user)
+  AND NOT rolsuper
+  AND has_any_column_privilege(oid, 'public.daily_stats', 'UPDATE');
+SELECT count(*) FILTER (WHERE jsonb_typeof(stats) IS DISTINCT FROM 'object'
+  OR jsonb_typeof(stats->'game') <> 'object'
+  OR jsonb_typeof(stats->'themes') <> 'object'
+  OR jsonb_typeof(stats->'categories') <> 'array'
+  OR jsonb_typeof(stats->'sessionStarts') <> 'array'
+  OR EXISTS (SELECT 1 FROM jsonb_each(CASE WHEN jsonb_typeof(stats->'themes')='object'
+    THEN stats->'themes' ELSE '{}'::jsonb END) WHERE jsonb_typeof(value)<>'object')
+  OR EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(stats->'categories')='array'
+    THEN stats->'categories' ELSE '[]'::jsonb END) WHERE jsonb_typeof(value)<>'string')
+  OR EXISTS (SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(stats->'sessionStarts')='array'
+    THEN stats->'sessionStarts' ELSE '[]'::jsonb END)
+    WHERE jsonb_typeof(value->'startedAt') IS DISTINCT FROM 'string' OR value->>'startedAt'='')
+) AS bad_existing_daily FROM public.daily_stats;
 ROLLBACK;
