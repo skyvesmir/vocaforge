@@ -8,6 +8,10 @@ on:
       - 'scripts/test-supabase-postgres/**'
       - '.github/workflows/supabase.yml'
       - 'public/static/store.js'
+      - 'public/static/outbox.js'
+      - 'public/static/cloud-sync.js'
+      - 'public/static/supabase-auth.js'
+      - 'scripts/test-sb-*'
   push:
     branches: [main]
   workflow_dispatch:
@@ -27,3 +31,6 @@ jobs:
         with:
           node-version: '22'
       - run: bash scripts/test-supabase-postgres.sh
+      - run: bash scripts/test-sb-rest.sh
+      - run: node scripts/test-sb-recovery.mjs
+      - run: node scripts/test-sb-settings.mjs
