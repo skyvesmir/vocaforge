@@ -104,6 +104,9 @@ BEGIN
   END IF;
 
   SELECT * INTO current_row FROM public.user_data WHERE user_id = uid FOR UPDATE;
+  IF jsonb_typeof(current_row.data->'settings') NOT IN ('object', 'null') THEN
+    RAISE EXCEPTION 'invalid stored settings' USING ERRCODE = '22023';
+  END IF;
   current_settings := CASE WHEN jsonb_typeof(current_row.data->'settings') = 'object'
                            THEN current_row.data->'settings' ELSE NULL END;
   IF current_row.settings_version IS DISTINCT FROM p_expected_version
@@ -241,16 +244,20 @@ BEGIN
   IF jsonb_typeof(NEW.stats) IS DISTINCT FROM 'object' THEN
     RAISE EXCEPTION 'invalid daily stats' USING ERRCODE = '22023';
   END IF;
-  -- Avoid replacing an existing malformed session key with an inferred string.
-  -- Historic clients use ISO strings. Falsey legacy values carry no key.
+  -- Never normalize a malformed collection out of existence on the next write.
   IF EXISTS (
     SELECT 1 FROM (VALUES (NEW.stats), (CASE WHEN TG_OP = 'UPDATE' THEN OLD.stats END)) AS candidate(stats)
-    CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(stats->'sessionStarts') = 'array'
-      THEN stats->'sessionStarts' ELSE '[]'::jsonb END) AS session(value)
-    WHERE jsonb_typeof(value) = 'object' AND jsonb_typeof(value->'startedAt') <> 'string'
-      AND value->'startedAt' NOT IN ('null'::jsonb, 'false'::jsonb, '0'::jsonb)
+    WHERE jsonb_typeof(stats) <> 'object'
+       OR jsonb_typeof(stats->'game') <> 'object'
+       OR jsonb_typeof(stats->'themes') <> 'object'
+       OR jsonb_typeof(stats->'categories') <> 'array'
+       OR jsonb_typeof(stats->'sessionStarts') <> 'array'
+       OR EXISTS (SELECT 1 FROM jsonb_each(stats->'themes') WHERE jsonb_typeof(value) <> 'object')
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(stats->'categories') WHERE jsonb_typeof(value) <> 'string')
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(stats->'sessionStarts')
+                  WHERE jsonb_typeof(value->'startedAt') IS DISTINCT FROM 'string' OR value->>'startedAt' = '')
   ) THEN
-    RAISE EXCEPTION 'invalid daily session key' USING ERRCODE = '22023';
+    RAISE EXCEPTION 'invalid daily collection' USING ERRCODE = '22023';
   END IF;
   IF TG_OP = 'UPDATE' THEN
     IF (NEW.user_id, NEW.day) IS DISTINCT FROM (OLD.user_id, OLD.day) THEN

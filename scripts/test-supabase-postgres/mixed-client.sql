@@ -120,6 +120,10 @@ BEGIN
     RAISE EXCEPTION 'malformed daily session key was overwritten';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
   BEGIN
+    UPDATE public.daily_stats SET stats='{"themes":{"legacy":[1,2]}}' WHERE day='2026-12-02';
+    RAISE EXCEPTION 'malformed theme silently dropped';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN
     UPDATE public.daily_stats SET stats='null' WHERE day='2026-12-02';
     RAISE EXCEPTION 'null daily UPDATE';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
@@ -198,3 +202,17 @@ SET ROLE service_role;
 SELECT public.vf_test_assert((SELECT count(*) FROM public.user_data)=3, 'service role retained admin reads');
 UPDATE public.daily_stats SET stats='{"adminField":true}' WHERE day='2026-12-10';
 RESET ROLE;
+
+RESET ROLE;
+BEGIN;
+UPDATE public.user_data SET data='{"settings":[1]}' WHERE user_id='00000000-0000-0000-0000-000000000001';
+SET LOCAL ROLE authenticated;
+SET LOCAL request.jwt.claims = '{"sub":"00000000-0000-0000-0000-000000000001"}';
+DO $$
+BEGIN
+  PERFORM public.vf_save_settings_v1(auth.uid(),1,NULL,'{}');
+  RAISE EXCEPTION 'malformed saved settings treated as absent';
+EXCEPTION WHEN invalid_parameter_value THEN RAISE NOTICE 'PASS malformed settings protected';
+END;
+$$;
+ROLLBACK;
