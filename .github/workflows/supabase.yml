@@ -12,6 +12,7 @@ on:
       - 'public/static/cloud-sync.js'
       - 'public/static/supabase-auth.js'
       - 'scripts/test-sb-*'
+      - 'scripts/test-release-*'
   push:
     branches: [main]
   workflow_dispatch:
@@ -32,5 +33,6 @@ jobs:
           node-version: '22'
       - run: bash scripts/test-supabase-postgres.sh
       - run: bash scripts/test-sb-rest.sh
+      - run: bash scripts/test-release-db.sh
       - run: node scripts/test-sb-recovery.mjs
       - run: node scripts/test-sb-settings.mjs
