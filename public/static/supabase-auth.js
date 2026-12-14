@@ -24,7 +24,8 @@ const SUPABASE_ANON_KEY = cfgStr('SUPABASE_ANON_KEY');
 //     user_id uuid primary key references auth.users(id) on delete cascade,
 //     data jsonb,
 //     updated_at timestamptz default now(),
-//     updated_at_ms bigint
+//     updated_at_ms bigint,
+//     settings_version bigint not null default 0
 //   );
 //   alter table public.user_data enable row level security;
 //   create policy "own rows" on public.user_data
@@ -122,52 +123,41 @@ const VFAuth = {
   // ---- Supabase DB 同期 ----
   // クラウドの学習データを取得（未ログイン/未保存なら null）
   // 返り値: { ok, data } | { ok:false, error }
-  async loadCloud() {
+  async loadCloud(expectedUid = VFAuth.user?.uid) {
     if (!supabase) return CLOUD_OFF;
-    if (!VFAuth.user) return { ok: false, error: 'not-logged-in' };
+    if (!expectedUid || VFAuth.user?.uid !== expectedUid) return { ok: false, error: 'account-changed' };
     try {
-      const { data: row, error } = await supabase
-        .from(TABLE)
-        .select('data, updated_at_ms')
-        .eq('user_id', VFAuth.user.uid)
-        .maybeSingle();
+      const read = columns => supabase.from(TABLE).select(columns).eq('user_id', expectedUid).maybeSingle();
+      let { data: row, error } = await read('data, updated_at_ms, settings_version');
+      let settingsCasAvailable = true;
+      if (error?.code === '42703' || error?.code === 'PGRST204') {
+        // SQLの適用前や切り戻し後もバックアップを読み込める。設定はローカルに保留する。
+        if (VFAuth.user?.uid !== expectedUid) return { ok: false, error: 'account-changed' };
+        ({ data: row, error } = await read('data, updated_at_ms'));
+        settingsCasAvailable = false;
+      }
       if (error) return { ok: false, error: error.message || String(error) };
-      if (!row) return { ok: true, data: null };
-      return { ok: true, data: row.data || null, updatedAt: row.updated_at_ms || null };
+      return { ok: true, data: row?.data ?? null, updatedAt: row?.updated_at_ms ?? null,
+        settingsVersion: settingsCasAvailable ? (row ? row.settings_version : 0) : null };
     } catch (e) {
       return { ok: false, error: String(e) };
     }
   },
-  // クラウドへ学習データを保存
-  //   payload: { cards, logs, settings, daily, seen }
-  //   contentUpdatedAt: 任意。「その内容が最後に変更された時刻(ms)」。
-  //     省略時のみ Date.now() を使う。指定された場合はその時刻を
-  //     updated_at_ms / updated_at にそのまま書き込むので、
-  //     古い内容を送っても «サーバー時刻だけが進んで新しいデータを潰す» 事故を防げる。
-  async saveCloud(payload, contentUpdatedAt) {
+  // 学習バックアップはDB側で保持し、設定だけを版と内容の両方で照合して保存する。
+  async saveSettings(expectedUid, expected, settings) {
     if (!supabase) return CLOUD_OFF;
-    if (!VFAuth.user) return { ok: false, error: 'not-logged-in' };
+    if (!expectedUid || VFAuth.user?.uid !== expectedUid) return { ok: false, error: 'account-changed' };
     try {
-      // undefined を確実に除去（jsonb に安全に載せるため）
-      const cleanData = JSON.parse(JSON.stringify(payload));
-      const nowMs = (typeof contentUpdatedAt === 'number' && isFinite(contentUpdatedAt) && contentUpdatedAt > 0)
-        ? contentUpdatedAt
-        : Date.now();
-      const { error } = await supabase
-        .from(TABLE)
-        .upsert({
-          user_id: VFAuth.user.uid,
-          data: cleanData,
-          updated_at: new Date(nowMs).toISOString(),
-          updated_at_ms: nowMs
-        }, { onConflict: 'user_id' });
-      if (error) {
-        console.error('Supabase saveCloud error:', error);
-        return { ok: false, error: error.message || String(error) };
-      }
-      return { ok: true, updatedAt: nowMs };
+      const { data, error } = await supabase.rpc('vf_save_settings_v1', {
+        p_expected_user: expectedUid,
+        p_expected_version: expected.version,
+        p_expected_settings: expected.settings,
+        p_new_settings: settings
+      });
+      if (error?.code === 'PGRST202' || error?.code === '42883') return { ok: false, error: 'settings-cas-unavailable' };
+      if (error) return { ok: false, error: error.message || String(error) };
+      return { ok: true, ...data };
     } catch (e) {
-      console.error('Supabase saveCloud error:', e);
       return { ok: false, error: String(e) };
     }
   }
@@ -175,7 +165,6 @@ const VFAuth = {
 
 // 行単位同期（outbox.js）が card_states / review_logs / daily_stats を直接読み書きするため、
 // クライアントをそのまま公開する。outbox.js は非module スクリプトなので import できない。
-// 既存の loadCloud / saveCloud（user_data の丸ごと同期）には一切手を入れていない。
 VFAuth.client = supabase;
 
 // 状態変化を配信するヘルパ
@@ -195,10 +184,13 @@ if (supabase) {
 
   // 起動直後に現在のセッションを一度取得しておく（購読が発火しないケースの保険）
   supabase.auth.getSession().then(({ data }) => {
+    // 取得中に届いた認証通知が優先。起動時の古いセッションに戻さない。
+    if (VFAuth.ready) return;
     VFAuth.ready = true;
     VFAuth.user = toVFUser(data && data.session ? data.session.user : null);
     emit();
   }).catch(() => {
+    if (VFAuth.ready) return;
     VFAuth.ready = true;
     emit();
   });

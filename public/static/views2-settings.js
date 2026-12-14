@@ -8,7 +8,52 @@
     const sync = window.VFSync;
     if (!sync) return '';
     let icon, text, cls;
-    switch (sync.status) {
+    const recovery = sync.recoveryStatus?.() || {};
+    const conflict = sync.snapshot?.().settingsConflict;
+    const blocked = recovery.pending || recovery.quarantined || recovery.quarantineUnreadable ||
+      recovery.requiresConfirmation || recovery.error || recovery.settingsPending || recovery.recovering || recovery.checkPending || conflict;
+    let actions = '';
+    const button = (id, label) => '<div style="margin-block:0.75rem"><button type="button" id="' + id +
+      '" class="vf-btn-secondary w-full text-sm mb-3">' + label + '</button></div>';
+    if (blocked || sync.status === 'error') {
+      actions += button('sync-backup', '復旧用バックアップを保存');
+      if (recovery.requiresConfirmation && !recovery.quarantineUnreadable) {
+        const n = recovery.localCounts || {};
+        actions += '<p class="text-sm mb-3">所有者を確認してください。端末のカード ' + esc(n.card || 0) +
+          ' 件、復習ログ ' + esc(n.log || 0) + ' 件、日次 ' + esc(n.daily || 0) +
+          ' 日分。別の人の記録が含まれる場合は送信しないでください。</p>' +
+          button('sync-confirm', '送信先と記録を確認する');
+      } else if (!conflict && !recovery.quarantineUnreadable) {
+        actions += button('sync-retry', '同期を再試行');
+      }
+    }
+    if (conflict) {
+      const labels = { reviewPerDay: '1日の復習上限', newPerDay: '1日の新規上限',
+        requestRetention: '目標保持率', formats: '出題形式', wordDataset: '単語帳', phraseDataset: '熟語帳' };
+      const local = conflict.local || {}, cloud = conflict.remote || {};
+      const display = value => value === undefined ? '未設定' : esc(JSON.stringify(value));
+      const keys = new Set([...Object.keys(local), ...Object.keys(cloud)]);
+      let changes = '';
+      for (const key of keys) {
+        const left = Object.hasOwn(local, key) ? local[key] : undefined;
+        const right = Object.hasOwn(cloud, key) ? cloud[key] : undefined;
+        if (JSON.stringify(left) === JSON.stringify(right)) continue;
+        changes += '<div class="mb-3 text-sm" style="overflow-wrap:anywhere"><strong>' +
+          esc(Object.hasOwn(labels, key) ? labels[key] : key) + '</strong><br>この端末　' +
+          display(left) + '<br>クラウド　' + display(right) + '</div>';
+      }
+      actions += '<p class="text-sm mb-3">設定が競合しました。残したい設定を選んでください。</p>' + changes +
+        button('sync-local', 'この端末の設定を使う') + button('sync-cloud', 'クラウドの設定を使う');
+    }
+    if (blocked) {
+      icon = 'fa-cloud-exclamation';
+      cls = 'text-slate-300';
+      text = '同期未完了　送信待ち ' + (recovery.pending || 0) + ' 件・隔離 ' +
+        (recovery.quarantineUnreadable ? '読取不可' : (recovery.quarantined || 0) + ' 件');
+      if (recovery.settingsPending) text += '　設定の保存待ち';
+      if (recovery.checkPending || recovery.recovering) text += '　学習記録の照合待ち';
+      if (!conflict && (recovery.error || sync.lastError)) text += '　' + (recovery.error || sync.lastError);
+    } else switch (sync.status) {
       case 'syncing':
         icon = 'fa-cloud-arrow-up fa-fade'; text = 'クラウドと同期中…'; cls = 'text-sky-300'; break;
       case 'saved':
@@ -21,7 +66,7 @@
         icon = 'fa-cloud'; text = 'クラウド同期は自動で行われます'; cls = 'text-slate-400';
     }
     return '<div class="flex items-center gap-2 text-xs ' + cls + ' bg-slate-800/60 rounded-xl px-3 py-2.5 mb-3">' +
-      '<i class="fas ' + icon + '" aria-hidden="true"></i><span>' + esc(text) + '</span></div>';
+      '<i class="fas ' + icon + '" aria-hidden="true"></i><span>' + esc(text) + '</span></div>' + actions;
   }
 
   const SEC_KEY = 'vocaforge:settingsOpen';
