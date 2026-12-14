@@ -200,10 +200,14 @@ await test('settings-only cloud startup replaces untracked stale settings regard
 
 await test('new account inserts settings only and retains learning timestamp', async () => {
   const db = database();
-  const t = tab(db, { uid: null });
+  const t = tab(db, { uid: null, browser: browserStorage([], true) });
   await settle();
   t.store.setSettings({ reviewPerDay: 150 });
   t.change('A');
+  await settle();
+  assert.equal(t.sync.recoveryStatus().requiresConfirmation,true);
+  assert.equal(db.writes.length,0);
+  await t.sync.confirmRecovery('A',t.sync.recoveryStatus().token);
   await settle();
   assert.equal(t.sync.status, 'saved');
   assert.equal(db.writes.length, 1);
@@ -215,12 +219,16 @@ await test('new account inserts settings only and retains learning timestamp', a
 });
 
 await test('quota during guest transfer keeps the draft for retry by the same account only', async () => {
-  const db = database(), browser = browserStorage();
+  const db = database(), browser = browserStorage([], true);
   const t = tab(db, { browser, uid: null });
   await settle();
   t.store.setSettings({ reviewPerDay: 150 });
   browser.rejectWrite = key => key === 'vocaforge:settings-sync:user:A';
   t.change('A');
+  await settle();
+  assert.equal(t.sync.recoveryStatus().requiresConfirmation,true);
+  assert.equal(db.writes.length,0);
+  await t.sync.confirmRecovery('A',t.sync.recoveryStatus().token);
   await settle();
   assert.equal(t.sync.lastError, 'settings-guest-transfer-failed');
   assert.equal(db.writes.length, 0);

@@ -234,6 +234,48 @@
     studyTimeAskOnReturn: false // 勉強時間: 20秒以上離れて戻ったとき「再開」ウィンドウを出すか。既定は出さない（離れた時間は数えず、そのまま再開）
   };
 
+  // 表示の既定値とは別に、同期と上書きの前には保存原文の読取可否を確認する。
+  const rowKeys = [K.cards, K.logs, K.daily, K.seen, K.reviewCount];
+  const verifiedKey = NS + 'rows-verified';
+  function readable(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (raw == null) return true;
+      if (key === K.logs) {
+        const logs = loadLogs();
+        return !settingsOwner || logs.every(x =>
+          isSettingsObject(x) && x.card_id && x.reviewed_at != null && Number.isFinite(Number(x.reviewed_at)));
+      }
+      const value = JSON.parse(raw);
+      if (key === K.reviewCount) return Number.isFinite(value);
+      if (!isSettingsObject(value)) return false;
+      if (key === K.daily) return Object.values(value).every(validDailyRecord);
+      if (key === K.cards) return Object.values(value).every(isSettingsObject);
+      return true;
+    } catch (e) { return false; }
+  }
+  const importBackupKey = NS + 'import-backup';
+  const pendingAnswerKey = NS + 'pending-answer';
+  function beginAnswer(intent) {
+    assertStoreOwner();
+    checkSources();
+    const raw = JSON.stringify({ uid: settingsOwner, ...intent });
+    localStorage.setItem(pendingAnswerKey, raw);
+    if (localStorage.getItem(pendingAnswerKey) !== raw) throw Error('answer-backup-failed');
+    return () => {
+      assertStoreOwner();
+      if (localStorage.getItem(pendingAnswerKey) !== raw) throw Error('answer-changed');
+      localStorage.removeItem(pendingAnswerKey);
+    };
+  }
+  function checkSources() {
+    if (localStorage.getItem(pendingAnswerKey) !== null) throw Error('store-unreadable-pending-answer');
+    if (localStorage.getItem(importBackupKey) != null) throw new Error('store-unreadable-import-backup');
+    for (const key of [...rowKeys, K.settings, settingsSyncKey()]) {
+      if (!readable(key)) throw new Error(key === K.daily ? 'daily-record-unreadable' : 'store-unreadable-' + key);
+    }
+  }
+
   function load(key, fallback) {
     try {
       const v = localStorage.getItem(key);
@@ -257,6 +299,7 @@
   }
   function settingsSyncState() {
     const state = load(settingsSyncKey(), null);
+    if (!settingsOwner && state?.claimedBy) return { value: {}, edit: null, base: null, conflict: null };
     if (isSettingsObject(state?.value)) return state;
     const legacy = load(K.settings, {});
     return { value: isSettingsObject(legacy) ? legacy : {}, base: null, edit: null, conflict: null };
@@ -264,6 +307,7 @@
   function writeSettingsSyncState(state) {
     assertStoreOwner();
     if (settingsOwner !== storedSettingsOwner()) throw new Error('settings-account-changed');
+    if (!settingsOwner && load(settingsSyncKey(), null)?.claimedBy) throw Error('guest-draft-claimed');
     localStorage.setItem(settingsSyncKey(), JSON.stringify(state));
   }
   function settingsEdit() {
@@ -287,8 +331,14 @@
   }
   function save(key, val) {
     assertStoreOwner();
+    const row = rowKeys.includes(key);
+    if (row && key !== K.logs && !readable(key)) throw new Error('store-unreadable-' + key);
+    // 先に印を消す。容量不足でキューにもフラグにも追記できない場合でも未照合になる。
     const raw = JSON.stringify(val);
+    if (row && global.VFSync) localStorage.removeItem(verifiedKey);
+    assertStoreOwner();
     localStorage.setItem(key, raw);
+    if (row && global.VFSync) localStorage.removeItem(verifiedKey);
     if (key === K.logs) { _logsRaw = raw; _logsCache = val; }
     // 学習データが変わったら最終更新時刻を刻む（updatedAt 自身の書き込みは除外）。
     // suspendDirty 中（クラウドからの適用中）は別途 setUpdatedAt() で時刻を合わせる。
@@ -308,13 +358,49 @@
     // 同じ利用者の別タブが追記したときは、古いキャッシュで上書きしない。
     const raw = localStorage.getItem(K.logs);
     if (_logsCache === null || raw !== _logsRaw) {
-      const logs = raw === null ? [] : JSON.parse(raw);
+      const logs = raw == null ? [] : JSON.parse(raw);
       if (!Array.isArray(logs)) throw new Error('invalid-stored-logs');
       _logsCache = logs;
       _logsRaw = raw;
     }
     return _logsCache;
   }
+  // 2万件を超えた分は、所有者の箱またはサーバーで保全できた場合だけ切り離す。
+  function trimLogs(logs, reconciled = false) {
+    const overflow = logs.length - 20000;
+    if (overflow <= 0) return;
+    if (!reconciled && global.VFSync && settingsOwner) {
+      assertStoreOwner();
+      const rows = logs.slice(0, overflow);
+      if (global.VFOutbox?.enqueueLogs(rows, rows.length) !== rows.length) {
+        throw new Error('log-overflow-not-saved');
+      }
+    }
+    logs.splice(0, overflow);
+  }
+  // 途中で容量不足になっても元に戻せるよう、複数キーの更新前に原文を退避する。
+  // 中断後は checkSources が隔離し、復旧用エクスポートに本人の退避だけを含める。
+  function beginImport() {
+    assertStoreOwner();
+    if (!localStorage.removeItem && !global.VFSync) return;
+    const uid = settingsOwner;
+    const originals = [...rowKeys, K.updatedAt, settingsSyncKey()].map(key => [key, localStorage.getItem(key)]);
+    const raw = JSON.stringify({ uid, originals });
+    localStorage.setItem(importBackupKey, raw);
+    if (localStorage.getItem(importBackupKey) !== raw) throw new Error('import-backup-failed');
+    return () => {
+      assertStoreOwner();
+      if (settingsOwner !== uid || localStorage.getItem(importBackupKey) !== raw) throw new Error('import-changed');
+      for (const [key, value] of originals) {
+        if (localStorage.getItem(key) === value) continue;
+        if (value === null) localStorage.removeItem(key);
+        else localStorage.setItem(key, value);
+        if (localStorage.getItem(key) !== value) throw new Error('import-rollback-failed');
+      }
+      localStorage.removeItem(importBackupKey);
+    };
+  }
+
   function saveLogs(logs) {
     try { save(K.logs, logs); }
     catch (e) { _logsCache = null; throw e; }
@@ -377,7 +463,7 @@
     return out;
   }
 
-  function mergeCore(l, r) {
+  function mergeCore(l, r, importing = false) {
     // 1) cards: card_id ごとに照合。片方にしか無いものは必ず残す。
     //    両方にある場合 last_review が新しい方 → reps が多い方 → r。
     const cards = {};
@@ -409,7 +495,8 @@
     r.logs.forEach(pushLog);
     logs.sort((a, b) => (a.reviewed_at || 0) - (b.reviewed_at || 0));
     const mergedLogLen = logs.length; // 上限カット前の総数
-    if (logs.length > 20000) logs.splice(0, logs.length - 20000);
+    // Imported overflow stays local until reconciliation. Never enqueue before commit.
+    if (!importing) trimLogs(logs);
 
     // 3) daily: 日付ごとに各カウンタの大きい方。
     //    日次カウンタは「その日の累計スナップショット」なので加算してはいけない
@@ -436,7 +523,7 @@
   }
 
   const Store = {
-    K,
+    K, checkSources, verifiedKey, importBackupKey, beginAnswer, pendingAnswerKey,
     // ---- 設定 ----
     getSettings() {
       const stored = this.getStoredSettings();
@@ -491,14 +578,14 @@
       return Math.max(load(K.reviewCount, 0) || 0, this.getLogs().length);
     },
     addLog(entry) {
-      const logs = loadLogs();
+      const logs = loadLogs().slice();
       // 累計カウンタ更新（キャップ前に確定させる）
       const cnt = Math.max(load(K.reviewCount, 0) || 0, logs.length) + 1;
-      save(K.reviewCount, cnt);
       logs.push(entry);
       // 上限管理（巨大化防止: 直近20000件）
-      if (logs.length > 20000) logs.splice(0, logs.length - 20000);
+      trimLogs(logs);
       saveLogs(logs);
+      save(K.reviewCount, cnt);
     },
 
     // ---- 日次カウンタ ----
@@ -544,6 +631,10 @@
     // incDaily() は壊さず、新項目はこちらで書く。
     // updater(rec) の中で rec を書き換える。rec は normalizeDaily 済み。
     updateDaily(now, updater) {
+      if (!readable(K.daily)) {
+        global.VFSync?.requestRecovery?.();
+        return null;
+      }
       const all = load(K.daily, {});
       const t = todayStr(now);
       if (Object.hasOwn(all, t) && !validDailyRecord(all[t])) {
@@ -832,6 +923,7 @@
     reset({ preserveAccountSettings = false } = {}) {
       assertStoreOwner();
       if (!preserveAccountSettings && settingsOwner === storedSettingsOwner()) localStorage.removeItem(settingsSyncKey());
+      localStorage.removeItem(verifiedKey);
       Object.values(K).forEach(k => localStorage.removeItem(k));
       _logsRaw = undefined;
       _logsCache = null; // メモリキャッシュも破棄
@@ -946,7 +1038,7 @@
     // 同一判定キーは (card_id, reviewed_at)。
     appendMissingLogs(remoteLogs) {
       const rl = Array.isArray(remoteLogs) ? remoteLogs : [];
-      const logs = loadLogs();
+      const logs = loadLogs().slice();
       const keyOf = x => String(x.card_id) + '@' + String(x.reviewed_at);
       const seenKeys = Object.create(null);
       logs.forEach(x => { if (x && typeof x === 'object') seenKeys[keyOf(x)] = 1; });
@@ -961,7 +1053,7 @@
       });
       logs.sort((a, b) => (a.reviewed_at || 0) - (b.reviewed_at || 0));
       const mergedLen = logs.length;
-      if (logs.length > 20000) logs.splice(0, logs.length - 20000);
+      trimLogs(logs, true);
       _suspendDirty = true;
       try {
         saveLogs(logs);
@@ -1056,10 +1148,12 @@
     // mode: 'replace'（全置換）| 'merge'（カード/ログ/日次を統合）
     // 返り値: { ok, error }
     importData(obj, mode) {
+      let undo;
       try {
         if (!obj || obj.type !== 'vocaforge-backup' || !obj.data) {
           return { ok: false, error: 'VocaForgeのバックアップファイルではありません' };
         }
+        checkSources();
         const d = obj.data;
         const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
         const cards = isObj(d.cards) ? d.cards : {};
@@ -1088,8 +1182,9 @@
               seen: load(K.seen, {}),
               reviewCount: this.getReviewCount()
             },
-            { cards: cards, logs: logs, daily: daily, seen: seen, reviewCount: inCount }
+            { cards: cards, logs: logs, daily: daily, seen: seen, reviewCount: inCount }, true
           );
+          undo = beginImport();
           save(K.cards, core.cards);
           saveLogs(core.logs);
           save(K.daily, core.daily);
@@ -1101,6 +1196,7 @@
           if (Object.keys(settings).length) saveSettings(Object.assign(this.getStoredSettings(), settings));
         } else {
           // replace: 完全置換
+          undo = beginImport();
           save(K.cards, cards);
           saveLogs(logs.slice());
           save(K.daily, daily);
@@ -1108,9 +1204,14 @@
           saveSettings(settings);
           save(K.reviewCount, Math.max(inCount, logs.length));
         }
+        if (undo) localStorage.removeItem(importBackupKey);
         return { ok: true };
       } catch (e) {
-        return { ok: false, error: '読み込みに失敗しました（ファイルが壊れている可能性があります）' };
+        try { undo?.(); } catch (rollbackError) {
+          global.VFSync?.requestRecovery?.();
+          return { ok: false, error: '復元を完了できないため、元の記録を端末に退避しました。' };
+        }
+        return { ok: false, error: '読み込みに失敗しました。保存領域の空き容量とデータ形式を確認してください。' };
       }
     }
   };

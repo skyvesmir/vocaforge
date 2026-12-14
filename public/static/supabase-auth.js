@@ -35,9 +35,11 @@ const TABLE = 'user_data';
 // 接続情報が揃っていないときは client を作らない（作ろうとすると例外で
 // モジュール全体が止まり、アプリが真っ白になる）。null のまま先へ進める。
 let supabase = null;
-if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+if (SUPABASE_URL && SUPABASE_ANON_KEY &&
+    (!window.location || window.location.origin === 'https://vocaforgestudyedition.pages.dev')) {
   try {
     supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      global: { headers: { 'x-vf-release': 'vf32-1' } },
       auth: {
         persistSession: true,        // ログイン状態をローカルに永続化
         autoRefreshToken: true,

@@ -521,15 +521,26 @@
     const user = scope.user;
     if (!db || !user) return { ok: false, error: 'not-logged-in' };
     const rows = [];
-    for (let from = 0; ; from += PAGE) {
-      let query = db.from(table).select(columns).eq('user_id', user);
+    let total;
+    for (let from = 0; ; from = rows.length) {
+      let query = db.from(table).select(columns, { count: 'exact' }).eq('user_id', user);
       for (const column of order) query = query.order(column);
       const res = await query.range(from, from + PAGE - 1);
       if (!isCurrent(scope)) return superseded;
       if (res.error) return { ok: false, error: res.error.message || String(res.error) };
-      const chunk = res.data || [];
+      // A gateway can return fewer rows than requested. Resume at the actual offset.
+      if (!Array.isArray(res.data)) return { ok: false, error: 'invalid-page' };
+      if (Number.isInteger(res.count)) {
+        if (total !== undefined && total !== res.count) return { ok: false, error: 'changed-page-count' };
+        total = res.count;
+      }
+      const chunk = res.data;
       for (let i = 0; i < chunk.length; i++) rows.push(chunk[i]);
-      if (chunk.length < PAGE) break;
+      if (total !== undefined && rows.length === total) break;
+      if (!chunk.length || rows.length > total) {
+        if (total === undefined) break;
+        return { ok: false, error: 'incomplete-page' };
+      }
       if (from > 400000) return { ok: false, error: 'outbox-read-limit' };
     }
     return { ok: true, rows: rows };

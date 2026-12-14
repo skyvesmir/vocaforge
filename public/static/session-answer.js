@@ -62,14 +62,13 @@
       };
     // リーチ判定は更新後の FSRS 状態（reps / stability）から決める。
     newState.is_leech = FSRS.isLeech(newState);
-    Store.setCard(card.id, newState);
+
 
     // ログ（FSRS最適化用フル情報）
     // 弱点ドリルの解答は optimizer.js の学習データに混ぜない。
     // 期限を無視した出題なので elapsed_days が実際の記憶間隔を表さず、
     // これを含めるとパラメータ推定が歪む。
-    if (!isWeakDrill) {
-      Store.addLog({
+    const answerLog = isWeakDrill ? null : {
         card_id: card.id, reviewed_at: now, grade,
         format: q.format,
         elapsed_days: res.elapsed_days,
@@ -81,8 +80,10 @@
         duration_ms: now - s.current.shownAt,
         s_before: before.stability || 0, d_before: before.difficulty || 0,
         s_after: res.stability, d_after: res.difficulty
-      });
-    }
+      };
+    const finishAnswer = Store.beginAnswer?.({ cardId: card.id, newState, answerLog, now, before });
+    Store.setCard(card.id, newState);
+    if (answerLog) Store.addLog(answerLog);
 
     // 日次カウンタ（既存。壊さない）
     // new / review は「その日そのカードを初めて解いた」ときだけ数える。
@@ -99,6 +100,8 @@
     // 「入力または選択した答えが合っていたか」の客観判定 = correct を使う。
     // grade は FSRS のスケジューリング専用で、記録には混ぜない。
     recordDaily(s, card, before, wasNew, correct, now, countsToday);
+
+    finishAnswer?.();
 
     // ---- 行単位のクラウド書き込み（送信待ちの箱へ）----
     // 学習データ全体を丸ごと上書きするのをやめ、解いた1枚分だけを送る。

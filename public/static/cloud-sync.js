@@ -120,6 +120,27 @@
   }
   VFSync.ownsLocalData = ownsLocalData;
 
+  // FileReader と確認ダイアログをまたぐ操作は、同一 UID の再ログインでも無効。
+  let authGeneration = 0;
+  const importScopes = new WeakMap();
+  const generationKey = 'vocaforge:owner-generation';
+  function importContext() {
+    const uid = Auth.current()?.uid || null;
+    if (!authResolved || reloading || heldOwner || !ownsLocalData(uid) ||
+        (uid ? !isCurrent(session) : session)) return null;
+    try { return { authGeneration, uid, generation: localStorage.getItem(generationKey) }; }
+    catch (e) { return null; }
+  }
+  VFSync.captureImportScope = function () {
+    const context = importContext();
+    if (!context) return null;
+    const token = {};
+    importScopes.set(token, context);
+    return token;
+  };
+  VFSync.isImportScopeCurrent = token => importScopes.has(token) && equal(importScopes.get(token), importContext());
+
+
   VFSync.getSettingsConflict = function () {
     return isCurrent(session) ? settingsConflict(Store.getSettingsSyncState()) : null;
   };
@@ -287,6 +308,15 @@
     clearTimeout(saveTimer);
     saveTimer = null;
     if (!isCurrent(scope)) return { ok: true, skipped: true };
+    if (scope.localEdit && !scope.initializing && !scope.needsRecovery && !scope.retry &&
+        !verified(scope.uid)) {
+      await initialSync(scope);
+      if (!isCurrent(scope)) return { ok: false, error: 'account-changed' };
+    }
+    if (localHasData() && !verified(scope.uid)) {
+      VFSync.requestRecovery();
+      return { ok: false, error: 'recovery-not-complete' };
+    }
     if ((localHasData() && !scope.recoveryVerified) || scope.retry || scope.needsRecovery || scope.recoveryError) {
       return { ok: false, error: 'recovery-not-complete' };
     }
@@ -316,7 +346,14 @@
       const after = Store.getUpdatedAt ? Store.getUpdatedAt() : 0;
       const queue = outbox?.queueReport?.();
       if (after <= before && !Store.getSettingsSyncState().edit && !queue?.items.length && !queue?.error &&
-          !scope.retry && !scope.needsRecovery) return saved;
+          !scope.retry && !scope.needsRecovery) {
+        if (localHasData() && !verified(scope.uid)) {
+          VFSync.requestRecovery();
+          return { ok: false, error: 'recovery-not-complete' };
+        }
+        if (!backupBeforeReset(scope.uid)) return { ok: false, error: 'backup-failed' };
+        return saved;
+      }
       clearTimeout(saveTimer);
       saveTimer = null;
     }
@@ -326,7 +363,11 @@
 
   // ローカル書き込みを監視 → クラウドへ反映
   Store.onDirty(key => {
-    if (key !== Store.K.settings || !isCurrent(session)) return;
+    if (!isCurrent(session)) return;
+    if (key !== Store.K.settings) {
+      session.localEdit = true;
+      return;
+    }
     if (VFSync.getSettingsConflict()) settingsFailed('settings-conflict');
     else { scheduleSave(); VFSync._emit(); }
   });
@@ -355,7 +396,7 @@
   }
   function confirmationRecord(scope, legacy, guest, includeLocal) {
     return {
-      scope, raw: legacy.raw, claim: legacy.claim, guest: guest.items,
+      scope, authGeneration, guestSettings: localStorage.getItem('vocaforge:settings-sync:guest'), raw: legacy.raw, claim: legacy.claim, guest: guest.items,
       local: includeLocal ? storeKeys.map(key => localStorage.getItem(Store.K[key])) : null
     };
   }
@@ -380,6 +421,7 @@
 
   function localCounts() {
     try {
+      Store.checkSources();
       const { cards, logs, daily } = Store.exportData().data;
       return { card: Object.keys(cards).length, log: logs.length, daily: Object.keys(daily).length };
     } catch (e) {
@@ -425,10 +467,12 @@
     if (!isCurrent(scope) && !(scope.localUnconfirmed && localOwner() === null)) return null;
     const legacy = legacyQueue();
     let local = null, localRaw = null;
-    try { local = Store.exportData(); }
+    try { Store.checkSources(); local = Store.exportData(); }
     catch (e) { localRaw = Object.fromEntries(storeKeys.map(key => [key, localStorage.getItem(Store.K[key])])); }
     return {
       local, localRaw,
+      pendingAnswer: isCurrent(scope) ? localStorage.getItem(Store.pendingAnswerKey) : null,
+      importBackup: isCurrent(scope) ? localStorage.getItem(Store.importBackupKey) : null,
       localDailyRaw: localStorage.getItem(Store.K.daily),
       pending: global.VFOutbox?.queueReport?.().items || [],
       guest: ownerlessGuest().items.map(entry => entry.item),
@@ -468,7 +512,7 @@
               !matchesApproval(legacyQueue(), ownerlessGuest())) return false;
           localStorage.setItem(LEGACY_CLAIM_KEY, JSON.stringify({ uid, hash }));
         }
-        if (local === null) localStorage.setItem(LOCAL_OWNER_KEY, uid);
+        if (local === null) changeOwner(uid);
         if (guest.items.length && !global.VFOutbox.claimGuestQueue(uid)) throw new Error('guest-queue-claim-failed');
         scope.settingsGuestError = Store.useSettingsAccount(uid);
         scope.localUnconfirmed = false;
@@ -540,10 +584,19 @@
   }
 
   // 取得待ちの間にもインポートや別タブで保存原本が変わり得る。
-  function checkDailySource() {
-    const rawDaily = JSON.parse(localStorage.getItem(Store.K.daily) ?? '{}');
-    if (!isObject(rawDaily) || Object.values(rawDaily).some(stats =>
-      !Store.validDailyRecord(stats))) throw new Error('daily-record-unreadable');
+  function sourceSnapshot() {
+    // 別タブが空の Store を初期化しただけの場合は同一内容。
+    return storeKeys.map(key => localStorage.getItem(Store.K[key]) ??
+      (key === 'logs' ? '[]' : key === 'reviewCount' ? '0' : '{}'));
+  }
+  function unchanged(snapshot) {
+    return sourceSnapshot().every((raw, i) => raw === snapshot[i]);
+  }
+  function verified(uid) {
+    try {
+      Store.checkSources();
+      return localStorage.getItem(Store.verifiedKey) === uid;
+    } catch (e) { return false; }
   }
 
   async function recoverRows(scope, rows) {
@@ -584,6 +637,7 @@
   // ---- ローカルにゲストデータが存在するか ----
   function localHasData() {
     try {
+      Store.checkSources();
       const d = Store.exportData().data;
       return (d.cards && Object.keys(d.cards).length > 0) ||
              (Array.isArray(d.logs) && d.logs.length > 0) ||
@@ -608,7 +662,7 @@
     scope.recoveryVerified = false;
     VFSync._initializing = true;
     // Supabase の認証通知内で通信を開始しない。
-    Promise.resolve().then(async () => {
+    return Promise.resolve().then(async () => {
       try {
         // 同じアカウントの前回セッションから既に送った書き込みは完了を待つ。
         const previous = pushChains.get(scope.uid);
@@ -692,6 +746,7 @@
 
     if (scope.settingsGuestError) scope.settingsGuestError = Store.useSettingsAccount(scope.uid);
     // 設定は学習データ全体の時刻とは独立して照合する。
+    Store.checkSources();
     const settingsAtRead = Store.getSettingsSyncState();
     const res = await Auth.loadCloud(scope.uid);
     if (!isCurrent(scope)) return;
@@ -734,7 +789,8 @@
       return;
     }
     scope.rowsChecked = false;
-    checkDailySource();
+    Store.checkSources();
+    const snapshot = sourceSnapshot();
     scope.rowsChecked = rows.ok;
     const recovery = rows.ok ? await recoverRows(scope, rows) : rows;
     if (!isCurrent(scope)) return;
@@ -748,11 +804,11 @@
     }
 
     // 照合中に箱へ入らなかった学習分は、Store 上限で消える前に改めて照合する。
-    if (scope.needsRecovery) {
+    if (scope.needsRecovery || !unchanged(snapshot)) {
       scope.retry = true;
       return;
     }
-    checkDailySource();
+    Store.checkSources();
     const rowsBrought = mergeRows(rows);
     // user_data のカード・ログ・日次は専用の DB 移行に委ねる。
     // 行単位テーブルを持たない既存メタデータだけをここで取り込む。
@@ -760,6 +816,9 @@
       Store.mergeData({ seen: cloud.seen, reviewCount: cloud.reviewCount, updatedAt: cloudUpdatedAt },
         { includeSettings: false });
     }
+    if (!isCurrent(scope)) return;
+    localStorage.setItem(Store.verifiedKey, scope.uid);
+    scope.localEdit = false;
     scope.recoveryVerified = true;
     VFSync.enabled = true;
     if (settingsStorageError) {
@@ -797,27 +856,22 @@
     }
   }
 
-  // ---- ログアウト直前のローカル退避（1世代だけ）----
-  // Store.reset() で手元のデータが消えるため、その直前に丸ごと1世代だけ
-  // vocaforge:last_logout_backup へ保存しておく。
-  // 容量対策で logs は直近1000件のみ。保存に失敗してもログアウトは続行する。
+  // 全件の書き込みと読戻しを確認してからのみ初期化する。
   const LOGOUT_BACKUP_KEY = 'vocaforge:last_logout_backup';
-  function backupBeforeReset() {
+  function backupBeforeReset(uid = localOwner()) {
     try {
-      if (!global.Store || !global.Store.exportData) return;
-      const snap = Store.exportData();
-      const d = snap.data || {};
-      const logs = Array.isArray(d.logs) ? d.logs.slice(-1000) : [];
-      const backup = {
-        savedAt: Date.now(),
-        updatedAt: Store.getUpdatedAt ? Store.getUpdatedAt() : 0,
-        logsTruncated: Array.isArray(d.logs) && d.logs.length > logs.length,
-        data: Object.assign({}, d, { logs: logs })
-      };
-      localStorage.setItem(LOGOUT_BACKUP_KEY, JSON.stringify(backup));
+      if (!uid || !ownsLocalData(uid)) return false;
+      Store.checkSources();
+      const snapshot = sourceSnapshot();
+      const raw = JSON.stringify({
+        uid, savedAt: Date.now(), updatedAt: Store.getUpdatedAt(), logsTruncated: false,
+        data: Store.exportData().data
+      });
+      localStorage.setItem(LOGOUT_BACKUP_KEY, raw);
+      return localStorage.getItem(LOGOUT_BACKUP_KEY) === raw && unchanged(snapshot) && ownsLocalData(uid);
     } catch (e) {
-      // 容量超過などで失敗してもログアウト自体は止めない
       console.warn('[VFSync] logout backup failed:', e);
+      return false;
     }
   }
   VFSync.backupBeforeReset = backupBeforeReset;
@@ -828,10 +882,14 @@
     try { return localStorage.getItem(LOCAL_OWNER_KEY); }
     catch (e) { return undefined; }
   }
+  function changeOwner(uid) {
+    localStorage.setItem(generationKey, global.crypto?.randomUUID?.() || Date.now() + '-' + Math.random());
+    if (uid) localStorage.setItem(LOCAL_OWNER_KEY, uid);
+    else localStorage.removeItem(LOCAL_OWNER_KEY);
+  }
   function rememberLocalOwner(uid) {
     try {
-      if (uid) localStorage.setItem(LOCAL_OWNER_KEY, uid);
-      else localStorage.removeItem(LOCAL_OWNER_KEY);
+      if (localOwner() !== uid) changeOwner(uid);
     } catch (e) {
       console.warn('[VFSync] local owner unavailable:', e);
     }
@@ -882,6 +940,7 @@
 
   // 同じ UID への再ログインも別の同期セッション。旧セッションの結果は適用しない。
   Auth.onChange((user) => {
+    authGeneration++;
     if (reloadIfOwnerChanged()) return;
     const uid = user?.uid || null;
     const previous = localOwner();
@@ -896,36 +955,33 @@
     stopSync();
     heldOwner = null;
 
-    // 別のアカウントになっても、照合中・復旧中の Store は元の所有者のまま保持する。
-    if (previous && previous !== uid && localHasData() && !safeToLeave) {
-      const route = global.VF?.STATE?.route;
-      if (global.__go && (route === 'session' || route === 'flash')) {
-        const leave = () => global.__go('home');
-        if (global.VFOutbox?.withAccount) global.VFOutbox.withAccount(previous, leave);
-        else leave();
-      }
-      heldOwner = previous;
-      VFSync.status = 'error';
-      VFSync.lastError = 'local-data-belongs-to-another-account';
-      if (global.__go) global.__go('home');
-      VFSync._emit();
-      return;
-    }
-
-    // A → B（ログアウト通知を挟まない切り替え）も、A のデータを先に退避。
     if (previous && previous !== uid) {
-      const route = global.VF?.STATE?.route;
-      if (global.__go && (route === 'session' || route === 'flash')) {
-        const leave = () => global.__go('home');
-        if (global.VFOutbox?.withAccount) global.VFOutbox.withAccount(previous, leave);
-        else leave();
+      // 画面終了時の保存も含め、最後に共有原本を検査。失敗時は所有者も原本も残す。
+      try {
+        const route = global.VF?.STATE?.route;
+        if (global.__go && (route === 'session' || route === 'flash')) {
+          const leave = () => global.__go('home');
+          if (global.VFOutbox?.withAccount) global.VFOutbox.withAccount(previous, leave);
+          else leave();
+        }
+        if ((localHasData() && (!safeToLeave || !verified(previous))) ||
+            !backupBeforeReset(previous) || (localHasData() && !verified(previous))) {
+          throw new Error('store-not-protected');
+        }
+        Store.reset({ preserveAccountSettings: true });
+      } catch (e) {
+        heldOwner = previous;
+        VFSync.status = 'error';
+        VFSync.lastError = 'local-data-belongs-to-another-account';
+        VFSync._emit();
+        global.__VFApp?.showSyncHold?.();
+        return;
       }
-      backupBeforeReset();
-      Store.reset({ preserveAccountSettings: true });
       if (global.__go) global.__go('home');
     }
     const guest = ownerlessGuest();
-    const localUnconfirmed = !!uid && previous === null && (localHasData() || guest.items.length > 0 || guest.unreadable);
+    const guestDraft = previous === null && Store.getSettingsSyncState().edit;
+    const localUnconfirmed = !!uid && previous === null && (guestDraft || localHasData() || guest.items.length > 0 || guest.unreadable);
     if (!localUnconfirmed && previous !== undefined) rememberLocalOwner(uid);
     const settingsGuestError = ownsLocalData(uid) && Store.useSettingsAccount(uid);
     session = uid ? {
