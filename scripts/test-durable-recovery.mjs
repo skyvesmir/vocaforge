@@ -192,3 +192,30 @@ for(const n of [1000,1001,2017,19999,20000,20001]){
  assert.equal(t.VFSync.recoveryExport()?.local?.data?.settings?.reviewPerDay,undefined)
  console.log('after B',map.get(owner), t.VFSync.recoveryStatus().requiresConfirmation, t.VFSync.recoveryExport()?.local?.data?.settings)
 }
+
+for (const reject of [0,2]){
+ const {open,map,published,localStorage}=fixture(), t=open(); await t.wait()
+ t.VF={STATE:{session:{deck:'new',settings:{requestRetention:.9},current:{shownAt:Date.now()},idx:0,answered:0,correct:0,againIds:{}}}}
+ t.__VFSession={nextCard(){}}
+ vm.runInContext(src("session-answer"),t)
+ const orig=localStorage.setItem
+ let n=0
+ localStorage.setItem=(k,v)=>{if(k==='vocaforge:daily'&&++n===reject)throw Error('quota');orig(k,v)}
+ t.__VFSession.applyGrade({id:'test'},{format:'typing'},3,true)
+ localStorage.setItem=orig
+ const response=await t.VFSync.flushBeforeLogout()
+ assert.equal(map.has(t.Store.pendingAnswerKey),!!reject)
+ if(reject){assert.equal(response.ok,false);assert.equal(t.VF.STATE.session.idx,0)}
+ else assert.equal(t.Store.getDaily(Date.now()).newFirstPassed,1)
+ console.log('daily',JSON.stringify({reject,n,passed:t.Store.getDaily(Date.now()).newFirstPassed,advanced:t.VF.STATE.session.idx,pending:map.has(t.Store.pendingAnswerKey),response}))
+}
+
+{
+ const {open,map,localStorage}=fixture(),t=open();await t.wait()
+ const orig=localStorage.setItem
+ localStorage.setItem=(k,v)=>{if(k==='vocaforge:last_logout_backup')throw Error('quota');orig(k,v)}
+ t.switchTo('B');await t.wait()
+ assert.equal(map.get(owner),'A')
+ assert.equal(t.VFSync.lastError,'local-data-belongs-to-another-account')
+ console.log('PASS failed backup refuses reset')
+}

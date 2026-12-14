@@ -1,5 +1,5 @@
 // Run after Vite and after any tester config replacement. No production credentials in previews.
-import { readFileSync, writeFileSync, copyFileSync, mkdirSync, renameSync } from 'node:fs';
+import { readFileSync, writeFileSync, copyFileSync, mkdirSync, renameSync, readdirSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 const env = process.env;
 const tester = process.argv.includes('--tester');
@@ -23,6 +23,11 @@ if (!paths.includes('/static/app.js') || !paths.includes('/static/config.js')) t
 const hash = createHash('sha256').update(html);
 for (const path of paths) hash.update(readFileSync('dist' + path));
 const version = hash.digest('hex').slice(0,24);
+// Hono preserves previous output. Never publish stale, previously sealed bundles.
+for (const entry of readdirSync('dist/static', {withFileTypes:true})) {
+  if (entry.isDirectory() && /^[a-f0-9]{24}$/.test(entry.name))
+    rmSync('dist/static/' + entry.name, {recursive:true});
+}
 mkdirSync('dist/static/' + version);
 for (const path of paths) {
   const url = path.replace('/static/', '/static/' + version + '/');

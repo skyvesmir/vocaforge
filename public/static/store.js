@@ -269,7 +269,7 @@
     };
   }
   function checkSources() {
-    if (localStorage.getItem(pendingAnswerKey) !== null) throw Error('store-unreadable-pending-answer');
+    if (localStorage.getItem(pendingAnswerKey) != null) throw Error('store-unreadable-pending-answer');
     if (localStorage.getItem(importBackupKey) != null) throw new Error('store-unreadable-import-backup');
     for (const key of [...rowKeys, K.settings, settingsSyncKey()]) {
       if (!readable(key)) throw new Error(key === K.daily ? 'daily-record-unreadable' : 'store-unreadable-' + key);
@@ -382,7 +382,7 @@
   // 中断後は checkSources が隔離し、復旧用エクスポートに本人の退避だけを含める。
   function beginImport() {
     assertStoreOwner();
-    if (!localStorage.removeItem && !global.VFSync) return;
+
     const uid = settingsOwner;
     const originals = [...rowKeys, K.updatedAt, settingsSyncKey()].map(key => [key, localStorage.getItem(key)]);
     const raw = JSON.stringify({ uid, originals });

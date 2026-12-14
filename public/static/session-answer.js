@@ -99,7 +99,10 @@
     // 「正解」は FSRS のボタン（もう一度／難しい／できた／簡単）ではなく、
     // 「入力または選択した答えが合っていたか」の客観判定 = correct を使う。
     // grade は FSRS のスケジューリング専用で、記録には混ぜない。
-    recordDaily(s, card, before, wasNew, correct, now, countsToday);
+    if (recordDaily(s, card, before, wasNew, correct, now, countsToday) === false) {
+      window.alert?.('日次記録の保存が中断されました。画面を再読み込みして復旧用ファイルを保存してください。');
+      return;
+    }
 
     finishAnswer?.();
 
@@ -161,7 +164,7 @@
     nextCard();
   }
 
-  // 日次記録の新項目をまとめて書く。失敗しても学習は止めない。
+  // 日次記録の新項目をまとめて書く。失敗時は退避を維持する。
   function recordDaily(s, card, before, wasNew, correct, now, countsToday) {
     try {
       const isNewFirst = (before.reps || 0) === 0;   // このカードの初回解答
@@ -193,7 +196,7 @@
       // Store 側が startedAt を検証し、未来なら捨て、72時間より古ければ丸める。
       s._dueDone = (s._dueDone || 0) + ((!wasNew && countsToday) ? 1 : 0);
       if (s._dueDone >= 1) Store.addDailySession(s.startTs, s._dueDone, now);
-    } catch (e) { /* 記録の失敗で学習を止めない */ }
+    } catch (e) { return false; }
   }
 
   ns.applyGrade = applyGrade;

@@ -45,7 +45,8 @@ const win = {
   setTimeout(fn) { timers.set(++timerId, fn); return timerId; },
   clearTimeout: id => timers.delete(id),
   localStorage: {
-    getItem: key => storage.get(key),
+    getItem: key => storage.get(key) ?? null,
+    removeItem: key => storage.delete(key),
     setItem: (key, value) => storage.set(key, value)
   }
 };
