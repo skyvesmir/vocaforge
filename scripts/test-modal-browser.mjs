@@ -77,13 +77,22 @@ try {
     }
   }
   await send('Network.enable');
-  await send('Network.setBlockedURLs', { urls: ['https://esm.sh/*'] });
+  await send('Network.setBlockedURLs', { urls: ['https://*/*'] });
   async function load() {
     await send('Page.navigate', { url: url.href });
     await until(() => evaluate('Boolean(window.VF?.DATA.words.length && document.querySelector("[data-nav]"))'), 'app boot');
   }
 
   await load();
+  await check('Tailwind utilities render with all external CDNs blocked', async () => {
+    assert.deepEqual(await evaluate(`(() => {
+      const nav = document.querySelector('[data-nav]');
+      const local = document.querySelector('link[href="/static/tailwind.css"]');
+      const cdn = document.querySelector('script[src*="tailwindcss.com"]');
+      return [Boolean(local?.sheet), Boolean(cdn), getComputedStyle(nav).display,
+        getComputedStyle(document.body).overflowX];
+    })()`), [true, false, 'flex', 'clip']);
+  });
   await evaluate(`Store.setSettings({ formats: { 'mc-ej': true, 'mc-je': false, 'type-je': false, cloze: false } });
     __startSession('words', 1);
     const wrong = VF.STATE.session.current.q.options.findIndex(option => !option.correct);

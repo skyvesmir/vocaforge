@@ -69,7 +69,6 @@ app.get('/', (c) => {
   </script>
   <title>VocaForge — 英語語彙 超強化トレーナー</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
   <link href="/static/style.css" rel="stylesheet">
@@ -80,18 +79,7 @@ app.get('/', (c) => {
   <link href="/static/today.css" rel="stylesheet">
   <link href="/static/stats.css" rel="stylesheet">
   <link href="/static/browse.css" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: { extend: {
-        colors: { brand: { DEFAULT:'#c43a1f', dark:'#9e260f' } },
-        fontFamily: {
-          sans: ['Zen Kaku Gothic New','Noto Sans JP','sans-serif'],
-          display: ['Space Grotesk','Zen Kaku Gothic New','sans-serif']
-        }
-      }}
-    }
-  </script>
+  <link href="/static/tailwind.css" rel="stylesheet">
 </head>
 <body class="text-slate-100 font-sans antialiased overflow-x-clip">
   <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" focusable="false">
