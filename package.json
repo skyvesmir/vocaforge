@@ -3,8 +3,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "build:tester": "node scripts/build-tester.mjs",
+    "build": "vite build && node scripts/seal-build.mjs",
+    "build:tester": "node scripts/build-tester.mjs && node scripts/seal-build.mjs --tester",
     "preview": "wrangler pages dev",
     "deploy": "npm run build && wrangler pages deploy",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings"

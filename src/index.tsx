@@ -10,6 +10,7 @@ app.get('/api/health', (c) => c.json({ ok: true, name: 'VocaForge' }))
 
 // メインページ（SPA）
 app.get('/', (c) => {
+  c.header('Cache-Control', 'no-store')
   return c.html(`<!DOCTYPE html>
 <html lang="ja" class="overflow-x-clip">
 <head>
@@ -91,7 +92,9 @@ app.get('/', (c) => {
   </svg>
   <div id="app"></div>
   <!-- 接続設定。他のどの script よりも先に読む（supabase-auth.js が window.VF_CONFIG を見る） -->
-  <script src="/static/config.js"></script>
+  <template id="vf-scripts">
+  ${import.meta.env.DEV ? '<script>window.VF_CONFIG={PREVIEW:true}</script>' : '<script src="/static/config.js"></script>'}
+  ${import.meta.env.MODE === 'tester' ? '<script>window.VF_CONFIG = {...window.VF_CONFIG, TESTER:true, SUPABASE_URL:"", SUPABASE_ANON_KEY:""}</script>' : ''}
   ${import.meta.env.MODE === 'tester' ? '' : '<script type="module" src="/static/supabase-auth.js"></script>'}
   <script src="/static/fsrs.js"></script>
   <script src="/static/store.js"></script>
@@ -117,6 +120,35 @@ app.get('/', (c) => {
   <script src="/static/cloud-sync.js"></script>
   <script src="/static/study-timer.js"></script>
   <script src="/static/app.js"></script>
+  </template>
+  <script>
+    // Only the lock holder may even initialise auth, a Store, or background sync.
+    (function () {
+      const app = document.getElementById('app');
+      const stop = message => { app.textContent = message; };
+      if (!navigator.locks) return stop('このブラウザでは端末の保存領域を保護できません。対応ブラウザで開いてください。');
+      navigator.locks.request('vocaforge:active-writer', { ifAvailable: true }, async lock => {
+        if (!lock) return stop('別のタブで使用中です。そちらを閉じてから再読み込みしてください。');
+        window.addEventListener('pageshow', e => { if (e.isTrusted && e.persisted) location.reload(); });
+        for (const source of document.getElementById('vf-scripts').content.querySelectorAll('script')) {
+          const script = document.createElement('script');
+          for (const attr of source.attributes) script.setAttribute(attr.name, attr.value);
+          if (!source.src) {
+            script.textContent = source.textContent;
+            document.body.append(script);
+            continue;
+          }
+          if (source.type === 'module' && window.VF_CONFIG?.PREVIEW) continue;
+          await new Promise(resolve => {
+            script.onload = resolve;
+            script.onerror = () => stop('アプリを読み込めませんでした。通信を確認して再読み込みしてください。');
+            document.body.append(script);
+          });
+        }
+        await new Promise(() => {});
+      }).catch(() => stop('アプリを読み込めませんでした。通信を確認して再読み込みしてください。'));
+    })();
+  </script>
 </body>
 </html>`)
 })
