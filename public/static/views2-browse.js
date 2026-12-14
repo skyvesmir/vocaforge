@@ -17,7 +17,7 @@
       const s = states[c.id];
       const badge = !s || s.state === 'new'
         ? '<span class="text-xs text-slate-400 shrink-0">未</span>'
-        : (s.stability >= 21 ? '<span class="text-xs font-bold text-emerald-300 shrink-0">成熟</span>'
+        : (VF.displayNumber(s.stability) >= 21 ? '<span class="text-xs font-bold text-emerald-300 shrink-0">成熟</span>'
           : '<span class="text-xs font-bold text-sky-300 shrink-0">学習中</span>');
       const meta = c.full ?
         '<span class="text-xs text-slate-400 ml-1.5">' + esc((c.ipa || '').split('<br>')[0]) + '</span>' +
