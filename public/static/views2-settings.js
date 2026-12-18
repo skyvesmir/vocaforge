@@ -133,12 +133,10 @@
           '<span class="min-w-0 flex-1"><span class="text-sm font-medium block">魔女文字</span>' +
           '<span class="block text-xs text-slate-400 mt-0.5 leading-relaxed">英字を魔女文字で表示します（見た目のみ・出題や採点は不変）</span></span>' +
           '<input type="checkbox" data-runes-toggle ' + (runes.on ? 'checked' : '') + ' class="w-11 h-6 appearance-none rounded-full bg-slate-700 relative transition cursor-pointer toggle"></label>' +
-        (runes.on
-          ? '<div class="pb-3"><label class="block text-xs text-slate-400 mb-1.5" for="runes-variant">魔女文字の種類</label>' +
+        '<div data-runes-options class="pb-3"' + (runes.on ? '' : ' hidden') + '><label class="block text-xs text-slate-400 mb-1.5" for="runes-variant">魔女文字の種類</label>' +
             '<select id="runes-variant" data-runes-variant class="w-full min-h-[44px] bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-200">' +
             RUNE_OPTIONS.map(o => '<option value="' + o[0] + '"' + (runes.variant === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
-            '</select></div>'
-          : '') +
+        '</select></div>' +
       '</div>';
 
     // ---- ヒント ----
@@ -324,7 +322,7 @@
         '</div>' +
       '</main>' +
 
-      (window.VFKaro ? window.VFKaro.html('settings') : '') +
+      '<div data-settings-guide>' + (window.VFKaro ? window.VFKaro.html('settings') : '') + '</div>' +
       VF.nav('settings') +
     '</div>';
   };

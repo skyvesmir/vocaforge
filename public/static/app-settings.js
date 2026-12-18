@@ -33,20 +33,26 @@
       el.onchange = () => {
         if (!window.__applyRunes) return;
         window.__applyRunes(el.checked, window.__runesState().variant);
-        render(); // 種類の選択欄を出し入れする
+        // Do not replace an active switch (or its WebGL context) while it has focus.
+        const options = document.querySelector('[data-runes-options]');
+        if (options) options.hidden = !el.checked;
       };
     });
     document.querySelectorAll('[data-runes-variant]').forEach(el => {
       el.onchange = () => {
         if (window.__applyRunes) window.__applyRunes(true, el.value);
-        render();
       };
     });
     // カロのヒント（端末ごと。同期しない）
     document.querySelectorAll('[data-karo-toggle]').forEach(el => {
       el.onchange = () => {
-        if (window.VFKaro) window.VFKaro.setEnabled(el.checked);
-        render(); // 設定画面のカロを出し入れする
+        if (!window.VFKaro) return;
+        window.VFKaro.setEnabled(el.checked);
+        const guide = document.querySelector('[data-settings-guide]');
+        if (guide) {
+          guide.innerHTML = window.VFKaro.html('settings');
+          window.VFKaro.bind(guide);
+        }
       };
     });
     // 画面キーボードの寸法（端末ごと。同期しない）。変えたら試し打ちだけ作り直す

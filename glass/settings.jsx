@@ -18,6 +18,7 @@ function mountSwitch(app, input, target, index) {
   row.className = 'vf-glass-row';
   host.className = 'vf-glass-mount';
   host.inert = true;
+  host.setAttribute('aria-hidden', 'true');
   label.replaceWith(row);
   row.append(label, host);
   input.classList.add('vf-glass-native');
@@ -53,18 +54,28 @@ function mountSwitch(app, input, target, index) {
   let stopped = false;
   let checkFrame = 0;
 
-  function activate() {
-    if (!canvas || !input.isConnected || stopped) return;
-    const pixels = canvas.getContext('2d');
-    if (!pixels?.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 3), 1, 1).data[3]) return;
-
+  if (button) {
     labelText.id ||= 'vf-glass-label-' + index;
     description.id ||= 'vf-glass-description-' + index;
     button.setAttribute('aria-labelledby', labelText.id);
     button.setAttribute('aria-describedby', description.id);
+  }
+
+  let framesLeft = 12;
+  function activate() {
+    if (!canvas || !input.isConnected || stopped || !host.inert) return;
+    const pixels = canvas.getContext('2d');
+    const drawn = pixels && canvas.width && canvas.height &&
+      pixels.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 3), 1, 1).data[3];
+    if (!drawn) {
+      // Resizing and painting can happen on different frames. Keep native input usable.
+      if (--framesLeft > 0) checkFrame = requestAnimationFrame(activate);
+      return;
+    }
 
     const wasFocused = input === document.activeElement;
     row.classList.add('vf-glass-ready');
+    host.removeAttribute('aria-hidden');
     host.inert = false;
     if (wasFocused) button.focus({ preventScroll: true });
     canvasSize.disconnect();
@@ -72,10 +83,14 @@ function mountSwitch(app, input, target, index) {
 
   // The upstream canvas starts transparent. Keep the original checkbox until a first frame exists.
   const canvasSize = new MutationObserver(() => {
+    framesLeft = 12;
     cancelAnimationFrame(checkFrame);
     checkFrame = requestAnimationFrame(activate);
   });
-  if (canvas) canvasSize.observe(canvas, { attributes: true, attributeFilter: ['width', 'height'] });
+  if (canvas) {
+    canvasSize.observe(canvas, { attributes: true, attributeFilter: ['width', 'height'] });
+    checkFrame = requestAnimationFrame(activate);
+  }
 
   input.addEventListener('change', render);
 

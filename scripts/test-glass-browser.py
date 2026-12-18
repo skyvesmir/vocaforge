@@ -117,6 +117,16 @@ def verify(browser, mode, *, fallback=False, **context_options):
             assert_toggled(button, before)
             expect(button).to_be_focused()
             assert button.evaluate("(el) => getComputedStyle(el).outlineStyle !== 'none'")
+            expect(page.locator('[data-runes-options]')).to_have_js_property('hidden', before == 'true')
+            if mode == 'reduced':
+                original = button.element_handle()
+                for _ in range(6):
+                    prior = button.get_attribute('aria-checked')
+                    page.keyboard.press('Space')
+                    assert_toggled(button, prior)
+                    expect(button).to_be_focused()
+                    assert original.evaluate('el => el === document.activeElement && el.isConnected')
+                    expect(page.locator('[data-runes-options]')).to_have_js_property('hidden', prior == 'true')
             screenshot(page, mode)
             page.get_by_text(runes, exact=True).click()
             expect(button).to_have_attribute('aria-checked', before)
@@ -126,6 +136,7 @@ def verify(browser, mode, *, fallback=False, **context_options):
             button.click()
             assert_toggled(button, before)
             assert page.evaluate('window.VFKaro.enabled()') == (before != 'true')
+            expect(page.locator('[data-settings-guide] [data-karo]')).to_have_count(int(before != 'true'))
             if mode == 'light':
                 keyboard = page.locator('details[data-sec=keyboard]')
                 keyboard.locator('summary').click()
