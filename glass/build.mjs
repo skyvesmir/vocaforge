@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { copyFile, mkdir, rm, writeFile, readFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
 const outdir = resolve('../public/static');
@@ -23,7 +23,8 @@ for (const file of outputFiles) {
   await mkdir(dirname(file.path), { recursive: true });
   await writeFile(file.path, file.contents);
 }
-await copyFile('settings.css', resolve(outdir, 'glass.css'));
+const styles = await Promise.all(['settings.css', 'surfaces.css'].map(path => readFile(path, 'utf8')));
+await writeFile(resolve(outdir, 'glass.css'), styles.join('\n'));
 
 const licenses = [
   ['Liquid Glass (Switch source)', 'vendor/LICENSE'],

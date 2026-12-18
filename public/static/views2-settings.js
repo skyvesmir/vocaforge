@@ -127,6 +127,14 @@
       ['musical', '音楽文字（J・Q・W・Xはラテン文字）'],
       ['latin', 'ラテン文字']
     ];
+    const glassQualityHtml =
+      '<div class="vf-quality border-b border-slate-800">' +
+        '<label for="vf-glass-quality" class="text-sm font-medium">ガラス効果</label>' +
+        '<select id="vf-glass-quality" aria-describedby="vf-glass-help" class="rounded-xl text-sm">' +
+          '<option value="auto">自動</option><option value="full">立体</option><option value="light">軽量</option>' +
+        '</select>' +
+        '<p id="vf-glass-help" class="text-xs text-slate-400 leading-relaxed">自動では端末に合わせて描画します。動作が重いときは軽量を選んでください。</p>' +
+      '</div>';
     const runesHtml =
       '<div class="border-b border-slate-800">' +
         '<label class="flex items-center justify-between gap-3 py-3 cursor-pointer min-h-[48px]">' +
@@ -206,11 +214,9 @@
                 '<div class="text-xs text-slate-400 mt-1">燃え尽きを防ぎ、毎日続けられるペースに保ちます。</div></div>' +
               toggle('reviewCapEnabled', '1日の復習上限を使う', s.reviewCapEnabled !== false,
                 'OFFにすると期限カードをすべて出題します（長期休止後は大量に出ます）') +
-              (s.reviewCapEnabled !== false
-                ? '<div class="py-3"><div class="flex justify-between text-sm font-medium mb-2"><span>1日の復習上限</span><span class="vf-ember font-bold vf-num" id="rp-val">' + esc(s.reviewPerDay || 200) + '</span></div>' +
+              '<div data-review-limit class="py-3"' + (s.reviewCapEnabled !== false ? '' : ' hidden') + '><div class="flex justify-between text-sm font-medium mb-2"><span>1日の復習上限</span><span class="vf-ember font-bold vf-num" id="rp-val">' + esc(s.reviewPerDay || 200) + '</span></div>' +
                   '<input type="range" aria-label="1日の復習上限" min="50" max="500" step="10" value="' + esc(s.reviewPerDay || 200) + '" data-set="reviewPerDay" class="w-full">' +
-                  '<div class="text-xs text-slate-400 mt-1">上限を超えた期限カードは明日以降に繰り越されます。</div></div>'
-                : '') +
+                  '<div class="text-xs text-slate-400 mt-1">上限を超えた期限カードは明日以降に繰り越されます。</div></div>' +
               '<div class="py-3"><div class="flex justify-between text-sm font-medium mb-2"><span>セクション学習の新規カード数</span><span class="vf-ember font-bold vf-num" id="snl-val">' + esc(s.sectionNewLimit || 50) + '</span></div>' +
                 '<input type="range" aria-label="セクション学習の新規カード数" min="10" max="100" step="5" value="' + esc(s.sectionNewLimit || 50) + '" data-set="sectionNewLimit" class="w-full">' +
                 '<div class="text-xs text-slate-400 mt-1">セクション指定時の1回あたりの新規上限です。</div></div>' +
@@ -269,7 +275,7 @@
 
         '<div>' +
           '<h2 class="vf-set-group-title mt-1">表示と入力インターフェース</h2>' +
-          sec('appearance', '外観・案内役', themeLabels[themeMode] || '自動', themeHtml + runesHtml + karoHtml, true) +
+          sec('appearance', '外観・案内役', themeLabels[themeMode] || '自動', themeHtml + glassQualityHtml + runesHtml + karoHtml, true) +
           sec('keyboard', '画面キーボードの寸法', '', kbHtml, false) +
 
           '<h2 class="vf-set-group-title">アカウント・最適化・データ管理</h2>' +

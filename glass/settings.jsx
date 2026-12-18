@@ -112,10 +112,9 @@ function mountSwitch(app, input, target, index) {
   };
 }
 
-export function enhanceSettings(app, target) {
+export function enhanceSettings(app, target, enabled, events) {
   const mounted = new Map();
   const observed = new Map();
-  const forcedColors = window.matchMedia('(forced-colors: active)');
   const viewport = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       const input = entry.target;
@@ -128,7 +127,7 @@ export function enhanceSettings(app, target) {
   });
 
   function scan() {
-    const candidates = forcedColors.matches ? [] : Array.from(app.querySelectorAll(target));
+    const candidates = !enabled() ? [] : Array.from(app.querySelectorAll(target));
     const visible = new Set(candidates.filter((input) => input.closest('details[open]')));
 
     for (const [input, mount] of mounted) {
@@ -150,7 +149,7 @@ export function enhanceSettings(app, target) {
 
   new MutationObserver(scan).observe(app, { childList: true });
   app.addEventListener('toggle', scan, true);
-  forcedColors.addEventListener('change', scan);
+  events.addEventListener('change', scan);
   new MutationObserver(() => {
     for (const mount of mounted.values()) mount.render();
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });

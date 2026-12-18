@@ -133,8 +133,11 @@
             Store.setSettings({ formats: s.formats });
           } else {
             Store.setSettings({ [key]: el.checked });
-            // 復習上限のON/OFFは、スライダーの出し入れのため再描画する
-            if (key === 'reviewCapEnabled') render();
+            // Keep the original control and keyboard focus when revealing the slider.
+            if (key === 'reviewCapEnabled') {
+              const limit = document.querySelector('[data-review-limit]');
+              if (limit) limit.hidden = !el.checked;
+            }
           }
         };
       } else if (el.type === 'range') {
