@@ -1,3 +1,5 @@
+> Astra 開発ブランチ専用。今回の実行契約 00_START_HERE.md と [隔離手順](docs/astra.md) を優先。以下は main の既存ルール。今回の保存・同期・UI再設計は承認範囲内。語彙・採点・FSRSは固定。既存環境、配布、本番、既存ブランチ、従量課金に手を加えない。通常版と tester の Pages 自動配布に注意し、このブランチを push しない。
+
 # AGENTS.md
 
 Instructions for AI agents (reviewers, auditors, coders) working in this repository.

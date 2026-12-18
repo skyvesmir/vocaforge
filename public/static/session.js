@@ -195,7 +195,7 @@
   const KB_RANGE = { h: [36, 64], gap: [2, 10], lift: [0, 120], width: [70, 100] };
   function kbPrefs() {
     let raw = {};
-    try { raw = JSON.parse(localStorage.getItem(KB_PREF_KEY)) || {}; } catch (e) { raw = {}; }
+    try { raw = JSON.parse(window.__vfPrefs.getItem(KB_PREF_KEY)) || {}; } catch (e) { raw = {}; }
     const p = Object.assign({}, KB_DEFAULT);
     Object.keys(KB_RANGE).forEach(k => {
       const n = Number(raw[k]);
@@ -208,7 +208,7 @@
   }
   function setKbPrefs(patch) {
     const p = Object.assign(kbPrefs(), patch || {});
-    try { localStorage.setItem(KB_PREF_KEY, JSON.stringify(p)); } catch (e) {}
+    try { window.__vfPrefs.setItem(KB_PREF_KEY, JSON.stringify(p)); } catch (e) {}
     return kbPrefs();
   }
   window.__kbPrefs = kbPrefs;

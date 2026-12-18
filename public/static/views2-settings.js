@@ -24,17 +24,20 @@
       '<i class="fas ' + icon + '" aria-hidden="true"></i><span>' + esc(text) + '</span></div>';
   }
 
+  window.vfSyncStatus = syncStatusHtml;
   const SEC_KEY = 'vocaforge:settingsOpen';
   function secState() {
-    try { return JSON.parse(localStorage.getItem(SEC_KEY)) || {}; } catch (e) { return {}; }
+    try { return JSON.parse(window.__vfPrefs.getItem(SEC_KEY)) || {}; } catch (e) { return {}; }
   }
   window.__setSettingsOpen = function (id, open) {
     const st = secState(); st[id] = !!open;
-    try { localStorage.setItem(SEC_KEY, JSON.stringify(st)); } catch (e) {}
+    try { window.__vfPrefs.setItem(SEC_KEY, JSON.stringify(st)); } catch (e) {}
   };
 
   window.renderSettings = function () {
     const s = Store.getSettings();
+    const volumeWarning = VFVault.nearLimit()
+      ? '<p role="status" class="text-sm mb-3">学習記録が24 MiBを超えました。同期上限は32 MiBです。定期的にバックアップを保存してください。</p>' : '';
     const openMap = secState();
 
     const sec = (id, title, meta, body, defOpen) => !body ? '' :
@@ -71,7 +74,10 @@
             '<div class="text-xs text-slate-400 truncate">' + esc(user.email || '') + '</div></div>' +
             '<i class="fas fa-circle-check text-emerald-400 ml-auto" aria-hidden="true"></i>' +
           '</div>' +
-          syncStatusHtml() +
+          '<div id="sync-status">' + syncStatusHtml() + '</div>' +
+          (VFSync.conflict ? '<p class="text-sm mb-2">別の端末と競合しています。未送信分のバックアップを保存してください。</p>' +
+            '<button id="resolve-btn" type="button" class="vf-btn-secondary w-full text-sm mb-2">端末の控えを残して同期先の記録を使う</button>' : '') +
+          '<button id="sync-btn"  type="button" class="vf-btn-secondary w-full text-sm mb-2">同期して再読み込み</button>' +
           '<button type="button" id="logout-btn" class="vf-btn-secondary w-full text-sm">' +
             '<i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>ログアウト</span></button>' +
         '</div>';
@@ -82,6 +88,9 @@
           ((window.VF_CONFIG && window.VF_CONFIG.TESTER) ? 'テスター版' : 'ローカル保存モード') + '</div>' +
           '<p class="text-xs text-slate-400 leading-relaxed">ログインとクラウド同期はありません。学習データはこの端末のブラウザに保存されます。</p>' +
         '</div>';
+    } else if (auth?.fixture) {
+      accountHtml = '<div class="pt-2"><p class="text-sm mb-2">ローカル試験専用アカウント</p>' +
+        ['alice', 'bob'].map(uid => '<button data-fixture="' + uid + '" class="vf-btn-secondary w-full mb-2">' + uid + '</button>').join('') + '</div>';
     } else {
       accountHtml =
         '<div class="pt-2">' +
@@ -291,14 +300,19 @@
             '</div>';
           })(), false) +
 
-          sec('data', 'データのバックアップ', '',
+          volumeWarning + sec('data', 'データのバックアップ', '',
             '<div class="pt-2">' +
               '<p class="text-xs text-slate-400 mb-3 leading-relaxed">学習進捗・統計をJSONファイルとして保存・復元できます。</p>' +
               '<button type="button" id="export-btn" class="vf-btn-secondary w-full text-sm mb-2">' +
                 '<i class="fas fa-file-export text-sky-300" aria-hidden="true"></i><span>学習データをエクスポート</span></button>' +
               '<button type="button" id="import-btn" class="vf-btn-secondary w-full text-sm">' +
                 '<i class="fas fa-file-import text-emerald-300" aria-hidden="true"></i><span>学習データをインポート</span></button>' +
-              '<input type="file" id="import-file" accept="application/json,.json" class="hidden">' +
+              '<button data-recovery="undo" class="vf-btn-secondary w-full text-sm mt-2">復元・リセット前の状態に戻す</button>' +
+              '<details class="mt-4 text-sm"><summary>この端末の旧版から移行</summary>' +
+              '<p class="mt-2">自分専用のブラウザでのみ実行してください。旧版の原本は変更されません。</p>' +
+              '<button data-recovery="legacy" class="vf-btn-secondary w-full text-sm mt-2">未送信分を含む旧記録を統合</button>' +
+              '<button data-recovery="logout" class="vf-btn-secondary w-full text-sm mt-2">旧ログアウト時の控えを統合</button></details>' +
+              '<input type="file"  id="import-file" accept="application/json,.json" class="hidden">' +
             '</div>', false) +
 
           '<div class="mt-4 pt-4 border-t border-slate-800">' +

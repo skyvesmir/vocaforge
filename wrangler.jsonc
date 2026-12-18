@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "vocaforgestudyedition",
+  "name": "vocaforge-astra-local-only",
   "compatibility_date": "2025-05-01",
   "compatibility_flags": [
     "nodejs_compat"

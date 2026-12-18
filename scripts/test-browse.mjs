@@ -44,9 +44,9 @@ const win = {
   renderDecks: deck => 'decks:' + deck,
   setTimeout(fn) { timers.set(++timerId, fn); return timerId; },
   clearTimeout: id => timers.delete(id),
-  localStorage: {
-    getItem: key => storage.get(key),
-    setItem: (key, value) => storage.set(key, value)
+  VFVault: {
+    read: (key, fallback) => structuredClone(storage.get(key) ?? fallback),
+    write: (key, value) => storage.set(key, structuredClone(value))
   }
 };
 win.window = win;
@@ -105,21 +105,17 @@ Store.setSettings({ wordDataset: 'leap' });
 assert.equal(data.cardDetail('w-1', 'words').group, 5);
 assert.equal(data.cardDetail('wf-2', 'words').term, 'full only');
 
-const imported = Store.importData({ type: 'vocaforge-backup', data: {
-  settings: { wordDataset: 'target1900', phraseDataset: 'target1000' },
-  cards: { 'w-1': { state: 'review', stability: 2, last_review: 1 } }
-} }, 'replace');
-assert.equal(imported.ok, true);
+// Simulate the projection exposed after a validated restore or pull.
+// Actual parsing and atomic restore run in the persistence and browser suites.
+Store.setSettings({ wordDataset: 'target1900', phraseDataset: 'target1000' });
+Store.setCard('w-1', { state: 'review', stability: 2, last_review: 1 });
 assert.equal(data.cardDetail('w-1', 'words').term, 'first');
 assert.equal(VF.deckCards('phrases')[0].id, 'p-1');
 assert.match(renderBrowseResults(), /学習中/);
 Store.setCard('w-1', { state: 'review', stability: 25, last_review: 2 });
 assert.match(renderBrowseResults(), /成熟/);
-Store.mergeData({
-  updatedAt: Store.getUpdatedAt() + 1,
-  settings: { wordDataset: 'full' },
-  cards: { 'w-1': { state: 'review', stability: 1, last_review: 3 } }
-});
+Store.setSettings({ wordDataset: 'full' });
+Store.setCard('w-1', { state: 'review', stability: 1, last_review: 3 });
 assert.equal(data.cardDetail('w-1', 'words').term, 'first full');
 assert.match(renderBrowseResults(), /学習中/);
 

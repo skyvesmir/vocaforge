@@ -41,3 +41,6 @@ __pycache__/
 
 # Local agent working state (never commit)
 /.agent-state/
+
+# Generated styles, fonts and notices
+/public/static/vendor/
