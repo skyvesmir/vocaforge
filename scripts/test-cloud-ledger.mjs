@@ -49,7 +49,7 @@ const validateRestore = data => {
   assert.ok(Array.isArray(data.logs));
   return true;
 };
-const ledger = createLedger(sql, reduce, validateRestore);
+const ledger = createLedger(sql, reduce, validateRestore, {fixture:true});
 const push = (owner, epoch, ops) => ledger.push(owner, { owner, epoch, ops });
 const pull = (owner, epoch = 0, after = 0, until) =>
   ledger.pull(owner, { owner, epoch, after, ...(until === undefined ? {} : { until }) });

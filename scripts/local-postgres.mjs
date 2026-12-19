@@ -28,8 +28,14 @@ try {
   await sql`create database vf_trial`;
   await sql`create database vf_ledger`;
   await sql.end();
+  const test = process.argv[2]==='--test';
   sql=connect('vf_trial');
-  for (const script of ['202612180001_vf_cloud_ledger','202612180002_vf_cloud_sessions']) {
+  if(test) {
+    await sql`create schema auth`;
+    await sql`create table auth.sessions(id uuid primary key, user_id uuid not null, not_after timestamptz)`;
+  }
+  for (const script of ['202612180001_vf_cloud_ledger','202612180002_vf_cloud_sessions',
+    ...(test?['20261219032925_vf_cloud_session_guard']:[]),'20261219032935_vf_cloud_compact','20261219080445_vf_cloud_owner_lookup']) {
     const ddl = await readFile(new URL('../supabase/migrations/'+script+'.sql',import.meta.url),'utf8');
     await sql.begin(tx=>tx.unsafe(ddl));
   }
@@ -37,11 +43,19 @@ try {
   await sql`grant vf_api to vf_worker`;
   await sql.end();
   sql=connect('vf_trial','vf_worker');
-  const test = process.argv[2]==='--test';
+  if(test) {
+    const admin=connect('vf_trial');
+    try {
+      const {exerciseGuard}=await import('./test-cloud-session-guard.mjs');
+      await exerciseGuard(admin,sql);
+    } finally { await admin.end(); }
+  }
   server=await start({sql,port:test?0:8790});
   console.log('VocaForge fixture',server.origin);
   if (test) {
     await run(process.execPath,['scripts/test-cloud-ledger.mjs']);
+    await run(process.execPath,['scripts/test-cloud-ledger-compact.mjs']);
+    await run(process.execPath,['scripts/test-cloud-ledger-batch.mjs']);
     await run(process.env.PYTHON || 'python3',['-u','scripts/test-cloud-browser.py',new URL(server.origin).port]);
   } else {
     console.log('Synthetic data only. Ctrl+C ends the trial and removes this temporary cluster.');

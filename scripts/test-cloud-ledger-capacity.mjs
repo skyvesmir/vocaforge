@@ -9,7 +9,7 @@ const { VF_LEDGER_TEST_SOCKET: path, VF_LEDGER_TEST_USER: username } = process.e
 assert.ok(path && isAbsolute(path) && /\/\.s\.PGSQL\.\d+$/.test(path) && username,
   'Set VF_LEDGER_TEST_SOCKET and VF_LEDGER_TEST_USER for the dedicated local vf_ledger database');
 const sql = postgres({ path, database: 'vf_ledger', username, max: 1, prepare: false });
-const ledger = createLedger(sql, reduce);
+const ledger = createLedger(sql, reduce, undefined, {fixture:true});
 const owner = crypto.randomUUID();
 const eventCount = 10_000;
 const perDay = 250;

@@ -41,9 +41,10 @@ function browser() {
   };
 }
 
-function setup() {
+function setup(claims = value => value) {
   const accessUsers = new Map();
   const refreshUsers = new Map();
+  const sessions = new Map();
   const codes = new Map();
   const calls = [];
   let next = 0;
@@ -51,18 +52,26 @@ function setup() {
   let refreshedAs = null;
   let refreshAccessAs = null;
   let logoutUnavailable = false;
+  let guardUnavailable = false;
+  let keepSession = false;
 
-  function issue(user, accessUser = user) {
+  function issue(user, accessUser = user, sid = crypto.randomUUID()) {
     next += 1;
-    const access = 'fake.access.token' + next;
+    const payload = claims({sub:user.id, session_id:sid, exp:Math.floor(Date.now()/1000)+3600});
+    const access = 'fake.' + Buffer.from(JSON.stringify(payload)).toString('base64url') + '.token' + next;
     const refresh = 'mock_refresh_' + next;
-    accessUsers.set(access, accessUser);
-    refreshUsers.set(refresh, user);
+    sessions.set(sid, user.id);
+    accessUsers.set(access, { user:accessUser, sid });
+    refreshUsers.set(refresh, { user, sid });
     return { access_token: access, refresh_token: refresh, user };
   }
 
   const auth = createAuth({
     url, key, origin,
+    async active(uid, session) {
+      if (guardUnavailable) throw new Error('private session diagnostic');
+      return sessions.get(session.id) === uid;
+    },
     async fetchImpl(target, options) {
       assert.equal(new URL(target).origin, url);
       assert.equal(options.redirect, 'error');
@@ -83,21 +92,23 @@ function setup() {
       }
       if (endpoint === '/auth/v1/user') {
         assert.equal(options.method, 'GET');
-        const user = bearer && accessUsers.get(bearer.slice(7));
+        // Auth may still return the verified user after a database logout.
+        const user = bearer && accessUsers.get(bearer.slice(7))?.user;
         return user ? Response.json(user) : Response.json({}, { status: 401 });
       }
       if (endpoint === '/auth/v1/token?grant_type=refresh_token') {
         assert.equal(options.method, 'POST');
         const stored = refreshUsers.get(body.refresh_token);
-        if (!stored) return Response.json({}, { status: 400 });
+        if (!stored || !sessions.has(stored.sid)) return Response.json({}, { status: 400 });
         refreshUsers.delete(body.refresh_token);
-        const user = refreshedAs || stored;
-        return Response.json(issue(user, refreshAccessAs || user));
+        const user = refreshedAs || stored.user;
+        return Response.json(issue(user, refreshAccessAs || user, stored.sid));
       }
       if (endpoint === '/auth/v1/logout?scope=local') {
         assert.equal(options.method, 'POST');
         assert.ok(bearer?.startsWith('Bearer '));
         if (logoutUnavailable) return Response.json({}, { status: 500 });
+        if (!keepSession) sessions.delete(accessUsers.get(bearer.slice(7)).sid);
         return new Response(null, { status: 204 });
       }
       assert.fail('Unexpected upstream request: ' + endpoint);
@@ -128,6 +139,8 @@ function setup() {
     outage: (value) => { unavailable = value; },
     switchRefreshSubject: (value) => { refreshedAs = value; },
     switchAccessSubject: (value) => { refreshAccessAs = value; },
+    breakGuard: (value) => { guardUnavailable = value; },
+    skipRevocation: () => { keepSession = true; },
     breakLogout: (value) => { logoutUnavailable = value; }
   };
 }
@@ -286,4 +299,49 @@ test('legacy owner derives only from one verified Google provider binding', asyn
     const user=(await (await auth.handle(jar.request('/astra/session'))).json()).user;
     assert.equal(user.legacyOwner,identities.length===1 && identities[0]===binding ? 'google:1234567890':undefined);
   }
+});
+
+test('missing or invalid JWT session claims fail closed even if Auth reports a user', async () => {
+  assert.throws(() => createAuth({url,key,origin}), /live session check/);
+  for (const override of [
+    {session_id:undefined}, {session_id:'not-an-id'}, {sub:bob.id}, {sub:undefined},
+    {exp:Math.floor(Date.now()/1000)}, {exp:'9999999999'}, {exp:undefined}
+  ]) {
+    const { login } = setup(claims => ({ ...claims, ...override }));
+    const result = await login(browser(), alice, 'bad_claims');
+    assert.equal(result.status, 401);
+    assert.deepEqual(result.headers.getSetCookie(), []);
+  }
+});
+
+test('logout rejects replay of unexpired credentials but preserves a second session of the same user', async () => {
+  const { auth, login, calls } = setup();
+  const jar = browser(), other = browser();
+  jar.save(await login(jar, alice, 'first'));
+  other.save(await login(other, alice, 'second'));
+  const replay = jar.request('/astra/session');
+  const result = await auth.handle(jar.request('/astra/logout', {method:'POST',body:{owner:alice.id}}));
+  assert.equal(result.status, 200);
+  assert.equal((await (await auth.handle(replay)).json()).user, null);
+  assert.equal(calls.at(-1).endpoint, '/auth/v1/user');
+  assert.deepEqual((await (await auth.handle(other.request('/astra/session'))).json()).user, viewer(alice));
+});
+
+test('guard outage preserves fresh cookies and unconfirmed logout fails closed', async () => {
+  const { auth, login, expire, breakGuard, skipRevocation } = setup();
+  const jar = browser();
+  jar.save(await login(jar, alice, 'first'));
+  expire();
+  breakGuard(true);
+  const outage = await auth.handle(jar.request('/astra/session'));
+  assert.equal(outage.status, 502);
+  assert.deepEqual(await outage.json(), {error:'auth-unavailable'});
+  assert.equal(outage.headers.getSetCookie().length, 2);
+  jar.save(outage);
+  breakGuard(false);
+  assert.deepEqual((await auth.verify(jar.request('/astra/session'))).user, viewer(alice));
+  skipRevocation();
+  const result = await auth.handle(jar.request('/astra/logout', {method:'POST',body:{owner:alice.id}}));
+  assert.equal(result.status, 502);
+  assert.deepEqual(result.headers.getSetCookie(), []);
 });

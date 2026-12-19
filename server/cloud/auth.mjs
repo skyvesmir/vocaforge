@@ -91,6 +91,21 @@ function readRefresh(value) {
   return typeof value === 'string' && value.length <= 1024 && refreshPattern.test(value) ? value : '';
 }
 
+// Decode only the exact bearer already verified by this project's Auth /user.
+// Keep the session reference out of user, the browser-facing identity.
+function verifiedSession(access, uid) {
+  try {
+    const payload = access.split('.')[1].replaceAll('-', '+').replaceAll('_', '/');
+    const bytes = Uint8Array.from(atob(payload), c => c.charCodeAt(0));
+    const { sub, session_id, exp } = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    if (sub === uid && typeof session_id === 'string' && uuidPattern.test(session_id) &&
+        Number.isSafeInteger(exp) && exp > epochSeconds()) {
+      return { id: session_id.toLowerCase(), exp };
+    }
+  } catch { /* Malformed claims cannot authenticate. */ }
+  return null;
+}
+
 function readUser(value) {
   if (typeof value?.id !== 'string' || !uuidPattern.test(value.id) ||
       typeof value.email !== 'string' || !value.email.trim() || value.email.length > 320 ||
@@ -155,9 +170,10 @@ async function logoutOwner(request) {
   }
 }
 
-export function createAuth({ url, key, origin, fetchImpl = fetch }) {
+export function createAuth({ url, key, origin, active, fetchImpl = fetch }) {
   const upstream = httpsOrigin(url);
   const app = httpsOrigin(origin);
+  if (typeof active !== 'function') throw new Error('Expected a live session check');
   if (typeof key !== 'string' || !/^[A-Za-z0-9_.-]{1,4096}$/.test(key) || key.startsWith('sb_secret_')) {
     throw new Error('Expected a Supabase publishable key');
   }
@@ -191,7 +207,16 @@ export function createAuth({ url, key, origin, fetchImpl = fetch }) {
     if (!result.ok) throw unavailable();
     const user = readUser(await json(result));
     if (!user) throw unavailable();
-    return user;
+    const session = verifiedSession(access, user.uid);
+    return session ? { user, session } : null;
+  }
+
+  async function isActive({ user, session }) {
+    try {
+      const live = await active(user.uid, session);
+      if (typeof live === 'boolean') return live;
+    } catch { /* Never expose an upstream diagnostic. */ }
+    throw unavailable();
   }
 
   async function exchange(grant, body) {
@@ -211,10 +236,10 @@ export function createAuth({ url, key, origin, fetchImpl = fetch }) {
     if (!session) return anonymous;
     const access = readAccess(readCookie(request, session.names.access));
     if (access) {
-      const user = await checkUser(access);
-      if (user) {
-        return user.uid === session.uid && session.expires > epochSeconds()
-          ? { user, cookies: [], access }
+      const identity = await checkUser(access);
+      if (identity) {
+        return identity.user.uid === session.uid && session.expires > epochSeconds()
+          ? { ...identity, cookies: [], access }
           : anonymous;
       }
     }
@@ -223,15 +248,25 @@ export function createAuth({ url, key, origin, fetchImpl = fetch }) {
     if (!refresh) return anonymous;
     const tokens = await exchange('refresh_token', { refresh_token: refresh });
     if (!tokens || tokens.user.uid !== session.uid) return anonymous;
-    const user = await checkUser(tokens.access);
-    if (user?.uid !== session.uid || session.expires <= epochSeconds()) return anonymous;
-    return { user, cookies: saveTokens(session, tokens), access: tokens.access };
+    const identity = await checkUser(tokens.access);
+    if (identity?.user.uid !== session.uid || session.expires <= epochSeconds()) return anonymous;
+    return { ...identity, cookies: saveTokens(session, tokens), access: tokens.access };
   }
 
-  async function verify(request) {
-    const session = new URL(request.url).origin === app ? getSession(request) : null;
-    const { user, cookies } = await authenticate(request, session);
-    return { user, cookies };
+  async function verify(request, { forLedger = false } = {}) {
+    const gate = new URL(request.url).origin === app ? getSession(request) : null;
+    const { user, cookies, session } = await authenticate(request, gate);
+    if (!user) return { user: null, cookies: [] };
+    session.exp = Math.min(session.exp, gate.expires);
+    // push/pull check the same reference in their own database transaction.
+    if (forLedger) return { user, cookies, session };
+    try {
+      if (await isActive({ user, session })) return { user, cookies };
+      return { user: null, cookies: deleteSession(gate) };
+    } catch (error) {
+      // A temporary Edge failure must not strand newly rotated credentials.
+      throw Object.assign(error, { cookies });
+    }
   }
 
   async function login(request) {
@@ -261,8 +296,9 @@ export function createAuth({ url, key, origin, fetchImpl = fetch }) {
     }
     const tokens = await exchange('pkce', { auth_code: codes[0], code_verifier: verifier });
     if (!tokens) return failed();
-    const user = await checkUser(tokens.access);
-    if (user?.uid !== tokens.user.uid) return failed();
+    const identity = await checkUser(tokens.access);
+    if (identity?.user.uid !== tokens.user.uid || !await isActive(identity)) return failed();
+    const { user } = identity;
     const namespace = randomToken(16);
     const names = sessionCookies(namespace);
     const expires = epochSeconds() + sessionLifetime;
@@ -287,6 +323,7 @@ export function createAuth({ url, key, origin, fetchImpl = fetch }) {
       try {
         const remote = await requestAuth('logout?scope=local', { method: 'POST', bearer: result.access });
         if (!remote.ok && !authRejected(remote)) throw unavailable();
+        if (await isActive(result)) throw unavailable();
       } catch {
         // Keep the replacement tokens usable if a logout fails after valid rotation.
         return response(502, { error: 'auth-unavailable' }, result.cookies);
@@ -310,7 +347,7 @@ export function createAuth({ url, key, origin, fetchImpl = fetch }) {
       return response(200, { enabled: true, fixture: false, user, protocol: 2 }, cookies);
     } catch (error) {
       if (error?.status !== 502) throw error;
-      return response(502, { error: 'auth-unavailable' });
+      return response(502, { error: 'auth-unavailable' }, error.cookies);
     }
   }
 

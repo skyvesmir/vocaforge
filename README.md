@@ -1,4 +1,4 @@
-> **Astra 共有学習基盤の隔離候補**　[クラウド版の構成・ローカル試験](docs/shared-cloud.md) と [Liquid Glass](docs/astra-glass.md) を参照してください。以下は旧版の記録です。既存環境への接続・配布は禁止されています。
+> **Astra 共有学習基盤の隔離候補**　[クラウド版の構成・ローカル試験](docs/shared-cloud.md) と [Liquid Glass](docs/astra-glass.md) を参照してください。指定の Supabase Sandbox での合成試験を完了しました。本番適用は保留中です。以下は旧版の記録です。
 
 # VocaForge — 英語語彙 超強化トレーナー
 

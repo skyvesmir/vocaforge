@@ -42,9 +42,17 @@ async function payloadHash(op) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-async function scope(tx, owner) {
+async function scope(tx, owner, session, fixture) {
   await tx`set local role vf_api`;
-  await tx`select set_config('vf_cloud.owner', ${owner}, true)`;
+  if (fixture) {
+    await tx`select set_config('vf_cloud.owner', ${owner}, true)`;
+    return;
+  }
+  if (!uuid(session?.id) || !counter(session.exp)) fail(401, 'session-required');
+  const [row] = await tx`
+    select set_config('vf_cloud.owner', ${owner}, true),
+      vf_cloud.session_active(${owner}::uuid, ${session.id}::uuid, ${session.exp}::bigint) as active`;
+  if (row.active !== true) fail(401, 'session-expired');
 }
 
 function opDay(op) {
@@ -61,28 +69,71 @@ function opFields(op) {
   const card = op.kind === 'answer' && typeof op.cardId === 'string' ? op.cardId : null;
   const seen = op.kind === 'seen' && record(op.patch) ? Object.keys(op.patch) : card ? [card] : [];
   const session = op.kind === 'answer' && uuid(op.sessionId) ? op.sessionId : null;
-  return { card, day: opDay(op), seen, session };
+  const day = opDay(op);
+  const days = day === null ? [] : [day];
+  return {
+    cards: card === null ? [] : [card], daily: days, seen, dailyFixed: days,
+    sessions: session === null ? [] : [session]
+  };
 }
 
-async function readProjection(tx, owner, op, meta) {
-  const { card, day, seen, session } = opFields(op);
-  const state = {
-    settings: {}, settingsAt: 0, settingTimes: {}, reviewCount: 0, updatedAt: 0, ...meta,
-    cards: {}, daily: {}, seen: {}, dailyFixed: {}, sessions: {}
-  };
-  if (card === null && day === null && !seen.length) return state;
-  const rows = await tx`
-    select kind, key, value from vf_cloud.projection where owner = ${owner} and kind = 1 and key = ${card}
-    union all
-    select kind, key, value from vf_cloud.projection where owner = ${owner} and kind in (2, 4) and key = ${day}
-    union all
-    select kind, key, value from vf_cloud.projection where owner = ${owner} and kind = 3 and key = any(${tx.array(seen)}::text[])
-    union all
-    select kind, key, value from vf_cloud.projection where owner = ${owner} and kind = 5 and key = ${session}`;
-  for (const { kind, key, value } of rows) {
-    Object.defineProperty(state[MAPS[kind - 1]], key, { value, enumerable: true, writable: true, configurable: true });
+// The account lock serializes writers. Load only the union of keys needed
+// by fresh operations, then expose the same narrow view as a single push.
+async function readProjection(tx, owner, ops, prior) {
+  const fields = new Map();
+  const values = Object.fromEntries(MAPS.map(name => [name, new Map()]));
+  for (const op of ops) {
+    if (op.kind === 'restore' || prior.has(op.id.toLowerCase())) continue;
+    try {
+      fields.set(op, opFields(op));
+    } catch (error) {
+      // Preserve request-order error precedence even for an invalid offset.
+      if (error.status !== 400) throw error;
+      fields.set(op, { error });
+      break;
+    }
   }
-  return state;
+  const keys = name => [...new Set(Array.from(fields.values()).flatMap(field => field[name] || []))];
+  const cards = keys('cards'), days = keys('daily'), seen = keys('seen'), sessions = keys('sessions');
+  if (cards.length || days.length || seen.length || sessions.length) {
+    const rows = await tx`
+      select kind, key, value from vf_cloud.projection
+      where owner = ${owner} and kind = 1 and key = any(${tx.array(cards)}::text[])
+      union all
+      select kind, key, value from vf_cloud.projection
+      where owner = ${owner} and kind in (2, 4) and key = any(${tx.array(days)}::text[])
+      union all
+      select kind, key, value from vf_cloud.projection
+      where owner = ${owner} and kind = 3 and key = any(${tx.array(seen)}::text[])
+      union all
+      select kind, key, value from vf_cloud.projection
+      where owner = ${owner} and kind = 5 and key = any(${tx.array(sessions)}::text[])`;
+    for (const { kind, key, value } of rows) values[MAPS[kind - 1]].set(key, value);
+  }
+  const changes = {};
+  return {
+    view(op, meta) {
+      const field = fields.get(op);
+      if (field.error) throw field.error;
+      const state = { settings: {}, settingsAt: 0, settingTimes: {}, reviewCount: 0, updatedAt: 0, ...meta };
+      for (const name of MAPS) {
+        const map = values[name];
+        state[name] = Object.fromEntries(field[name].filter(key => map.has(key)).map(key => [key, map.get(key)]));
+      }
+      return state;
+    },
+    apply(patch) {
+      for (const name of MAPS) {
+        if (!Object.hasOwn(patch, name)) continue;
+        const pending = changes[name] ??= Object.create(null);
+        for (const [key, value] of Object.entries(patch[name])) {
+          values[name].set(key, value);
+          pending[key] = value;
+        }
+      }
+    },
+    changes
+  };
 }
 
 async function writeProjection(tx, owner, patch) {
@@ -101,15 +152,25 @@ function patchMeta(meta, patch) {
   return { ...meta, ...Object.fromEntries(META.filter(key => Object.hasOwn(patch, key)).map(key => [key, patch[key]])) };
 }
 
-async function saveEvent(tx, owner, revision, epoch, op, hash, patch) {
+async function saveEvents(tx, owner, epoch, events) {
+  // Bind each compact UTF-8 JSON string as text. No JSONB reformatting or
+  // array escaping, and the byte budget counts the exact stored text.
   await tx`
     insert into vf_cloud.event (owner, revision, epoch, id, hash, patch, patch_bytes)
-    select ${owner}, ${revision}, ${epoch}, ${op.id}, decode(${hash}, 'hex'), value, octet_length(value::text)
-    from (select ${tx.json(patch)}::jsonb as value) as entry`;
+    select ${owner}, revision::bigint, ${epoch}, id::uuid, decode(hash, 'hex'), patch::json, octet_length(patch)
+    from (values ${tx(events)}) as entry(revision, id, hash, patch)`;
 }
 
-export function createLedger(sql, reduce, validateRestore) {
-  async function push(uid, input) {
+export function createLedger(sql, reduce, validateRestore, { fixture = false } = {}) {
+  async function checkSession(uid, input, session) {
+    const owner = verifyOwner(uid, { owner: input?.owner, epoch: 0 });
+    return sql.begin('read only', async tx => {
+      await scope(tx, owner, session, fixture);
+      return { active: true };
+    });
+  }
+
+  async function push(uid, input, session) {
     const owner = verifyOwner(uid, input);
     if (!Array.isArray(input.ops) || input.ops.length < 1 || input.ops.length > 32) fail(400, 'invalid-operations');
     const ids = new Set();
@@ -122,7 +183,7 @@ export function createLedger(sql, reduce, validateRestore) {
     }
     const hashes = await Promise.all(input.ops.map(op => payloadHash({ ...op, id: op.id.toLowerCase() })));
     return sql.begin(async tx => {
-      await scope(tx, owner);
+      await scope(tx, owner, session, fixture);
       await tx`insert into vf_cloud.account (owner) values (${owner}) on conflict do nothing`;
       const [account] = await tx`select epoch, revision, meta from vf_cloud.account where owner = ${owner} for update`;
       let { epoch, meta } = account;
@@ -135,6 +196,9 @@ export function createLedger(sql, reduce, validateRestore) {
       const receipts = [];
       if (input.epoch > epoch) fail(409, 'epoch-conflict');
       const now = Date.now();
+      const projection = await readProjection(tx, owner, input.ops, prior);
+      const events = [];
+      let pendingBytes = 0;
       for (const [index, op] of input.ops.entries()) {
         const hash = hashes[index];
         const id = op.id.toLowerCase();
@@ -162,8 +226,8 @@ export function createLedger(sql, reduce, validateRestore) {
           meta = patchMeta({}, op.data);
           patch = { replace: op.data };
         } else {
-          patch = await reduce(await readProjection(tx, owner, op, meta), op, now);
-          await writeProjection(tx, owner, patch);
+          patch = await reduce(projection.view(op, meta), op, now);
+          projection.apply(patch);
           meta = patchMeta(meta, patch);
           if (Object.hasOwn(patch, 'sessions')) {
             const { sessions, ...publicPatch } = patch;
@@ -171,10 +235,21 @@ export function createLedger(sql, reduce, validateRestore) {
           }
         }
         revision++;
-        await saveEvent(tx, owner, revision, epoch, op, hash, patch);
+        const serialized = JSON.stringify(patch);
+        // A large restored day can recur in every event. Bound staging
+        // memory without committing any part of the batch independently.
+        pendingBytes += encoder.encode(serialized).length;
+        events.push([revision, id, hash, serialized]);
+        if (pendingBytes >= 8 * 1024 * 1024) {
+          await saveEvents(tx, owner, epoch, events);
+          events.length = 0;
+          pendingBytes = 0;
+        }
         receipts.push({ id, revision });
       }
       if (revision !== initialRevision) {
+        await writeProjection(tx, owner, projection.changes);
+        if (events.length) await saveEvents(tx, owner, epoch, events);
         await tx`update vf_cloud.account set epoch = ${epoch}, revision = ${revision}, meta = ${tx.json(meta)}
           where owner = ${owner}`;
       }
@@ -182,13 +257,13 @@ export function createLedger(sql, reduce, validateRestore) {
     });
   }
 
-  async function pull(uid, input) {
+  async function pull(uid, input, session) {
     const owner = verifyOwner(uid, input);
     const { after } = input;
     const pinned = Object.hasOwn(input, 'until');
     if (!counter(after) || (pinned && (!counter(input.until) || input.until < after))) fail(400, 'invalid-cursor');
     return sql.begin('isolation level repeatable read read only', async tx => {
-      await scope(tx, owner);
+      await scope(tx, owner, session, fixture);
       const [head] = await tx`select epoch, revision from vf_cloud.account where owner = ${owner}`;
       const latest = Number(head?.revision ?? 0);
       const until = pinned ? input.until : latest;
@@ -218,5 +293,5 @@ export function createLedger(sql, reduce, validateRestore) {
     });
   }
 
-  return { push, pull };
+  return { push, pull, session: checkSession };
 }

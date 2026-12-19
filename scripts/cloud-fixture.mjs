@@ -15,7 +15,7 @@ const users = {alice:'11111111-1111-4111-8111-111111111111',bob:'22222222-2222-4
 function syntheticAuth() {
   const sessions = new Map();
   const session = r => r.headers.get('cookie')?.match(/(?:^|;\s*)vf-test=([\da-f-]+)/)?.[1];
-  const verify = async r => ({user:sessions.get(session(r)) || null,cookies:[]});
+  const verify = async r => ({user:sessions.get(session(r)) || null,cookies:[],session:{id:session(r),exp:Math.floor(Date.now()/1000)+600}});
   async function handle(r) {
     const path = new URL(r.url).pathname;
     const {user} = await verify(r);
@@ -42,7 +42,7 @@ export async function start({sql,port=0,dist='dist'}) {
   const sw=await readFile(resolve(dist,'sw.js'));
   if (!shell.toString().includes('TESTER: false')) throw new Error('Use the normal release');
   const secret = crypto.randomUUID()+crypto.randomUUID();
-  const ledger=createLedger(sql,reduce,d=>{VFSchema.validate(d);return true});
+  const ledger=createLedger(sql,reduce,d=>{VFSchema.validate(d);return true},{fixture:true});
   let origin,handle;
   const http = createServer(async (req,res)=>{
     try {

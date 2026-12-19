@@ -47,3 +47,6 @@ __pycache__/
 
 # Generated cloud staging output
 /cloud-build/
+
+# Supabase CLI local metadata
+supabase/.temp/
