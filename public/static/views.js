@@ -9,7 +9,7 @@
     cards.forEach(c => {
       const s = states[c.id];
       if (!s || s.state === 'new') fresh++;
-      else if (s.due < dueBefore) due++;
+      else if (VF.displayNumber(s.due, Infinity) < dueBefore) due++;
     });
     return { total: cards.length, due, fresh };
   }
@@ -20,14 +20,14 @@
     const phrases = VF.deckCards('phrases');
     const etym = VF.deckCards('etym');
     const allIds = words.concat(phrases, etym).map(c => c.id);
-    const st = Store.stats(allIds);
     const states = Store.getAllCards();
+    const st = VF.displayStats(allIds, states);
     const dueBefore = Store.dueLimit(Date.now());
     const wd = dueCounts(words, states, dueBefore);
     const pd = dueCounts(phrases, states, dueBefore);
     const ed = dueCounts(etym, states, dueBefore);
     const totalDue = wd.due + pd.due + ed.due;
-    const reviewCap = Store.getSettings().reviewPerDay || 200;
+    const reviewCap = VF.displayNumber(Store.getSettings().reviewPerDay, 200) || 200;
     const extraToday = Store.getReviewExtra ? Store.getReviewExtra(Date.now()) : 0;
     const capOn = Store.getSettings().reviewCapEnabled !== false;
     const todayDue = capOn ? Math.min(totalDue, Math.max(0, reviewCap + extraToday - Store.getDaily(Date.now()).review)) : totalDue;
@@ -63,7 +63,7 @@
     };
 
     const weakStrip = (function () {
-      const n = window.__weakCount ? window.__weakCount() : 0;
+      const n = st.nLeech;
       if (!n) return '';
       return '<button type="button" data-go="session" data-deck="weak" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 vf-weak-strip mb-4 transition">' +
         '<span class="flex items-center gap-3 min-w-0">' +
@@ -255,7 +255,7 @@
     cards.forEach(c => {
       const s = states[c.id];
       if (!s || s.state === 'new') fresh++;
-      else if (s.due < dueBefore) due++;
+      else if (VF.displayNumber(s.due, Infinity) < dueBefore) due++;
     });
     return { due, fresh };
   }
@@ -271,7 +271,7 @@
       const m = map[k] || (map[k] = { due: 0, fresh: 0 });
       const s = states[c.id];
       if (!s || s.state === 'new') m.fresh++;
-      else if (s.due < dueBefore) m.due++;
+      else if (VF.displayNumber(s.due, Infinity) < dueBefore) m.due++;
     });
     return map;
   }

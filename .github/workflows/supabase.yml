@@ -1,0 +1,38 @@
+name: VocaForge Supabase checks
+
+on:
+  pull_request:
+    paths:
+      - 'docs/supabase-audit/**'
+      - 'scripts/test-supabase-postgres*'
+      - 'scripts/test-supabase-postgres/**'
+      - '.github/workflows/supabase.yml'
+      - 'public/static/store.js'
+      - 'public/static/outbox.js'
+      - 'public/static/cloud-sync.js'
+      - 'public/static/supabase-auth.js'
+      - 'scripts/test-sb-*'
+      - 'scripts/test-release-*'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Tokyo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash scripts/test-supabase-postgres.sh
+      - run: bash scripts/test-sb-rest.sh
+      - run: bash scripts/test-release-db.sh
+      - run: node scripts/test-sb-recovery.mjs
+      - run: node scripts/test-sb-settings.mjs

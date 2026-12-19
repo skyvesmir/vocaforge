@@ -10,6 +10,7 @@ app.get('/api/health', (c) => c.json({ ok: true, name: 'VocaForge' }))
 
 // メインページ（SPA）
 app.get('/', (c) => {
+  c.header('Cache-Control', 'no-store')
   return c.html(`<!DOCTYPE html>
 <html lang="ja" class="overflow-x-clip">
 <head>
@@ -69,7 +70,6 @@ app.get('/', (c) => {
   </script>
   <title>VocaForge — 英語語彙 超強化トレーナー</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
   <link href="/static/style.css" rel="stylesheet">
@@ -80,18 +80,7 @@ app.get('/', (c) => {
   <link href="/static/today.css" rel="stylesheet">
   <link href="/static/stats.css" rel="stylesheet">
   <link href="/static/browse.css" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: { extend: {
-        colors: { brand: { DEFAULT:'#c43a1f', dark:'#9e260f' } },
-        fontFamily: {
-          sans: ['Zen Kaku Gothic New','Noto Sans JP','sans-serif'],
-          display: ['Space Grotesk','Zen Kaku Gothic New','sans-serif']
-        }
-      }}
-    }
-  </script>
+  <link href="/static/tailwind.css" rel="stylesheet">
 </head>
 <body class="text-slate-100 font-sans antialiased overflow-x-clip">
   <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" focusable="false">
@@ -103,7 +92,9 @@ app.get('/', (c) => {
   </svg>
   <div id="app"></div>
   <!-- 接続設定。他のどの script よりも先に読む（supabase-auth.js が window.VF_CONFIG を見る） -->
-  <script src="/static/config.js"></script>
+  <template id="vf-scripts">
+  ${import.meta.env.DEV ? '<script>window.VF_CONFIG={PREVIEW:true}</script>' : '<script src="/static/config.js"></script>'}
+  ${import.meta.env.MODE === 'tester' ? '<script>window.VF_CONFIG = {...window.VF_CONFIG, TESTER:true, SUPABASE_URL:"", SUPABASE_ANON_KEY:""}</script>' : ''}
   ${import.meta.env.MODE === 'tester' ? '' : '<script type="module" src="/static/supabase-auth.js"></script>'}
   <script src="/static/fsrs.js"></script>
   <script src="/static/store.js"></script>
@@ -129,6 +120,35 @@ app.get('/', (c) => {
   <script src="/static/cloud-sync.js"></script>
   <script src="/static/study-timer.js"></script>
   <script src="/static/app.js"></script>
+  </template>
+  <script>
+    // Only the lock holder may even initialise auth, a Store, or background sync.
+    (function () {
+      const app = document.getElementById('app');
+      const stop = message => { app.textContent = message; };
+      if (!navigator.locks) return stop('このブラウザでは端末の保存領域を保護できません。対応ブラウザで開いてください。');
+      navigator.locks.request('vocaforge:active-writer', { ifAvailable: true }, async lock => {
+        if (!lock) return stop('別のタブで使用中です。そちらを閉じてから再読み込みしてください。');
+        window.addEventListener('pageshow', e => { if (e.isTrusted && e.persisted) location.reload(); });
+        for (const source of document.getElementById('vf-scripts').content.querySelectorAll('script')) {
+          const script = document.createElement('script');
+          for (const attr of source.attributes) script.setAttribute(attr.name, attr.value);
+          if (!source.src) {
+            script.textContent = source.textContent;
+            document.body.append(script);
+            continue;
+          }
+          if (source.type === 'module' && window.VF_CONFIG?.PREVIEW) continue;
+          await new Promise(resolve => {
+            script.onload = resolve;
+            script.onerror = () => stop('アプリを読み込めませんでした。通信を確認して再読み込みしてください。');
+            document.body.append(script);
+          });
+        }
+        await new Promise(() => {});
+      }).catch(() => stop('アプリを読み込めませんでした。通信を確認して再読み込みしてください。'));
+    })();
+  </script>
 </body>
 </html>`)
 })

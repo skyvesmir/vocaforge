@@ -77,13 +77,22 @@ try {
     }
   }
   await send('Network.enable');
-  await send('Network.setBlockedURLs', { urls: ['https://esm.sh/*'] });
+  await send('Network.setBlockedURLs', { urls: ['https://*/*'] });
   async function load() {
     await send('Page.navigate', { url: url.href });
     await until(() => evaluate('Boolean(window.VF?.DATA.words.length && document.querySelector("[data-nav]"))'), 'app boot');
   }
 
   await load();
+  await check('Tailwind utilities render with all external CDNs blocked', async () => {
+    assert.deepEqual(await evaluate(`(() => {
+      const nav = document.querySelector('[data-nav]');
+      const local = document.querySelector('link[href="/static/tailwind.css"]');
+      const cdn = document.querySelector('script[src*="tailwindcss.com"]');
+      return [Boolean(local?.sheet), Boolean(cdn), getComputedStyle(nav).display,
+        getComputedStyle(document.body).overflowX];
+    })()`), [true, false, 'flex', 'clip']);
+  });
   await evaluate(`Store.setSettings({ formats: { 'mc-ej': true, 'mc-je': false, 'type-je': false, cloze: false } });
     __startSession('words', 1);
     const wrong = VF.STATE.session.current.q.options.findIndex(option => !option.correct);
@@ -159,6 +168,44 @@ try {
       } finally { Store.importData(original,'replace'); VF.go('home',{}); }
     })()`);
     assert.deepEqual(result,{imported:true,detail:true,settings:true,attributes:true,optimizer:true,noMarkup:true});
+  });
+
+  await check('render types / imported malformed numeric fields and null logs preserve usable pages', async () => {
+    await load();
+    const result = await evaluate(`(() => {
+      const original = JSON.parse(JSON.stringify(Store.exportData()));
+      const snapshot = Store.exportData();
+      const id = VF.deckCards('words')[0].id;
+      const other = VF.deckCards('words')[1].id;
+      const malformed = {toString: null};
+      try {
+        snapshot.data.cards = {
+          [id]: {state: 'review', due: malformed, stability: malformed, difficulty: '8.5', lapses: 2},
+          [other]: {state: 'review', stability: 1.2, difficulty: { unexpected: true }}
+        };
+        snapshot.data.settings = {...snapshot.data.settings,
+          requestRetention: malformed, newPerDay: malformed, reviewPerDay: malformed,
+          fsrsWeights: [1], fsrsOptimizedReviews: malformed, fsrsOptimizedAt: malformed};
+        snapshot.data.logs = [null];
+        const imported = Store.importData(snapshot, 'replace').ok;
+        const stored = JSON.stringify(Store.exportData().data);
+        const pages = {};
+        for (const route of ['home', 'stats', 'settings']) {
+          VF.go(route);
+          pages[route] = Boolean(document.querySelector('[data-nav="' + route + '"][aria-current="page"]'));
+        }
+        VF.go('stats');
+        const stats = document.querySelector('#app').textContent;
+        VF.go('browse', { deck: 'words' });
+        __showCardDetail(id, 'words');
+        const detail = Boolean(document.querySelector('#vf-modal'));
+        return { imported, pages, detail, difficulty: stats.includes('難8.5') && stats.includes('難—'),
+          unchanged: JSON.stringify(Store.exportData().data) === stored };
+      } finally { Store.importData(original, 'replace'); VF.go('home'); }
+    })()`);
+    assert.deepEqual(result, {
+      imported: true, pages: { home: true, stats: true, settings: true }, detail: true, difficulty: true, unchanged: true
+    });
   });
 
   async function openStudyReturnDialog() {
@@ -268,6 +315,42 @@ try {
       } finally { VF.DATA.words = original; VF.go('home', {}); Date.now = originalNow; }
     })()`);
     assert.deepEqual(result, {done:'flash-result', again:'flash', empty:'flash-message', back:'browse', elapsed:10000});
+  });
+
+  await check('SB-01/04 / quarantine, owner hold, safe conflict details and stale click', async () => {
+    await load();
+    const result = await evaluate(`(() => {
+      const calls = [];
+      const marker = '<vf-audit-marker>test</vf-audit-marker>';
+      const user = {uid:'a', email:'a@example.invalid'};
+      window.VFAuth = {current:()=>user};
+      window.confirm = () => true;
+      window.VFSync = {
+        status:'saved',
+        snapshot:()=>({settingsConflict:{local:{reviewPerDay:150, extra:marker},remote:{reviewPerDay:250},token:'observed'}}),
+        recoveryStatus:()=>({quarantined:2, pending:3, requiresConfirmation:true, token:'queue', localCounts:{log:2}}),
+        resolveSettingsConflict:(choice,token)=>calls.push([choice,token]),
+        confirmRecovery:(id,token)=>calls.push([id,token])
+      };
+      VF.go('settings',{});
+      const panel = document.querySelector('[data-sec="account"]');
+      const text = panel.textContent;
+      document.getElementById('sync-confirm').click();
+      document.getElementById('sync-local').click();
+      user.uid = 'b';
+      document.getElementById('sync-cloud').click();
+      VFSync.lastError = 'local-data-belongs-to-another-account';
+      __VFApp.showSyncHold();
+      const hidden = document.getElementById('app').inert && !!document.getElementById('sync-hold');
+      let guarded = false;
+      try { Store.setSettings({reviewPerDay:100}); } catch { guarded = true; }
+      VFSync.lastError = null;
+      __VFApp.showSyncHold();
+      return {calls, hidden, guarded, shown: !document.getElementById('app').hidden,
+        safe: !panel.querySelector('vf-audit-marker') && text.includes(marker),
+        status: text.includes('同期未完了') && !text.includes('保存済み') && text.includes('150') && text.includes('250')};
+    })()`);
+    assert.deepEqual(result, {calls:[['a','queue'],['local','observed']], hidden:true, guarded:true, shown:true, safe:true, status:true});
   });
 
   for (const failure of failures) console.error('FAIL ' + failure);

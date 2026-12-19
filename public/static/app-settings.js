@@ -219,12 +219,33 @@
     const ib = document.getElementById('import-btn');
     const ifile = document.getElementById('import-file');
     if (ib && ifile) {
-      ib.onclick = () => ifile.click();
+      // The native picker and confirmation dialogs can outlive an auth session.
+      let picker, serial = 0;
+      const localOnly = () => (window.VF_CONFIG?.TESTER === true || window.VF_CONFIG?.PREVIEW === true) && !window.VFAuth;
+      const capture = () => localOnly() ? 'tester' : window.VFSync?.captureImportScope?.();
+      const valid = token => token === 'tester' ? localOnly()
+        : !!token && window.VFSync?.isImportScopeCurrent?.(token);
+      const cancel = () => {
+        ifile.value = '';
+        alert('保存先を確認できないため中止しました。アカウントを確認してファイルを選び直してください。');
+      };
+      ib.onclick = () => {
+        serial++;
+        picker = capture();
+        if (!valid(picker)) return cancel();
+        ifile.click();
+      };
       ifile.onchange = () => {
         const file = ifile.files && ifile.files[0];
         if (!file) return;
+        const token = picker === undefined ? capture() : picker;
+        picker = undefined;
+        const request = ++serial;
+        const current = () => request === serial && valid(token);
+        if (!current()) return cancel();
         const reader = new FileReader();
         reader.onload = () => {
+          if (!current()) return cancel();
           let obj;
           try { obj = JSON.parse(reader.result); }
           catch (e) { alert('JSONとして読み込めませんでした'); ifile.value = ''; return; }
@@ -234,6 +255,7 @@
             '［キャンセル］ 置換：現在のデータを消して取り込み分で置き換える'
           );
           // 「置換」は取り返しがつかないので、実行前に2段階で確認する
+          if (!current()) return cancel();
           if (!merge) {
             const ok1 = confirm(
               '【確認 1/2】「置換」を選びました。\n\n' +
@@ -245,6 +267,7 @@
               'これらがファイルの内容に置き換わり、元に戻せません。\n\n' +
               '続けますか？（合体させたい場合はキャンセルして「統合」を選び直してください）'
             );
+            if (!current()) return cancel();
             if (!ok1) { alert('インポートを中止しました'); ifile.value = ''; return; }
             const ok2 = confirm(
               '【確認 2/2】本当に今のデータを全て消して置き換えますか？\n\n' +
@@ -256,7 +279,11 @@
             );
             if (!ok2) { alert('インポートを中止しました'); ifile.value = ''; return; }
           }
-          const res = Store.importData(obj, merge ? 'merge' : 'replace');
+          if (!current()) return cancel();
+          let res;
+          try { res = Store.importData(obj, merge ? 'merge' : 'replace'); }
+          catch (_) { return cancel(); }
+          if (!current()) return cancel();
           if (res.ok) {
             // 取り込んだ内容をサーバーへ反映する（行単位同期の送信待ちの箱に入れる）。
             // 旧方式の丸ごと送信は止めているので、この投入が無いとサーバーに届かない。
@@ -264,15 +291,12 @@
             if (window.VFOutbox && window.VFOutbox.enqueueAllLocal) {
               try {
                 q = window.VFOutbox.enqueueAllLocal();
-                if (window.VFOutbox.flush) window.VFOutbox.flush();
+                if (current() && window.VFOutbox.flush) window.VFOutbox.flush();
               } catch (e) { /* 反映の準備に失敗してもインポート自体は成功扱い */ }
             }
-            alert('インポートが完了しました' +
-              (q ? '\n\nサーバーへ反映：カード ' + q.cards + ' 件 / 日次 ' + q.daily + ' 日分' +
-                   (q.logs ? ' / ログ ' + q.logs + ' 件' : '') +
-                   (q.logsSkipped ? '\n※復習ログ ' + q.logsSkipped + ' 件は件数が多いため送信対象外です' : '') +
-                   '\n（順次送信します。オフラインの場合は次にオンラインになったときに送られます）'
-                 : ''));
+            alert('この端末にインポートしました。' +
+              (q?.deferred ? '\nクラウドと照合して不足分を送信します。設定画面で同期状態を確認してください。'
+                : '\nクラウドへの保存は確認されていません。'));
             go('home');
           }
           else { alert('インポート失敗: ' + res.error); }

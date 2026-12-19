@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 15
     env:
       TZ: Asia/Tokyo
+      CHROMIUM_BIN: /usr/bin/google-chrome
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,13 +27,24 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: npm install --prefix "$RUNNER_TEMP/browser" --ignore-scripts --no-audit --no-fund playwright-core@1.62.1
+      - run: echo "NODE_PATH=$RUNNER_TEMP/browser/node_modules" >> "$GITHUB_ENV"
+      - run: node scripts/test-durable-recovery.mjs
+      - run: node scripts/test-account-browser.cjs
       - run: node scripts/test-quiz-multiword.mjs
       - run: node scripts/test-study-timer.mjs
       - run: node scripts/test-browse.mjs
       - run: node scripts/test-fsrs-characterization.mjs
       - run: node scripts/test-persistence.mjs
-      - run: npm run build
-      - run: npm run build:tester
+      - run: |
+          npm run build
+          node scripts/test-release-build.cjs preview
+          test -s dist/static/tailwind.css
+          cp dist/static/tailwind.css "$RUNNER_TEMP/vocaforge-tailwind.css"
+      - run: |
+          npm run build:tester
+          node scripts/test-release-build.cjs tester
+          cmp "$RUNNER_TEMP/vocaforge-tailwind.css" dist/static/tailwind.css
       - name: Run isolated browser regressions
         env:
           CHROMIUM_BIN: google-chrome

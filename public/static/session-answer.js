@@ -62,14 +62,13 @@
       };
     // リーチ判定は更新後の FSRS 状態（reps / stability）から決める。
     newState.is_leech = FSRS.isLeech(newState);
-    Store.setCard(card.id, newState);
+
 
     // ログ（FSRS最適化用フル情報）
     // 弱点ドリルの解答は optimizer.js の学習データに混ぜない。
     // 期限を無視した出題なので elapsed_days が実際の記憶間隔を表さず、
     // これを含めるとパラメータ推定が歪む。
-    if (!isWeakDrill) {
-      Store.addLog({
+    const answerLog = isWeakDrill ? null : {
         card_id: card.id, reviewed_at: now, grade,
         format: q.format,
         elapsed_days: res.elapsed_days,
@@ -81,8 +80,10 @@
         duration_ms: now - s.current.shownAt,
         s_before: before.stability || 0, d_before: before.difficulty || 0,
         s_after: res.stability, d_after: res.difficulty
-      });
-    }
+      };
+    const finishAnswer = Store.beginAnswer?.({ cardId: card.id, newState, answerLog, now, before });
+    Store.setCard(card.id, newState);
+    if (answerLog) Store.addLog(answerLog);
 
     // 日次カウンタ（既存。壊さない）
     // new / review は「その日そのカードを初めて解いた」ときだけ数える。
@@ -98,7 +99,12 @@
     // 「正解」は FSRS のボタン（もう一度／難しい／できた／簡単）ではなく、
     // 「入力または選択した答えが合っていたか」の客観判定 = correct を使う。
     // grade は FSRS のスケジューリング専用で、記録には混ぜない。
-    recordDaily(s, card, before, wasNew, correct, now, countsToday);
+    if (recordDaily(s, card, before, wasNew, correct, now, countsToday) === false) {
+      window.alert?.('日次記録の保存が中断されました。画面を再読み込みして復旧用ファイルを保存してください。');
+      return;
+    }
+
+    finishAnswer?.();
 
     // ---- 行単位のクラウド書き込み（送信待ちの箱へ）----
     // 学習データ全体を丸ごと上書きするのをやめ、解いた1枚分だけを送る。
@@ -158,7 +164,7 @@
     nextCard();
   }
 
-  // 日次記録の新項目をまとめて書く。失敗しても学習は止めない。
+  // 日次記録の新項目をまとめて書く。失敗時は退避を維持する。
   function recordDaily(s, card, before, wasNew, correct, now, countsToday) {
     try {
       const isNewFirst = (before.reps || 0) === 0;   // このカードの初回解答
@@ -190,7 +196,7 @@
       // Store 側が startedAt を検証し、未来なら捨て、72時間より古ければ丸める。
       s._dueDone = (s._dueDone || 0) + ((!wasNew && countsToday) ? 1 : 0);
       if (s._dueDone >= 1) Store.addDailySession(s.startTs, s._dueDone, now);
-    } catch (e) { /* 記録の失敗で学習を止めない */ }
+    } catch (e) { return false; }
   }
 
   ns.applyGrade = applyGrade;

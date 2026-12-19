@@ -7,8 +7,42 @@
   'use strict';
   const ns = (window.__VFApp = window.__VFApp || {});
   const app = document.getElementById('app');
-  const esc = s => (s == null ? '' : String(s)).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
+  const displayText = value => ['string', 'number', 'boolean'].includes(typeof value) ? String(value) : '';
+  const esc = s => displayText(s).replace(/[&<>"]/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]));
   window.__esc = esc;
+  function displayNumber(value, fallback = 0) {
+    const number = typeof value === 'string' && value.trim() ? Number(value) : value;
+    return Number.isFinite(number) ? number : fallback;
+  }
+
+  function displayCard(card) {
+    if (!card || typeof card !== 'object' || Array.isArray(card)) return null;
+    const { difficulty, stability, reps, last_review, due } = card;
+    if ([difficulty, stability, reps, last_review, due].every(Number.isFinite)
+        && (card.first_day == null || typeof card.first_day === 'string')) return card;
+    return {
+      ...card,
+      difficulty: displayNumber(difficulty, NaN),
+      stability: displayNumber(stability, NaN),
+      reps: displayNumber(reps, NaN),
+      last_review: displayNumber(last_review, NaN),
+      due: displayNumber(due, NaN),
+      first_day: typeof card.first_day === 'string' ? card.first_day : null
+    };
+  }
+
+  function displayStats(ids, states) {
+    const cards = Object.create(null);
+    for (const id of ids) if (states[id]) cards[id] = displayCard(states[id]);
+    // Store.stats の集計規則を再利用し、取り込み済みの元データには書き込まない。
+    const displayStore = Object.create(Store);
+    displayStore.getAllCards = () => cards;
+    displayStore.getLogs = () => Store.getLogs().filter(log => log && typeof log === 'object'
+      && [log.s_before, log.elapsed_days, log.grade].every(value =>
+        value == null || typeof value === 'number' || typeof value === 'string'));
+    displayStore.getReviewCount = () => Store.getReviewCount();
+    return displayStore.stats(ids);
+  }
   const DATA = ns.DATA;
   const deckCards = ns.deckCards;
   const searchDeckCards = ns.searchDeckCards;
@@ -209,7 +243,7 @@
       window.__showEtymDetail(card, opener);
       return;
     }
-    const st = Store.getCard(id);
+    const st = displayCard(Store.getCard(id));
     // <br>を活かして複数品詞の改行を再現（エスケープ後に戻す）
     const br = s => esc(s).replace(/&lt;br&gt;/gi, '<br>');
     const stateLabel = !st || st.state === 'new' ? '未学習'
@@ -235,7 +269,7 @@
             '<button type="button" id="vf-close" class="vf-iconbtn vf-iconbtn-end text-slate-400" aria-label="閉じる"><i class="fas fa-xmark text-xl" aria-hidden="true"></i></button></div>' +
           '<div class="flex gap-2 text-xs mt-4 flex-wrap">' +
             '<span class="px-2.5 py-1 rounded-full bg-slate-800">' + stateLabel + '</span>' +
-            (st && st.due ? '<span class="px-2.5 py-1 rounded-full bg-slate-800 vf-num">次回: ' + new Date(st.due).toLocaleDateString('ja-JP') + '</span>' : '') +
+            (st && Number.isFinite(st.due) && Math.abs(st.due) <= 8.64e15 && st.due ? '<span class="px-2.5 py-1 rounded-full bg-slate-800 vf-num">次回: ' + new Date(st.due).toLocaleDateString('ja-JP') + '</span>' : '') +
             (st && st.lapses ? '<span class="px-2.5 py-1 rounded-full vf-badge-danger vf-num">間違い ' + esc(st.lapses) + '回</span>' : '') +
           '</div></div></div>';
     document.body.insertAdjacentHTML('beforeend', html);
@@ -326,7 +360,7 @@
 
   window.VF = { DATA, STATE, go, deckCards, searchDeckCards, catLabel, nav, bindNavigation, wordSections, useFullWords, loadFullWords, loadLeapWords, useFullPhrases, loadFullPhrases, etymCardsFor,
     // 語根テーマ索引（app-data.js）。themeOf は語根以外（単語・熟語）で null を返す。
-    themeOf, rootThemeOf, categoryOf, debugThemeCounts };
+    themeOf, rootThemeOf, categoryOf, debugThemeCounts, displayText, displayNumber, displayCard, displayStats };
   window.__showCardDetail = showDetail;
 
   ns.STATE = STATE;
