@@ -1,6 +1,13 @@
 (function () {
   'use strict';
   window.__VFApp.bindAccount = function () {
+    const offline = document.getElementById('offline-device');
+    if (offline) offline.onchange = async () => {
+      offline.disabled = true;
+      try { await VFAuth.trustDevice(offline.checked); }
+      catch { alert('端末の登録にはオンラインでの本人確認が必要です。'); }
+      finally { offline.checked = VFAuth.trustedDevice; offline.disabled = false; }
+    };
     const resolve = document.getElementById('resolve-btn');
     if (resolve) resolve.onclick = async () => {
       if (!confirm('未送信の記録を含む現状を端末に1世代退避して同期先に切り替えます。以前の控えは上書きされます。続けますか？')) return;

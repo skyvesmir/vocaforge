@@ -1,5 +1,5 @@
 /* Keyboard focus is visible even if the optional renderer cannot start. */
-#app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle]):focus-visible,
+#app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle], [data-set]):focus-visible,
 .vf-glass-mount button[role="switch"]:focus-visible {
   outline: 2px solid var(--vf-accent);
   outline-offset: 3px;
@@ -52,20 +52,20 @@
 
 @media (prefers-reduced-motion: reduce) {
   /* Override the global reduced-motion duration in style.css. */
-  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle]),
-  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle])::before {
+  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle], [data-set]),
+  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle], [data-set])::before {
     transition: none !important;
   }
 }
 
 @media (forced-colors: active) {
-  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle]) {
+  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle], [data-set]) {
     appearance: auto;
     width: 24px;
     height: 24px;
   }
 
-  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle])::before {
+  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle], [data-set])::before {
     content: none;
   }
 }

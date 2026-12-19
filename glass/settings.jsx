@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 
 import { Switch } from './vendor/components/liquid-glass/controls/Switch';
 
-function mountSwitch(app, input, target, index) {
+function mountSwitch(app, input, target, index, reset) {
   const label = input.closest('label');
   const labelText = label?.firstElementChild?.firstElementChild;
   if (!labelText || !labelText.nextElementSibling) return;
@@ -29,6 +29,12 @@ function mountSwitch(app, input, target, index) {
     if (checked === input.checked) return;
     const wasFocused = host.contains(document.activeElement);
     input.click();
+    // A native guard may reject a command (e.g. disabling the last format).
+    // The upstream component optimistically animates before that decision.
+    // Re-enter via native focus and only expose the replacement after paint.
+    if (checked !== input.checked) queueMicrotask(() => {
+      if (!stopped && input.isConnected) reset(input, index);
+    });
 
     // Some settings re-render the whole screen, including the control which had focus.
     if (wasFocused && !input.isConnected && document.activeElement === document.body) {
@@ -101,7 +107,7 @@ function mountSwitch(app, input, target, index) {
       cancelAnimationFrame(checkFrame);
       canvasSize.disconnect();
       input.removeEventListener('change', render);
-      const wasFocused = host.contains(document.activeElement);
+      const wasFocused = input === document.activeElement || host.contains(document.activeElement);
       root.unmount();
       row.replaceWith(label);
       input.classList.remove('vf-glass-native');
@@ -115,11 +121,19 @@ function mountSwitch(app, input, target, index) {
 export function enhanceSettings(app, target, enabled, events) {
   const mounted = new Map();
   const observed = new Map();
+  function reset(input, index) {
+    mounted.get(input)?.dispose();
+    mounted.delete(input);
+    if (enabled() && input.closest('details[open]')) {
+      const mount = mountSwitch(app, input, target, index, reset);
+      if (mount) mounted.set(input, mount);
+    }
+  }
   const viewport = new IntersectionObserver((entries) => {
     for (const entry of entries) {
       const input = entry.target;
       if (!entry.isIntersecting || !observed.has(input) || !input.isConnected) continue;
-      const mount = mountSwitch(app, input, target, observed.get(input));
+      const mount = mountSwitch(app, input, target, observed.get(input), reset);
       if (mount) mounted.set(input, mount);
       viewport.unobserve(input);
       observed.delete(input);

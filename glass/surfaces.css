@@ -162,3 +162,8 @@ html.dark select { color-scheme:dark; }
 html:is(.dark,.light) .vf-grade-grid .vf-grade-btn { box-shadow:var(--vf-glass-inset); }
 html:is(.dark,.light) .vf-grade-grid .is-recommended { outline:2px solid currentColor; outline-offset:-3px; }
 html:is(.dark,.light) .vf-grade-grid .vf-grade-btn:focus-visible { outline-offset:2px; }
+/* The native details content has an anonymous display box in Chromium.
+   Pass a definite corner radius through it to the optical host. */
+details.set-sec > .vf-optic, details.set-sec:not([open]) > summary > .vf-optic { border-radius:21px; }
+details.set-sec:not([open]) > summary { border-radius:21px; }
+details.set-sec > summary:focus-visible { outline-offset:-4px; }

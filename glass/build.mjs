@@ -27,7 +27,7 @@ const styles = await Promise.all(['settings.css', 'surfaces.css'].map(path => re
 await writeFile(resolve(outdir, 'glass.css'), styles.join('\n'));
 
 const licenses = [
-  ['Liquid Glass (Switch source)', 'vendor/LICENSE'],
+  ['Liquid Glass (GlassLayer, GlassCard, Switch, shared renderer)', 'vendor/LICENSE'],
   ['@ui-sdk/core', 'node_modules/@ui-sdk/core/LICENSE'],
   ['@ui-sdk/react', 'node_modules/@ui-sdk/react/LICENSE'],
   ['React', 'node_modules/react/LICENSE'],

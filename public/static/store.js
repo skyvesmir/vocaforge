@@ -221,6 +221,21 @@
   }
   function loadLogs() { return load(K.logs, []); }
   function saveLogs(logs) { save(K.logs, logs); }
+  function cloudWrite(key, id, value) { storage.writeRow(key, id, value); }
+  function saveDay(day, rec, all) {
+    if (storage.cloud) return cloudWrite(K.daily, day, rec);
+    all[day] = rec;
+    save(K.daily, all);
+  }
+  function updateDay(now, updater, operation) {
+    const day = todayStr(now);
+    const all = storage.cloud ? null : load(K.daily, {});
+    const rec = normalizeDaily(storage.cloud ? storage.readRow(K.daily, day) : all[day]);
+    if (storage.cloud && operation) storage.command({ ...operation, day });
+    updater(rec);
+    saveDay(day, rec, all);
+    return rec;
+  }
 
   function todayStr(now) {
     const d = new Date(now || Date.now());
@@ -268,8 +283,9 @@
 
     // ---- カード状態 ----
     getAllCards() { return load(K.cards, {}); },
-    getCard(id) { return this.getAllCards()[id] || null; },
+    getCard(id) { return (storage.cloud ? storage.readRow(K.cards, id) : this.getAllCards()[id]) || null; },
     setCard(id, state) {
+      if (storage.cloud) return cloudWrite(K.cards, id, state);
       const all = this.getAllCards();
       all[id] = state;
       save(K.cards, all);
@@ -285,12 +301,13 @@
       // 既存ユーザーの移行: カウンタ未初期化（またはログ数未満）なら現ログ数を下限とする
       return Math.max(load(K.reviewCount, 0) || 0, loadLogs().length);
     },
-    addLog(entry) {
+    addLog(entry, eventId) {
+      if (storage.cloud) return storage.appendLog(entry, eventId);
       const logs = loadLogs().slice();
       // 累計カウンタ更新（キャップ前に確定させる）
       const cnt = Math.max(load(K.reviewCount, 0) || 0, logs.length) + 1;
       save(K.reviewCount, cnt);
-      logs.push(global.document ? { ...entry, eventId: crypto.randomUUID() } : entry);
+      logs.push(global.document ? { ...entry, eventId: eventId ?? crypto.randomUUID() } : entry);
       // 全履歴を保持。最適化には従来通り直近2万件を渡す。
       saveLogs(logs);
     },
@@ -299,11 +316,12 @@
     // 読み出しは必ず normalizeDaily() を通すので、new/review しか無い旧レコードでも
     // 現行スキーマ（不足項目は 0 / [] / {}）で返る。過去分の遡り補完はしない。
     getDaily(now) {
-      const all = load(K.daily, {});
-      return normalizeDaily(all[todayStr(now)]);
+      const day = todayStr(now);
+      return normalizeDaily(storage.cloud ? storage.readRow(K.daily, day) : load(K.daily, {})[day]);
     },
     // 既存の呼び出し元（session-answer.js）互換のためシグネチャ・挙動は変えない。
     incDaily(kind, now) {
+      if (storage.cloud) return updateDay(now, rec => { rec[kind] = (rec[kind] || 0) + 1; });
       const all = load(K.daily, {});
       const t = todayStr(now);
       if (!all[t]) all[t] = { new: 0, review: 0 };
@@ -338,23 +356,22 @@
     // incDaily() は壊さず、新項目はこちらで書く。
     // updater(rec) の中で rec を書き換える。rec は normalizeDaily 済み。
     updateDaily(now, updater) {
-      const all = load(K.daily, {});
-      const t = todayStr(now);
-      const rec = normalizeDaily(all[t]);
-      updater(rec);
-      all[t] = rec;
-      save(K.daily, all);
-      return rec;
+      return updateDay(now, updater);
     },
 
     // 「その日の総数をもう確定させたか」の印。dueTotal が 0 の日
     // （期限カードが1枚も無かった日）も確定済みとして扱えるようにする。
     _dailyFixed(field, now) {
-      const all = load(K.dailyFixed, {});
-      const t = todayStr(now);
-      return !!(all[t] && all[t][field]);
+      const day = todayStr(now);
+      const flags = storage.cloud ? storage.readRow(K.dailyFixed, day) : load(K.dailyFixed, {})[day];
+      return Boolean(flags?.[field]);
     },
     _markDailyFixed(field, now) {
+      if (storage.cloud) {
+        const day = todayStr(now);
+        const flags = storage.readRow(K.dailyFixed, day);
+        return storage.writeRow(K.dailyFixed, day, { ...flags, [field]: 1 }, false);
+      }
       const all = load(K.dailyFixed, {});
       const t = todayStr(now);
       if (!all[t]) all[t] = {};
@@ -374,10 +391,10 @@
     setDailyDueTotal(n, now) {
       if (this._dailyFixed('dueTotal', now)) return null;   // 既に確定済み → 絶対に変えない
       const total = (typeof n === 'number' && isFinite(n) && n > 0) ? Math.floor(n) : 0;
-      const rec = this.updateDaily(now, r => {
+      const rec = updateDay(now, r => {
         if (r.dueTotal > 0) return;   // 他端末から同期された値があれば尊重する
         r.dueTotal = total;
-      });
+      }, { kind: 'baseline', dueTotal: total });
       this._markDailyFixed('dueTotal', now);
       return rec;
     },
@@ -398,10 +415,10 @@
     setDailyWeakTotal(n, now) {
       if (this._dailyFixed('weakTotal', now)) return null;
       const total = (typeof n === 'number' && isFinite(n) && n > 0) ? Math.floor(n) : 0;
-      const rec = this.updateDaily(now, r => {
+      const rec = updateDay(now, r => {
         if (r.weakTotal > 0) return;
         r.weakTotal = total;
-      });
+      }, { kind: 'baseline', weakTotal: total });
       this._markDailyFixed('weakTotal', now);
       return rec;
     },
@@ -480,7 +497,7 @@
     addStudyMs(ms, now) {
       const add = (typeof ms === 'number' && isFinite(ms)) ? Math.round(ms) : 0;
       if (add <= 0) return this.getDaily(now);
-      return this.updateDaily(now, rec => { rec.studyMs += add; });
+      return updateDay(now, rec => { rec.studyMs += add; }, { kind: 'study', ms: add });
     },
     getStudyMs(now) { return this.getDaily(now).studyMs; },
     // now を含む直近 days 日（既定7日）の合計ミリ秒
@@ -515,7 +532,32 @@
     // ---- カードIDマイグレーション ----
     // mapping: { oldId: newId }。cards / seen / logs の ID を付け替える。
     // 旧IDと新IDの両方に進捗がある場合は last_review が新しい方を残す。
+    canonicalCloudBackup(data) {
+      const result = structuredClone(data);
+      if (!Object.keys(result.cards).some(id => id.startsWith('wf-')) &&
+          !Object.keys(result.seen).some(id => id.startsWith('wf-')) &&
+          !result.logs.some(log => log.card_id.startsWith('wf-'))) return result;
+      const words = global.__VFApp?.DATA?.wordsFull;
+      if (!words) throw new Error('旧単語IDを確認するため、全部版の語彙を読み込んでください。');
+      const mapping = Object.fromEntries(words.filter(word => !word.id.startsWith('wf-'))
+        .map(word => ['wf-' + word.no, word.id]));
+      for (const [oldId, id] of Object.entries(mapping)) {
+        const old = result.cards[oldId];
+        if (old) {
+          if (!result.cards[id] || (old.last_review || 0) > (result.cards[id].last_review || 0))
+            result.cards[id] = old;
+          delete result.cards[oldId];
+        }
+        if (oldId in result.seen) {
+          result.seen[id] = Math.max(result.seen[id] ?? 0, result.seen[oldId]);
+          delete result.seen[oldId];
+        }
+      }
+      result.logs = result.logs.map(log => mapping[log.card_id] ? { ...log, card_id: mapping[log.card_id] } : log);
+      return result;
+    },
     migrateCardIds(mapping) {
+      if (storage.cloud) return 0; // Cloud migration is part of explicit recovery.
       const ids = Object.keys(mapping);
       if (!ids.length) return 0;
       let moved = 0;
@@ -557,6 +599,11 @@
     // ---- 既出（導入済み）管理 ----
     getSeen() { return load(K.seen, {}); },
     markSeen(id) {
+      if (storage.cloud) {
+        const at = Date.now();
+        storage.command({ kind: 'seen', at, patch: { [id]: at } });
+        return cloudWrite(K.seen, id, at);
+      }
       const s = this.getSeen();
       s[id] = Date.now();
       save(K.seen, s);

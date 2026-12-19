@@ -1,4 +1,4 @@
-Liquid Glass (Switch source)
+Liquid Glass (GlassLayer, GlassCard, Switch, shared renderer)
 
 MIT License
 

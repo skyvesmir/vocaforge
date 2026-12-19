@@ -1,3 +1,5 @@
+> **旧隔離候補 04e63d0 の記録**　最新の一般版と同期仕様は [共有学習基盤](shared-cloud.md) を参照。以下のSQLite・容量上限・起動コマンドは旧系統用です。
+
 # VocaForge Astra の設計と検証手順
 
 このブランチは隔離検証専用。既存の配布先と旧DBは使わない。旧v3.2は NO-GO のまま。既存のPages連携では全ブランチがプレビュー対象なので、既存リモートへ push しない。実利用者への提供、本番への反映、旧クライアントの切り離しにはそれぞれ別途承認が必要。
@@ -53,7 +55,7 @@ TZ=Asia/Tokyo node scripts/test-parity.mjs
 python scripts/test-astra-browser.py
 ```
 
-tester 起動中は以下を実行する。Glass の採用版と再生成は [公式Switchの記録](astra-glass.md)、認証とDBは [ゲートウェイ](astra-gateway.md) を参照。
+tester 起動中は以下を実行する。Glass の採用版と再生成は [全画面Liquid Glassの記録](astra-glass.md)、認証とDBは [ゲートウェイ](astra-gateway.md) を参照。
 
 ```sh
 node scripts/test-modal-browser.mjs http://127.0.0.1:8789/

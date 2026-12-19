@@ -103,9 +103,11 @@ app.get('/', (c) => {
   <script>window.VF_CONFIG = Object.freeze({TESTER: ${import.meta.env.MODE === 'tester'}, FEEDBACK_URL: 'https://docs.google.com/forms/d/e/1FAIpQLSenyf30NGhMKTrhvE9MJDuHDpJdRY-b_8DpiRSOtf7yVb-PTg/viewform?usp=header'})</script>
   <script type="module" src="/static/glass.js"></script>
   <script src="/static/fsrs.js"></script>
+  ${import.meta.env.MODE === 'tester' ? '' : '<script src="/static/fsrs-cloud.js"></script>'}
   <script src="/static/astra-schema.js"></script>
   <script src="/static/astra-vault.js"></script>
   <script src="/static/store.js"></script>
+  <script src="/static/astra-cloud.js"></script>
   <script src="/static/astra-sync.js"></script>
   <script src="/static/optimizer.js"></script>
   <script src="/static/quiz.js"></script>
@@ -127,6 +129,7 @@ app.get('/', (c) => {
   <script src="/static/session.js"></script>
   <script src="/static/flashcard.js"></script>
   <script src="/static/study-timer.js"></script>
+  <script src="/static/astra-offline.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>`)

@@ -22,7 +22,13 @@
     const app = document.getElementById('app');
     app.inert = true;
     try {
-      VFVault.batch(() => persistAnswer(card, q, grade, correct));
+      VFVault.batch(() => {
+        const before = Store.getCard(card.id) || { state: 'new', stability: 0, difficulty: 0, reps: 0, lapses: 0 };
+        const now = Date.now();
+        const eventId = VFVault.cloud
+          ? VFVault.command(answerCommand(session, card, q, grade, correct, before, now)) : undefined;
+        persistAnswer(card, q, grade, correct, before, now, eventId);
+      });
       await VFVault.settled();
     } catch {
       VFVault.stop('解答を保存できません。空き容量を確認し、再読み込み後に記録を確認してください。');
@@ -31,7 +37,26 @@
     if (VF.STATE.session === session && session.current === question) advance(session, card, q, grade, correct);
   }
 
-  function persistAnswer(card, q, grade, correct) {
+  function answerCommand(session, card, q, grade, correct, before, now) {
+    const op = {
+      kind: 'answer', at: now, cardId: card.id, grade, correct: !!correct,
+      format: q.format, judge: q.judge || null, duration: now - session.current.shownAt,
+      weak: session.deck === 'weak', startedAt: session.startTs, offset: new Date(now).getTimezoneOffset(),
+      sessionId: (session.cloudSessionId ??= crypto.randomUUID()),
+      before: before.reps || 0, retention: session.settings.requestRetention
+    };
+    const data = window.__VFApp;
+    if (card.deck === 'etym') op.dataset = 'etym';
+    if (data && card.deck === 'words') {
+      op.dataset = data.useLeapWords() ? 'leap' : (data.useFullWords() ? 'full' : 'target1900');
+    }
+    if (data && card.deck === 'phrases') op.dataset = data.useFullPhrases() ? 'full' : 'target1000';
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (zone) op.zone = zone;
+    return op;
+  }
+
+  function persistAnswer(card, q, grade, correct, before, now, eventId) {
     const s = VF.STATE.session;
     if (s._keyHandler) { document.removeEventListener('keydown', s._keyHandler); s._keyHandler = null; }
 
@@ -47,9 +72,9 @@
     // リーチから外れるのは、通常の復習で安定度が伸びたとき。
     const isWeakDrill = s.deck === 'weak';
 
-    const before = Store.getCard(card.id) || { state: 'new', stability: 0, difficulty: 0, reps: 0, lapses: 0 };
-    const now = Date.now();
-    const res = FSRS.schedule(before, grade, s.settings.requestRetention, now);
+    const scheduler = eventId && !isWeakDrill
+      ? VFCloudFSRS.forAnswer(eventId, Date, FSRS.getWeights()) : FSRS;
+    const res = scheduler.schedule(before, grade, s.settings.requestRetention, now);
 
     const reps = (before.reps || 0) + 1;
     const lapses = (before.lapses || 0) + (grade === 1 ? 1 : 0);
@@ -98,7 +123,7 @@
         duration_ms: now - s.current.shownAt,
         s_before: before.stability || 0, d_before: before.difficulty || 0,
         s_after: res.stability, d_after: res.difficulty
-      });
+      }, eventId);
     }
 
     // 日次カウンタ（既存。壊さない）

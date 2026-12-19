@@ -1,5 +1,5 @@
 /* Keyboard focus is visible even if the optional renderer cannot start. */
-#app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle]):focus-visible,
+#app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle], [data-set]):focus-visible,
 .vf-glass-mount button[role="switch"]:focus-visible {
   outline: 2px solid var(--vf-accent);
   outline-offset: 3px;
@@ -52,20 +52,20 @@
 
 @media (prefers-reduced-motion: reduce) {
   /* Override the global reduced-motion duration in style.css. */
-  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle]),
-  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle])::before {
+  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle], [data-set]),
+  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle], [data-set])::before {
     transition: none !important;
   }
 }
 
 @media (forced-colors: active) {
-  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle]) {
+  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle], [data-set]) {
     appearance: auto;
     width: 24px;
     height: 24px;
   }
 
-  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle])::before {
+  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle], [data-set])::before {
     content: none;
   }
 }
@@ -234,3 +234,8 @@ html.dark select { color-scheme:dark; }
 html:is(.dark,.light) .vf-grade-grid .vf-grade-btn { box-shadow:var(--vf-glass-inset); }
 html:is(.dark,.light) .vf-grade-grid .is-recommended { outline:2px solid currentColor; outline-offset:-3px; }
 html:is(.dark,.light) .vf-grade-grid .vf-grade-btn:focus-visible { outline-offset:2px; }
+/* The native details content has an anonymous display box in Chromium.
+   Pass a definite corner radius through it to the optical host. */
+details.set-sec > .vf-optic, details.set-sec:not([open]) > summary > .vf-optic { border-radius:21px; }
+details.set-sec:not([open]) > summary { border-radius:21px; }
+details.set-sec > summary:focus-visible { outline-offset:-4px; }

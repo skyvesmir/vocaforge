@@ -9,6 +9,8 @@
     if (!sync) return '';
     let icon, text, cls;
     switch (sync.status) {
+      case 'offline':
+        icon = 'fa-cloud'; text = 'オフライン学習中です。接続後に同じアカウントで同期します。'; cls = 'text-slate-300'; break;
       case 'syncing':
         icon = 'fa-cloud-arrow-up fa-fade'; text = 'クラウドと同期中…'; cls = 'text-sky-300'; break;
       case 'saved':
@@ -37,7 +39,7 @@
   window.renderSettings = function () {
     const s = Store.getSettings();
     const volumeWarning = VFVault.nearLimit()
-      ? '<p role="status" class="text-sm mb-3">学習記録が24 MiBを超えました。同期上限は32 MiBです。定期的にバックアップを保存してください。</p>' : '';
+      ? '<p role="status" class="text-sm mb-3">学習記録が24 MiBを超えました。一括復元には容量上限があります。定期的にバックアップを保存してください。</p>' : '';
     const openMap = secState();
 
     const sec = (id, title, meta, body, defOpen) => !body ? '' :
@@ -75,6 +77,9 @@
             '<i class="fas fa-circle-check text-emerald-400 ml-auto" aria-hidden="true"></i>' +
           '</div>' +
           '<div id="sync-status">' + syncStatusHtml() + '</div>' +
+          (auth.shared ? '<label class="flex items-center gap-3 py-3 text-sm"><input id="offline-device" type="checkbox" ' +
+            (auth.trustedDevice ? 'checked' : '') + '>この個人端末でオフライン起動を許可</label>' +
+            '<p class="text-xs text-slate-400 mb-3">端末を使える人が学習記録を開けます。共有端末では許可しないでください。ログアウトすると解除されます。</p>' : '') +
           (VFSync.conflict ? '<p class="text-sm mb-2">別の端末と競合しています。未送信分のバックアップを保存してください。</p>' +
             '<button id="resolve-btn" type="button" class="vf-btn-secondary w-full text-sm mb-2">端末の控えを残して同期先の記録を使う</button>' : '') +
           '<button id="sync-btn"  type="button" class="vf-btn-secondary w-full text-sm mb-2">同期して再読み込み</button>' +

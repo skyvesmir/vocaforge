@@ -44,3 +44,6 @@ __pycache__/
 
 # Generated styles, fonts and notices
 /public/static/vendor/
+
+# Generated cloud staging output
+/cloud-build/

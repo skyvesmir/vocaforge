@@ -8,10 +8,15 @@
     "build:assets": "node scripts/build-assets.mjs && tailwindcss --output public/static/vendor/tailwind.css --minify",
     "preview": "node server/astra-gateway.mjs serve",
     "cf-typegen": "wrangler types --env-interface CloudflareBindings",
-    "test": "node scripts/test-quiz-multiword.mjs && node scripts/test-study-timer.mjs && node scripts/test-browse.mjs && node scripts/test-fsrs-characterization.mjs && node scripts/test-persistence.mjs && node scripts/test-projection.mjs"
+    "test": "node scripts/test-quiz-multiword.mjs && node scripts/test-study-timer.mjs && node scripts/test-browse.mjs && node scripts/test-fsrs-characterization.mjs && node scripts/test-persistence.mjs && node scripts/test-projection.mjs",
+    "build:cloud": "npm run build && node scripts/build-offline.mjs && node scripts/build-cloud.mjs",
+    "test:cloud": "node scripts/build-cloud-reducer.mjs --check && node --test scripts/test-cloud-auth.mjs scripts/test-cloud-import.mjs scripts/test-cloud-reducer.mjs scripts/test-cloud-package.mjs",
+    "test:postgres": "node scripts/local-postgres.mjs --test",
+    "trial:cloud": "node scripts/local-postgres.mjs"
   },
   "dependencies": {
-    "hono": "^4.12.23"
+    "hono": "^4.12.23",
+    "postgres": "3.4.8"
   },
   "devDependencies": {
     "@fontsource/space-grotesk": "5.3.1",
