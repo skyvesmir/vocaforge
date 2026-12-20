@@ -1,0 +1,273 @@
+{
+  "app": "vocaforge",
+  "type": "vocaforge-backup",
+  "version": 1,
+  "exportedAt": "2026-12-19T23:33:06.346Z",
+  "data": {
+    "cards": {
+      "w-1": {
+        "state": "review",
+        "stability": 8.255985782255209,
+        "difficulty": 6.263919392179866,
+        "due": 1792486800000,
+        "last_review": 1791968400000,
+        "reps": 2,
+        "lapses": 0,
+        "deck": "words",
+        "group": 1,
+        "first_day": "2026-10-12",
+        "is_leech": false
+      },
+      "w-2": {
+        "state": "relearning",
+        "stability": 0.051000000000000004,
+        "difficulty": 5.6385,
+        "due": 1791882060000,
+        "last_review": 1791882000000,
+        "reps": 1,
+        "lapses": 1,
+        "deck": "words",
+        "group": 1,
+        "first_day": "2026-10-13",
+        "is_leech": false
+      },
+      "w-3": {
+        "state": "review",
+        "stability": 11.9709,
+        "difficulty": 2.817928571667297,
+        "due": 1792918800000,
+        "last_review": 1792054800000,
+        "reps": 1,
+        "lapses": 0,
+        "deck": "words",
+        "group": 1,
+        "first_day": "2026-10-15",
+        "is_leech": false
+      }
+    },
+    "logs": [
+      {
+        "card_id": "w-1",
+        "reviewed_at": 1791795600000,
+        "grade": 3,
+        "format": "mc-je",
+        "elapsed_days": 0,
+        "correct": true,
+        "judge": null,
+        "duration_ms": 1234,
+        "s_before": 0,
+        "d_before": 0,
+        "s_after": 4.1283,
+        "d_after": 4.194588083372719
+      },
+      {
+        "card_id": "w-2",
+        "reviewed_at": 1791882000000,
+        "grade": 1,
+        "format": "mc-ej",
+        "elapsed_days": 0,
+        "correct": false,
+        "judge": null,
+        "duration_ms": 1234,
+        "s_before": 0,
+        "d_before": 0,
+        "s_after": 0.051000000000000004,
+        "d_after": 5.6385
+      },
+      {
+        "card_id": "w-1",
+        "reviewed_at": 1791968400000,
+        "grade": 2,
+        "format": "type-je",
+        "elapsed_days": 2,
+        "correct": true,
+        "judge": "close",
+        "duration_ms": 1234,
+        "s_before": 4.1283,
+        "d_before": 4.194588083372719,
+        "s_after": 8.255985782255209,
+        "d_after": 6.263919392179866
+      },
+      {
+        "card_id": "w-3",
+        "reviewed_at": 1792054800000,
+        "grade": 4,
+        "format": "cloze",
+        "elapsed_days": 0,
+        "correct": true,
+        "judge": null,
+        "duration_ms": 1234,
+        "s_before": 0,
+        "d_before": 0,
+        "s_after": 11.9709,
+        "d_after": 2.817928571667297
+      }
+    ],
+    "settings": {
+      "requestRetention": 0.92,
+      "newPerDay": 31,
+      "reviewPerDay": 200,
+      "reviewCapEnabled": true,
+      "interleave": true,
+      "onScreenKeyboard": true,
+      "formats": {
+        "mc-ej": true,
+        "mc-je": true,
+        "type-je": true,
+        "cloze": true
+      },
+      "leechThreshold": 8,
+      "sectionNewLimit": 50,
+      "wordDataset": "target1900",
+      "phraseDataset": "target1000",
+      "studyTimeAskOnReturn": false,
+      "strictInput": false,
+      "fsrsWeights": [
+        0.051000000000000004,
+        2.4175,
+        4.1283,
+        11.9709,
+        5.6385,
+        0.4468,
+        3.262,
+        2.3054,
+        0.1688,
+        1.3325,
+        0.3524,
+        0.0049,
+        0.7503,
+        0.0896,
+        0.6625,
+        1.3,
+        0.882,
+        0.3072,
+        3.5875,
+        0.303,
+        0.0107,
+        0.2279,
+        2.6413,
+        0.5594,
+        1.3,
+        2.5,
+        1,
+        0.0723,
+        0.1634,
+        0.5,
+        0.9555,
+        0.2245,
+        0.6232,
+        0.1362,
+        0.3862
+      ],
+      "fsrsWeightsEngine": "fsrs7-draft35-vf2",
+      "fsrsOptimizedAt": 1791709200000,
+      "fsrsOptimizedReviews": 500
+    },
+    "daily": {
+      "2026-10-12": {
+        "new": 1,
+        "review": 0,
+        "studyMs": 1234,
+        "dueTotal": 0,
+        "dueDone": 0,
+        "dueCorrect": 0,
+        "newFirstPassed": 1,
+        "sessionStarts": [],
+        "weakTotal": 0,
+        "weakDone": 0,
+        "categories": [
+          "単語:Section 1"
+        ],
+        "themes": {},
+        "game": {
+          "stageClears": 0,
+          "bossChallenges": 0,
+          "upgrades": 0,
+          "dispatches": 0
+        }
+      },
+      "2026-10-13": {
+        "new": 1,
+        "review": 0,
+        "studyMs": 1234,
+        "dueTotal": 0,
+        "dueDone": 0,
+        "dueCorrect": 0,
+        "newFirstPassed": 0,
+        "sessionStarts": [],
+        "weakTotal": 0,
+        "weakDone": 0,
+        "categories": [
+          "単語:Section 1"
+        ],
+        "themes": {},
+        "game": {
+          "stageClears": 0,
+          "bossChallenges": 0,
+          "upgrades": 0,
+          "dispatches": 0
+        }
+      },
+      "2026-10-14": {
+        "new": 0,
+        "review": 1,
+        "studyMs": 1234,
+        "dueTotal": 0,
+        "dueDone": 1,
+        "dueCorrect": 1,
+        "newFirstPassed": 0,
+        "sessionStarts": [
+          {
+            "startedAt": "2026-10-14T08:59:50.000Z",
+            "dueDone": 1
+          }
+        ],
+        "weakTotal": 0,
+        "weakDone": 0,
+        "categories": [
+          "単語:Section 1"
+        ],
+        "themes": {},
+        "game": {
+          "stageClears": 0,
+          "bossChallenges": 0,
+          "upgrades": 0,
+          "dispatches": 0
+        }
+      },
+      "2026-10-15": {
+        "new": 1,
+        "review": 0,
+        "studyMs": 1234,
+        "dueTotal": 0,
+        "dueDone": 0,
+        "dueCorrect": 0,
+        "newFirstPassed": 1,
+        "sessionStarts": [
+          {
+            "startedAt": "2026-10-15T08:59:50.000Z",
+            "dueDone": 1
+          }
+        ],
+        "weakTotal": 0,
+        "weakDone": 0,
+        "categories": [
+          "単語:Section 1"
+        ],
+        "themes": {},
+        "game": {
+          "stageClears": 0,
+          "bossChallenges": 0,
+          "upgrades": 0,
+          "dispatches": 0
+        }
+      }
+    },
+    "seen": {
+      "w-1": 1791968400000,
+      "w-2": 1791882000000,
+      "w-3": 1792054800000
+    },
+    "reviewCount": 4
+  }
+}

@@ -59,3 +59,5 @@ jobs:
           node scripts/test-modal-browser.mjs http://127.0.0.1:3000/
           python scripts/test-glass-paths.py --chromium "$CHROMIUM_BIN" --url http://127.0.0.1:3000/ --width 320 --theme light
           python scripts/test-glass-browser.py --chromium "$CHROMIUM_BIN" --url http://127.0.0.1:3000/
+          python scripts/test-quiz-meanings.py --chromium "$CHROMIUM_BIN" --port 3000
+          python scripts/test-glass-motion.py --chromium "$CHROMIUM_BIN" --url http://127.0.0.1:3000/ --width 320 --theme light

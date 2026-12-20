@@ -368,14 +368,42 @@
     exportedAt: isoTime, data: validate
   };
 
+  // Store.setSettings preserved retired keys whenever the user changed any
+  // preference. Only project known inert values at the legacy input boundary.
+  // Do not change the original, the wire schema, or the current grading policy.
+  function legacySettings(settings, metadata) {
+    if (!plainObject(settings)) fail('settings');
+    const next = { ...settings };
+    const retired = [];
+    if (has(next, 'strictInput') && bool(next.strictInput)) {
+      delete next.strictInput;
+      retired.push('strictInput');
+    }
+    if (has(next, 'game') && (next.game === null ||
+        (plainObject(next.game) && !Object.keys(next.game).length))) {
+      delete next.game;
+      retired.push('game');
+    }
+    record(next, settingFields, [], 'settings');
+    if (metadata && retired.length) metadata.retired = retired;
+    return next;
+  }
+
+  function legacySnapshot(data, metadata) {
+    if (!plainObject(data) || !has(data, 'settings')) fail('snapshot');
+    return validate({ ...data, settings: legacySettings(data.settings, metadata) });
+  }
+
   function readBackup(obj, owner, metadata) {
     const required = Object.keys(backupFields);
-    if (plainObject(obj) && obj.version === 2) {
-      if (!ownerId(owner)) fail('backup owner');
-      record(obj, { ...backupFields, owner: oneOf(owner), reviewExtra }, [...required, 'owner'], 'backup');
-    } else {
-      record(obj, backupFields, required, 'backup');
+    if (!plainObject(obj)) fail('backup');
+    if (obj.version === 1) {
+      record(obj, { ...backupFields, data: plainObject }, required, 'backup');
+      return legacySnapshot(obj.data, metadata);
     }
+    if (obj.version !== 2) fail('backup version');
+    if (!ownerId(owner) || obj.owner !== owner) fail('backup owner');
+    record(obj, { ...backupFields, owner: oneOf(owner), reviewExtra }, [...required, 'owner'], 'backup');
     if (metadata && has(obj, 'reviewExtra')) metadata.reviewExtra = obj.reviewExtra;
     return obj.data;
   }
@@ -500,9 +528,9 @@
       // The logout snapshot can belong to an earlier user of the device.
       if (Object.keys(parsed).length !== 1) fail('mixed legacy sources');
       const logout = parsed[logoutKey];
-      const fields = { savedAt: timestamp, updatedAt: timestamp, logsTruncated: bool, data: validate };
+      const fields = { savedAt: timestamp, updatedAt: timestamp, logsTruncated: bool, data: plainObject };
       record(logout, fields, Object.keys(fields), 'logout backup');
-      const snapshot = validate({ ...logout.data, updatedAt: logout.updatedAt });
+      const snapshot = { ...legacySnapshot(logout.data, metadata), updatedAt: logout.updatedAt };
       if (metadata) metadata.logsTruncated = logout.logsTruncated;
       return snapshot;
     }
@@ -511,6 +539,7 @@
     const data = blank();
     for (const [key, field] of Object.entries(legacyFieldNames)) {
       if (has(parsed, key)) {
+        if (field === 'settings') parsed[key] = legacySettings(parsed[key], metadata);
         if (!dataFields[field](parsed[key])) fail('legacy field');
         data[field] = parsed[key];
       }
@@ -560,7 +589,7 @@
     const data = parseText(source);
     const fields = {
       owner: oneOf(owner), generation: nullable(inertId), authGeneration: count,
-      local: value => plainObject(value) && value.version === 1 && Boolean(readBackup(value, owner)),
+      local: value => plainObject(value) && value.version === 1 && record(value, backupFields, Object.keys(backupFields), 'recovery snapshot'),
       localRaw: value => record(value, Object.fromEntries(recoveryKeys.map(key => [key, nullable(rawText)])),
         recoveryKeys, 'recovery raw storage'),
       settingsRaw: nullable(rawText), settings: recoverySettings,
@@ -610,6 +639,6 @@
   }
 
   global.VFSchema = Object.freeze({
-    validDay, validate, merge, readBackup, readLegacy, readRecovery, legacyKeys, logIdentity, assertLogContinuation
+    validDay, validate, merge, mergeCard, readBackup, readLegacy, readRecovery, legacyKeys, logIdentity, assertLogContinuation
   });
 })(globalThis);

@@ -170,9 +170,11 @@
     const st = Store.getCard(card.id);
     const learned = st && st.state !== 'new';
 
-    const frontText = FC.front === 'term' ? card.term : card.meaning;
-    const backText = FC.front === 'term' ? card.meaning : card.term;
     const frontBig = FC.front === 'term';
+    const meaning = window.__VFSession.meaningHtml(card.meaning, card.pos);
+    const meaningSize = (card.meaning || '').length > 26 ? 'text-base sm:text-xl' : 'text-xl sm:text-2xl';
+    const frontHtml = frontBig ? esc(card.term) : meaning;
+    const backHtml = frontBig ? meaning : esc(card.term);
 
     const dirLabel = FC.front === 'term' ? '英 → 日' : '日 → 英';
     const star = FC.starred[card.id];
@@ -206,20 +208,22 @@
        (card.note ? '<div class="mt-2 text-left bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed">' +
           '<div class="text-xs text-slate-400 font-bold mb-1"><i class="fas fa-circle-info mr-1" aria-hidden="true"></i>補足</div>' + br(card.note) + '</div>' : ''))
       : '';
+    // 長い裏面では上下の自動マージンをゼロにして、スクロール先頭の文字を隠さない。
+    const faceClass = 'text-center w-full min-w-0 my-auto [overflow-wrap:anywhere]';
     const cardFace = !FC.flipped
-      ? '<div class="text-center">' +
+      ? '<div class="' + faceClass + '">' +
           '<div class="text-xs text-slate-400 mb-3">' + (FC.front === 'term' ? '英語' : '意味') + '</div>' +
-          '<div class="' + (frontBig ? 'text-4xl vf-word' : 'text-2xl') + ' font-bold leading-snug">' + (FC.front === 'term' ? esc(frontText) : br(frontText)) + '</div>' +
+          '<div class="' + (frontBig ? 'text-4xl vf-word' : meaningSize) + ' font-bold leading-snug">' + frontHtml + '</div>' +
           '<div class="mt-6 text-xs text-slate-400"><i class="fas fa-hand-pointer mr-1" aria-hidden="true"></i>タップして答えを見る</div></div>'
-      : '<div class="text-center w-full">' +
+      : '<div class="' + faceClass + '">' +
           '<div class="text-xs text-slate-400 mb-2">' + (FC.front === 'term' ? '意味' : '英語') + '</div>' +
-          '<div class="' + (!frontBig ? 'text-3xl font-bold vf-word' : 'text-xl font-bold') + ' leading-relaxed">' + (FC.front === 'term' ? br(backText) : esc(backText)) + '</div>' +
+          '<div class="' + (!frontBig ? 'text-3xl vf-word' : meaningSize) + ' font-bold leading-snug">' + backHtml + '</div>' +
           fullBack +
-          '<div class="mt-4 pt-4 border-t border-slate-800 text-sm text-slate-400 vf-word">' + (FC.front === 'term' ? esc(frontText) : br(frontText)) + '</div>' +
+          '<div class="mt-4 pt-4 border-t border-slate-800 text-sm text-slate-400 vf-word">' + frontHtml + '</div>' +
           etymHint + '</div>';
 
     const cardBox =
-      '<div id="fc-card" role="button" tabindex="0" class="relative bg-slate-900 border-2 ' + (FC.flipped ? 'border-amber-500/40' : 'border-slate-800') + ' rounded-3xl px-6 vf-fc-card overflow-y-auto flex items-center justify-center cursor-pointer select-none active:scale-[0.99] transition" style="padding-top:2rem;padding-bottom:2rem">' +
+      '<div id="fc-card" role="button" tabindex="0" class="relative bg-slate-900 border-2 ' + (FC.flipped ? 'border-amber-500/40' : 'border-slate-800') + ' rounded-3xl px-3 pb-4 pt-8 sm:px-6 sm:pb-8 vf-fc-card overflow-y-auto flex items-start justify-center cursor-pointer select-none active:scale-[0.99] transition">' +
         cardFace +
         (learned ? '<span class="absolute top-3.5 right-3.5 text-xs font-bold px-2.5 py-0.5 rounded-full ' + (st.stability >= 21 ? 'vf-badge-quench' : 'vf-badge-steel') + '">' + (st.stability >= 21 ? '成熟' : '鍛錬中') + '</span>' : '') +
       '</div>';

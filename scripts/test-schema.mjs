@@ -365,3 +365,50 @@ test('owner-bound emergency conversion uses a separate one-to-one provider regis
   await assert.rejects(projectEmergency(source,[row],'google:43'));
   await assert.rejects(projectEmergency({...source,sha256:'a'.repeat(64)},[row],'google:42'));
 });
+
+test('old Store export: retired values are scoped to legacy input, never current snapshots', () => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/store-v1.json', import.meta.url)));
+  assert.equal(fixture.data.settings.strictInput, false);
+  for (const strictInput of [true, false]) for (const game of [null, {}]) {
+    const source = structuredClone(fixture);
+    Object.assign(source.data.settings, {strictInput, game});
+    const original = structuredClone(source);
+    const expected = structuredClone(fixture.data);
+    delete expected.settings.strictInput;
+    const meta = {};
+    assert.deepEqual(schema.readBackup(source, 'fixture-A', meta), expected);
+    assert.deepEqual(source, original);
+    assert.deepEqual(meta.retired, ['strictInput','game']);
+    assert.throws(() => schema.validate(source.data));
+    assert.throws(() => schema.readBackup({...source, version:2, owner:'fixture-A'}, 'fixture-A'));
+    assert.deepEqual(readLegacy(oldRaw({settings:source.data.settings})).settings, expected.settings);
+    const logout = {savedAt:now,updatedAt:now,logsTruncated:false,data:source.data};
+    assert.deepEqual(readLegacy(oldRaw({last_logout_backup:logout})), {...expected,updatedAt:now});
+  }
+  for (const invalid of [{strictInput:0}, {game:[]}, {game:{level:1}}, {owner:'fixture-B'}, {bad:0}]) {
+    const source = structuredClone(fixture);
+    Object.assign(source.data.settings, invalid);
+    assert.throws(() => schema.readBackup(source, 'fixture-A'));
+    assert.throws(() => readLegacy(oldRaw({settings:source.data.settings})));
+  }
+  for (const header of [{version:2}, {version:3}, {version:'1'}, {owner:'fixture-B'}, {user_id:'other'}]) {
+    assert.throws(() => schema.readBackup({...fixture,...header}, 'fixture-A'));
+  }
+});
+
+test('shared word aliases merge before event matching, without losing later drill changes', () => {
+  const word=JSON.parse(readFileSync(new URL('../public/static/data/words_full.json',import.meta.url))).find(w=>w.id.startsWith('w-'));
+  globalThis.__VFApp.DATA.wordsFull = [word];
+  const old='wf-'+word.no, id=word.id;
+  const legacy = packet(snapshot({
+    cards: {[id]:{state:'review',reps:1,last_review:20,first_day:day},[old]:{state:'review',reps:2,last_review:20,updated_at_ms:30}},
+    seen:{[old]:30,[id]:20},logs:[log({card_id:old})],reviewCount:4
+  }));
+  const first=Store.canonicalCloudBackup(schema.readBackup(legacy));
+  assert.deepEqual(first.cards, {[id]:{state:'review',reps:2,last_review:20,updated_at_ms:30,first_day:day}});
+  assert.deepEqual(first.seen,{[id]:30});
+  const again=merge(first,Store.canonicalCloudBackup(schema.readBackup(legacy)),true);
+  assert.deepEqual(again.logs,[log({card_id:id})]);
+  assert.equal(again.reviewCount,4);
+  assert.equal(legacy.data.logs[0].card_id,old);
+});

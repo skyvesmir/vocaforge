@@ -14,6 +14,28 @@
     return raw;
   }
 
+  function importError(error) {
+    if (error instanceof SyntaxError) return 'JSONを読み取れません。書き出した原本を選んでください。';
+    if (!(error instanceof TypeError)) return error.message;
+    const areas = {
+      'backup owner': '所有者が一致しません。書き出したアカウントで確認してください。',
+      'backup version': 'このバックアップのバージョンには対応していません。',
+      settings: '設定に未対応の項目または値があります。',
+      'question formats': '出題形式の設定を確認できません。',
+      'review log': '学習履歴に未対応の項目または値があります。',
+      'ambiguous legacy review logs': '同じ時刻の復習履歴を安全に統合できません。',
+      card: 'カードの学習状態または復習予定を確認できません。',
+      'daily record': '日次統計に未対応の項目または値があります。'
+    };
+    const label = error.message.replace(/^Invalid VocaForge /, '');
+    return Object.hasOwn(areas, label) ? areas[label] : '形式・所有者・記録の矛盾を確認してください。';
+  }
+
+  function legacyNotice(metadata) {
+    return metadata.retired ? '廃止済みの設定（' + metadata.retired.join('、') +
+      '）は適用しません。原本に残ります。' : '';
+  }
+
   async function restore(source, file) {
     // Freeze this editor during reads. Compare the source, owner and local
     // operation again after all prompts, before queueing the only transaction.
@@ -36,6 +58,7 @@
         raw = legacy(source === 'logout');
         const metadata = {};
         data = VFSchema.readLegacy(raw, before.owner, Store.mergeDailyRecord, metadata);
+        if (metadata.retired && !confirm(legacyNotice(metadata) + '統合を続けますか？')) return;
         if (metadata.logsTruncated && !confirm('この控えにはログの一部しか残っていません。手元の記録に統合しますか？')) return;
         extra = metadata.reviewExtra;
       } else {
@@ -47,27 +70,49 @@
           obj = JSON.parse(await file.text());
         }
         const metadata = {};
+        if (!obj || typeof obj !== 'object') throw new TypeError('backup');
         const original = obj.type === 'vocaforge-recovery' ? obj.data?.owner : obj.owner;
         if (VFAuth.shared && original && original !== before.owner) {
           const user = VFAuth.current();
           if (user?.uid !== before.owner || !/^google:[0-9]+$/.test(original) || user.legacyOwner !== original)
-            throw new TypeError('所有者が一致しません。');
+            throw new TypeError('Invalid VocaForge backup owner');
           if (!confirm('同じGoogleアカウントに紐づく旧Astraの記録です。このアカウントに取り込みますか？')) return;
           authorized = original;
         }
         data = obj.type === 'vocaforge-recovery'
           ? await VFSchema.readRecovery(obj, authorized, Store.mergeDailyRecord, metadata)
-          : VFSchema.readBackup(obj, authorized);
-        extra = metadata.reviewExtra || obj.reviewExtra;
-        if (obj.type === 'vocaforge-backup' && obj.version === 1 && !confirm('旧形式には所有者情報がありません。「' + who + '」の自分の記録であることを確認しましたか？')) return;
+          : VFSchema.readBackup(obj, authorized, metadata);
+        extra = metadata.reviewExtra;
+        if (obj.type === 'vocaforge-backup' && obj.version === 1) {
+          const summary = '旧形式 v1　カード ' + Object.keys(data.cards).length + '枚、履歴 ' +
+            data.logs.length + '件、日次統計 ' + Object.keys(data.daily).length + '日。';
+          if (!confirm(summary + '\n' + legacyNotice(metadata) +
+              '旧形式には所有者情報がありません。「' + who + '」の自分の記録であることを確認しましたか？')) return;
+        }
         if (source === 'undo' || !confirm('「' + who + '」の現在のデータと統合しますか？ キャンセルで置換の確認へ進みます。')) mode = 'replace';
+      }
+      // Match aliases before comparing histories. Reimporting the same wf-N
+      // log must not create a second w-N row after the merge.
+      // Protocol 1's authenticated archive requires exact, append-only log
+      // IDs. Cloud restores and local-only profiles can reconcile both sides.
+      let local = before.data;
+      const oldId = id => id.startsWith('wf-');
+      const needsWords = d => Object.keys(d.cards).some(oldId) ||
+        Object.keys(d.seen).some(oldId) || d.logs.some(log => oldId(log.card_id));
+      if ((VFAuth.shared || !VFAuth.current()) &&
+          (needsWords(data) || (mode === 'merge' && needsWords(local)))) {
+        // A cancelled import must never run the startup migration on live rows.
+        if (!await window.__VFApp.loadFullWords({ migrate: false }))
+          throw new Error('旧単語IDの照合に失敗しました。');
+        data = Store.canonicalCloudBackup(data);
+        if (mode === 'merge') local = Store.canonicalCloudBackup(local);
       }
       const importedKeys = Object.keys(data.settings);
       if (mode === 'replace') {
         if (!confirm('現在の記録を置き換えます。同期先も対象です。置換前の記録はこの端末に1世代残ります。実行しますか？')) return;
         if (VFAuth.current() && !(await VFSync.flush()).ok) throw new Error('未送信分を先に同期してください。');
       } else {
-        data = VFSchema.merge(before.data, data, Store.mergeDailyRecord, true);
+        data = VFSchema.merge(local, data, Store.mergeDailyRecord, true);
         if (before.extra && (!extra || before.extra.day > extra.day ||
             (before.extra.day === extra.day && before.extra.n > extra.n))) extra = before.extra;
       }
@@ -80,15 +125,11 @@
       }
       if (VFAuth.current() && new Blob([JSON.stringify(data)]).size > (VFAuth.shared ? 8 : 32) * 1024 * 1024 - 2048)
         throw new Error('同期できるサイズを超えています。原本を保管し、同期なしのローカル環境で確認してください。');
-      if (VFAuth.shared && (Object.keys(data.cards).some(k=>k.startsWith('wf-')) ||
-          Object.keys(data.seen).some(k=>k.startsWith('wf-')) || data.logs.some(l=>l.card_id.startsWith('wf-')))) {
-        if (!await window.__VFApp.loadFullWords()) throw new Error('旧単語IDの照合に失敗しました。');
-      }
       const current = await VFSync.verify();
       if (authorized !== before.owner && (current?.uid !== before.owner || current.legacyOwner !== authorized))
-        throw new TypeError('所有者が一致しません。');
+        throw new TypeError('Invalid VocaForge backup owner');
       const now = VFVault.snapshot();
-      if (now.op !== before.op || (raw && JSON.stringify(legacy(source === 'logout')) !== JSON.stringify(raw)))
+      if (now.owner !== before.owner || now.op !== before.op || (raw && JSON.stringify(legacy(source === 'logout')) !== JSON.stringify(raw)))
         throw new Error('読み取り中に元の記録が変わりました。もう一度お試しください。');
       if (VFSync.conflict || (now.mode === 'replace' && now.dirty)) throw new Error('前の置換が同期されていません。');
       VFVault.reconcile(now.op, data, now.revision, true, mode, true, extra || null);
@@ -97,7 +138,7 @@
       location.reload();
     } catch (e) {
       alert('復元を中止しました。原本はそのままです。' +
-        (e instanceof TypeError || e instanceof SyntaxError ? '形式・所有者・記録の矛盾を確認してください。' : e.message));
+        importError(e));
     } finally { app.inert = false; }
   }
   function bind() {

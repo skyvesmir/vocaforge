@@ -531,7 +531,7 @@
 
     // ---- カードIDマイグレーション ----
     // mapping: { oldId: newId }。cards / seen / logs の ID を付け替える。
-    // 旧IDと新IDの両方に進捗がある場合は last_review が新しい方を残す。
+    // 更新時刻、復習時刻、回数の順に照合し、欠けているメタデータを補う。
     canonicalCloudBackup(data) {
       const result = structuredClone(data);
       if (!Object.keys(result.cards).some(id => id.startsWith('wf-')) &&
@@ -544,8 +544,8 @@
       for (const [oldId, id] of Object.entries(mapping)) {
         const old = result.cards[oldId];
         if (old) {
-          if (!result.cards[id] || (old.last_review || 0) > (result.cards[id].last_review || 0))
-            result.cards[id] = old;
+          // Preserve newer drill edits (updated_at_ms) and missing metadata.
+          result.cards[id] = global.VFSchema.mergeCard(old, result.cards[id]);
           delete result.cards[oldId];
         }
         if (oldId in result.seen) {
@@ -565,10 +565,7 @@
       for (const oldId of ids) {
         const newId = mapping[oldId];
         if (!cards[oldId]) continue;
-        const oldC = cards[oldId], newC = cards[newId];
-        if (!newC || (oldC.last_review || 0) > (newC.last_review || 0)) {
-          cards[newId] = oldC;
-        }
+        cards[newId] = global.VFSchema.mergeCard(cards[oldId], cards[newId]);
         delete cards[oldId];
         moved++;
       }

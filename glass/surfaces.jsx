@@ -113,7 +113,7 @@ export function enhanceSurfaces(app, enabled, events) {
     if (enabled() && !document.hidden && visible.size && getGlassEngine()) {
       const sorted = [...visible].sort((a,b) => tracked.get(a) - tracked.get(b));
       for (const host of sorted) {
-        if (!host.isConnected || !tracked.has(host) || host.closest('[inert]') ||
+        if (!host.isConnected || !tracked.has(host) || host.closest('[inert],[data-vf-fold]') ||
             (modal && !modal.contains(host))) continue;
         const kind = rules[tracked.get(host)][0];
         const w = host.clientWidth, h = host.clientHeight;
@@ -156,7 +156,7 @@ export function enhanceSurfaces(app, enabled, events) {
       break;
     }
   }).observe(document.body, { childList: true, subtree: true, attributes: true,
-    attributeFilter: ['open','hidden','disabled','aria-current','aria-pressed','role'] });
+    attributeFilter: ['open','data-vf-fold','hidden','disabled','aria-current','aria-pressed','role'] });
   new MutationObserver(schedule).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', scan);
   events.addEventListener('change', scan);

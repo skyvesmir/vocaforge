@@ -23,7 +23,7 @@ for (const file of outputFiles) {
   await mkdir(dirname(file.path), { recursive: true });
   await writeFile(file.path, file.contents);
 }
-const styles = await Promise.all(['settings.css', 'surfaces.css'].map(path => readFile(path, 'utf8')));
+const styles = await Promise.all(['settings.css', 'surfaces.css', 'motion.css'].map(path => readFile(path, 'utf8')));
 await writeFile(resolve(outdir, 'glass.css'), styles.join('\n'));
 
 const licenses = [

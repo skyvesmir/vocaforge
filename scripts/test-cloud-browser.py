@@ -7,11 +7,11 @@ origin='http://127.0.0.1:'+str(port)
 def info(*args): print(*args,flush=True)
 errors=[]
 outgoing=[]
-def device(browser):
+def device(browser,dialog=None):
     c=browser.new_context(timezone_id='Asia/Tokyo',viewport={'width':390,'height':844})
     p=c.new_page()
     p.set_default_timeout(15000)
-    p.on('dialog', lambda d:d.accept())
+    p.on('dialog', dialog or (lambda d:d.accept()))
     p.on('pageerror',lambda e:errors.append(str(e)[:100]))
     def report(req):
         if req.url.startswith(origin+'/astra/push'):
@@ -122,9 +122,118 @@ def test(browser):
     assert not errors,errors
     info('PASS logout revokes offline consent, no JS errors')
     info('Push request lengths in characters and commands',outgoing[:16])
+
+def migration(browser):
+    from pathlib import Path
+    import json, copy
+    original=json.loads(Path(__file__).with_name('fixtures').joinpath('store-v1.json').read_text())
+    expected=copy.deepcopy(original['data'])
+    assert expected['settings'].pop('strictInput') is False
+    prompts=[]
+    def handle(d):
+        prompts.append(d.message)
+        if cancel and d.type=='confirm':d.dismiss()
+        else:d.accept()
+    cancel=False
+    p=device(browser,handle)
+    login(p,'bob')
+    def snapshot(page):
+        page.evaluate("VFVault.settled()")
+        return page.evaluate("VFVault.backup()")
+    def contains(page):
+        got=snapshot(page)['data']
+        for field in ['cards','seen','logs','settings','reviewCount']:
+            assert got[field]==expected[field],field
+        for day,row in expected['daily'].items():
+            assert got['daily'][day]==row,day
+        assert page.evaluate("VFSync.status==='saved'")
+    def put(packet,reload=True):
+        p.evaluate("VF.go('settings',{})")
+        prompts.clear()
+        content=packet if isinstance(packet,bytes) else json.dumps(packet).encode()
+        def upload():
+            p.locator('#import-file').set_input_files(dict(name='old.json',mimeType='application/json',buffer=content))
+        if reload:
+            with p.expect_navigation(wait_until='domcontentloaded',timeout=30000):
+                upload()
+            boot(p)
+        else:
+            upload()
+            p.wait_for_function("!document.getElementById('app')?.inert")
+            assert prompts
+    put(original)
+    assert '旧形式' in prompts[0] and 'strictInput' in prompts[0] and 'bob@example.invalid' in prompts[0]
+    contains(p)
+    info('PASS original v1 file → IndexedDB → PG → reload: all card fields, FSRS weights, due, logs, seen, totals, daily and settings')
+    # Re-import the same legacy logs under their historical shared IDs.
+    aliases=json.loads(Path('public/static/data/words_full.json').read_text())
+    alias={w['id']:'wf-'+str(w['no']) for w in aliases if w['id'].startswith('w-')}
+    old=copy.deepcopy(original)
+    for field in ['cards','seen']:
+        old['data'][field]={alias.get(k,k):v for k,v in old['data'][field].items()}
+    for log in old['data']['logs']:
+        log['card_id']=alias.get(log['card_id'],log['card_id'])
+    assert old!=original
+    put(old)
+    contains(p)
+    second=device(browser)
+    login(second,'bob')
+    contains(second)
+    info('PASS historical ID replay, no duplicated logs, second installation converges')
+    packet=snapshot(p)
+    put(packet)
+    contains(p)
+    assert not any('旧形式' in x for x in prompts)
+    info('PASS same owner v2 round trip')
+    before=snapshot(p)
+    restore_count=lambda:sum('restore' in kinds for size,kinds in outgoing)
+    start=restore_count()
+    foreign={**before,'owner':'11111111-1111-4111-8111-111111111111'}
+    invalid=copy.deepcopy(original)
+    invalid['data']['cards']['w-1']['due']='invalid'
+    for bad,reason in [(b'{','JSON'),(foreign,'所有者'),(invalid,'カード')]:
+        put(bad,False)
+        assert reason in prompts[-1],prompts
+    cancel=True
+    put(original,False)
+    cancel=False
+    assert restore_count()==start
+    contains(p)
+    info('PASS cancelled v1, foreign UUID, corrupt JSON and invalid due rejected without restore')
+    # Fail specifically after the undo row and live deletions have been staged.
+    p.evaluate("""() => {
+        const originalPut=IDBObjectStore.prototype.put;
+        IDBObjectStore.prototype.put=function(v,k){
+            if(k?.[1]==='outbox' && v?.op?.kind==='restore')
+                throw new DOMException('Synthetic quota','QuotaExceededError');
+            return originalPut.call(this,v,k)
+        }
+    }""")
+    change=copy.deepcopy(original)
+    change['data']['settings']['newPerDay']=49
+    put(change,False)
+    assert '復元を中止' in prompts[-1],prompts
+    refresh(p)
+    contains(p)
+    assert restore_count()==start
+    info('PASS interrupted IndexedDB restore transaction rolls back, no restore sent')
+    put(change)
+    assert snapshot(p)['data']['settings']['newPerDay']==49
+    p.evaluate("VF.go('settings',{})")
+    with p.expect_navigation(wait_until='domcontentloaded'):
+        p.locator('[data-recovery=undo]').evaluate('el=>el.click()')
+    boot(p)
+    contains(p)
+    refresh(second)
+    contains(second)
+    assert not errors,errors
+    info('PASS undo restores prior confirmed state on both devices')
+
 with sync_playwright() as pw:
     br=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_BIN","/usr/bin/chromium"),args=['--no-sandbox','--disable-webgl','--disable-background-networking'])
-    try:test(br)
+    try:
+        test(br)
+        migration(br)
     finally:
         if errors:info(errors)
         br.close()

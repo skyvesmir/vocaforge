@@ -311,7 +311,7 @@
 
           volumeWarning + sec('data', 'データのバックアップ', '',
             '<div class="pt-2">' +
-              '<p class="text-xs text-slate-400 mb-3 leading-relaxed">学習進捗・統計をJSONファイルとして保存・復元できます。</p>' +
+              '<p class="text-xs text-slate-400 mb-3 leading-relaxed">旧版と新版のJSONを自動判別します。所有者の記載がない旧版は、ご自身の記録と確認できる場合のみ取り込んでください。</p>' +
               '<button type="button" id="export-btn" class="vf-btn-secondary w-full text-sm mb-2">' +
                 '<i class="fas fa-file-export text-sky-300" aria-hidden="true"></i><span>学習データをエクスポート</span></button>' +
               '<button type="button" id="import-btn" class="vf-btn-secondary w-full text-sm">' +

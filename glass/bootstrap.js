@@ -1,3 +1,5 @@
+import { mountMotion } from './motion.js';
+
 // The study app has no dependency on this module. Native controls stay interactive.
 const app = document.querySelector('#app');
 const target = 'input.toggle[type="checkbox"]:is([data-runes-toggle],[data-karo-toggle],[data-kb-toggle],[data-set])';
@@ -60,4 +62,5 @@ if (app) {
   forced.addEventListener('change', refresh);
   minimal.addEventListener('change', refresh);
   load();
+  mountMotion(app, enabled, events);
 }
