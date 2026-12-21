@@ -266,6 +266,15 @@ def verify(browser, args):
                 !document.createElement('canvas').getContext(kind))"""), 'WebGL must be disabled'
             assert page.evaluate('document.documentElement.clientWidth') == args.width
             check_layout(page, 'home', title, page.get_by_role('navigation'))
+            logo = title.locator('.vf-brand-logo')
+            expect(logo).to_be_visible()
+            logo_src = logo.get_attribute('src')
+            flame = page.locator('header .fa-fire.vf-ember')
+            expect(flame).to_be_visible()
+            flame_class = flame.get_attribute('class')
+            primary = page.locator('.vt-today .vf-cta')
+            colors = '(el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]'
+            primary_colors = primary.evaluate(colors)
             session_path(page)
             assert len(confirmations) == 1, confirmations
             browse_path(page)
@@ -274,6 +283,12 @@ def verify(browser, args):
             reviews = page.locator('.vs-stat-summary dt').filter(has_text='総復習回数').locator('..').locator('dd')
             expect(reviews).to_have_text('1回')
             check_layout(page, 'statistics', page.get_by_role('region', name='学習の概要'))
+            home = page.get_by_role('button', name='VocaForgeのホームへ')
+            expect(home.locator('.vf-brand-logo')).to_be_visible()
+            expect(home.locator('.vf-brand-logo')).to_have_attribute('src', logo_src)
+            expect(page.locator('.vs-streak-reading .fa-fire')).to_have_attribute('class', flame_class)
+            home.click()
+            expect(title).to_be_visible()
             settings_path(page)
             assert '/static/glass.js' in resources
             # In Auto the capability check must skip the entire optical surface bundle on CPU-only devices.
@@ -282,6 +297,20 @@ def verify(browser, args):
             assert not blocked, blocked
             expect(page.locator('[data-vfg]')).to_have_count(0)
             expect(page.locator('.vf-glass-ready')).to_have_count(0)
+            # A due-card CTA also has data-group, but must keep its primary fill.
+            nav(page, 'home')
+            page.evaluate('''() => {
+                const card = VF.deckCards('words')[1];
+                Store.setCard(card.id, {state:'review', due:Date.now()-60000,
+                    last_review:Date.now()-86400000, stability:1, difficulty:5, reps:2, lapses:0});
+                VF.go('home');
+            }''')
+            review = page.get_by_role('button', name='復習を始める')
+            expect(review).to_be_enabled()
+            assert review.evaluate(colors) == primary_colors
+            review.click()
+            page.wait_for_function("VF.STATE.route === 'session' && !!VF.STATE.session.current")
+            assert page.evaluate('Store.getLogs().length') == 1
             assert not errors, errors
         except Exception:
             if args.failure_screenshot:

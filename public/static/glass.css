@@ -168,11 +168,11 @@ html:is(.dark,.light) .vt-today .vf-cta { min-height:56px; }
   content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
   z-index:-1; background:linear-gradient(166deg,#ffffff36,transparent 38%,transparent 80%,#ffffff15);
 }
-:is(.vf-btn-secondary,.vf-fc-tool,.vf-etym-chip,#home-btn,.vf-tab,.vb-seg-btn,.vf-grade-btn,.opt,button[data-group]:not([data-group=all]),button[data-fc-sec]) {
+:is(.vf-btn-secondary,.vf-fc-tool,.vf-etym-chip,#home-btn,.vf-tab,.vb-seg-btn,.vf-grade-btn,.opt,button[data-group]:not([data-group=all],.vf-cta),button[data-fc-sec]) {
   box-shadow:var(--vf-glass-inset); border-color:var(--vf-glass-line);
 }
 /* #fc-next uses the primary foreground and needs the same opaque fill. */
-html:is(.light,.dark) :is(.vf-btn-secondary:not(:disabled,#fc-next),#home-btn,.vf-tab:not([aria-pressed=true]),button[data-group]:not([data-group=all]),button[data-fc-sec]:not([data-fc-sec=all])) {
+html:is(.light,.dark) :is(.vf-btn-secondary:not(:disabled,#fc-next),#home-btn,.vf-tab:not([aria-pressed=true]),button[data-group]:not([data-group=all],.vf-cta),button[data-fc-sec]:not([data-fc-sec=all])) {
   background:var(--vf-glass-soft) !important;
 }
 html:is(.dark,.light) .opt.is-correct { background:var(--accent-quench-soft) !important; border-color:var(--accent-quench-border) !important; }

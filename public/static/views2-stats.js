@@ -125,18 +125,15 @@
     const fmtDur = (window.VFStudyTime && window.VFStudyTime.fmtDur) || (ms => Math.round(ms / 60000) + '分');
     const studyDays = days.map(d => ({ label: d.label, ms: ((hist[d.key] || {}).studyMs) || 0 }));
     const studyMax = Math.max(60000, ...studyDays.map(d => d.ms));
-    // 見出し・数字・日付・アイコンは Bundle無印(forge-ui.js)と同じ見た目。このファイル内に持つ
     const paths = {
-      flame: '<path d="M13 2c1 5-3 5-2 9 2-1 3-3 3-5 5 4 8 11 2 15-1 1-3 1-4 1-5 0-8-4-7-8 0-3 2-5 4-7-1 3 0 4 1 5C9 7 13 6 13 2Z"/>',
       repeat: '<path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/>'
     };
     const ui = {
       icon: (id, size) => '<svg class="vs-icon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths[id] + '</svg>',
       num: v => Number(v).toLocaleString('ja-JP'),
       date: () => new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' }).format(new Date()),
-      subhead: (title, hint) => '<header class="vs-section-head"><button type="button" class="vs-brand" data-nav="home" aria-label="VocaForgeのホームへ">' +
-        '<svg class="vs-mark" width="35" height="35" viewBox="0 0 38 38" fill="none" aria-hidden="true"><path d="M2 8h8l8 13-4 7Z" fill="currentColor"/><path d="m12 4 9 15 9-15h7L20 33h-6l4-7L5 4Z" fill="currentColor"/><path d="m28 23 6-10h3l-6 10z" fill="var(--vf-heat)"/></svg>' +
-        '<span class="vs-wordmark">VocaForge</span></button><div class="vs-section-hline"><h1>' + title + '</h1>' + (hint || '') + '</div></header>'
+      subhead: (title, hint) => '<header class="vs-section-head"><button type="button" class="vs-brand vf-brand-mark text-2xl" data-nav="home" aria-label="VocaForgeのホームへ">' +
+        VF.brandLogo + '</button><div class="vs-section-hline"><h1>' + title + '</h1>' + (hint || '') + '</div></header>'
     };
     const studyToday = studyDays[studyDays.length - 1].ms;
     const studyWeek = studyDays.slice(-7).reduce((a, d) => a + d.ms, 0);
@@ -178,7 +175,7 @@
         '</div>' +
       '</section>';
     return '<div class="vf-page vs-stats">'+ui.subhead('学習統計','<span>'+ui.date()+'</span>')+
-      '<section class="vs-stat-summary" aria-label="学習の概要"><div class="vs-streak-reading"><span>'+ui.icon('flame',23)+'連続学習</span><b>'+ui.num(st.streak)+'<small>日</small></b></div><dl><div><dt>直近の保持率</dt><dd>'+(st.retention==null?'—':st.retention+'<small>%</small>')+'</dd><span>直近200回の復習</span></div><div><dt>総復習回数</dt><dd>'+ui.num(st.totalReviews)+'<small>回</small></dd></div></dl></section>'+
+      '<section class="vs-stat-summary" aria-label="学習の概要"><div class="vs-streak-reading"><span>'+VF.streakFlame+'連続学習</span><b>'+ui.num(st.streak)+'<small>日</small></b></div><dl><div><dt>直近の保持率</dt><dd>'+(st.retention==null?'—':st.retention+'<small>%</small>')+'</dd><span>直近200回の復習</span></div><div><dt>総復習回数</dt><dd>'+ui.num(st.totalReviews)+'<small>回</small></dd></div></dl></section>'+
       '<div class="vs-charts">'+chart('学習量',days.map(d=>d.n),max,v=>v+'件','今日 <strong>'+ui.num(days[13].n)+'</strong> 件')+
       chart('勉強時間',studyDays.map(d=>d.ms),studyMax,fmtDur,'今日 <strong>'+fmtDur(studyToday)+'</strong><span>直近7日 '+fmtDur(studyWeek)+'</span>')+'</div>'+
       '<p class="vs-stats-note">勉強時間はカードを解く・めくる間だけを数えます。30秒操作がないと止まります。</p>'+
