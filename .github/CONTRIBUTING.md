@@ -25,7 +25,7 @@ VocaForge に興味を持ってくれて、ありがとうございます。一�
 ## まずは Issue から
 
 - **語源データの修正案:** [Issue のテンプレート](https://github.com/skyvesmir/vocaforge/issues/new?template=etymology-fix.md)から送ってください。対象のカードID（例: `Root-007`）、現在の内容、提案する内容、根拠（任意）を書いてもらえると助かります。
-- **バグ:** 再現手順、使っているブラウザと OS、画面の様子（できればスクリーンショット）を書いてください。
+- [不具合報告](https://github.com/skyvesmir/vocaforge/issues/new?template=bug.md)には再現手順と環境を書き、認証情報・個人の記録は含めないでください。脆弱性は[非公開で報告](SECURITY.md)してください。
 - **大きな変更（機能の追加など）:** 先に Issue で相談してください。方向が合わないと、せっかくの作業が無駄になってしまうためです。
 
 ## プルリクエストの出し方
@@ -37,15 +37,22 @@ VocaForge に興味を持ってくれて、ありがとうございます。一�
 
 ### ローカルで動かす
 
-Node.js 20.3 以上が必要です。
+Node.js 24 と npm を使います。専用のブラウザプロファイルで、架空の学習記録を使ってください。
 
-```bash
-npm install
-npm run dev      # 開発サーバー: http://localhost:5173
-npm run build    # 本番ビルド（dist/ に出力）
+```sh
+npm ci --no-audit --no-fund
+npm run dev
 ```
 
-このリポジトリには、自動テストは含まれていません。変更したら、画面を実際に動かして確認し、確認した内容をプルリクエストに書いてください。
+画面を確認して開発サーバーを終了し、コード変更時は次を実行します。
+
+```sh
+npm run build
+TZ=Asia/Tokyo npm test
+node scripts/test-schema.mjs
+```
+
+変更箇所に応じた追加試験は[開発ガイド](../docs/README.md)を参照してください。PRには実行結果と未確認の範囲を記載してください。
 
 ## 語源データを直すときのルール
 
@@ -72,5 +79,5 @@ Thanks for your interest! Contributions are welcome in three areas: (1) fixes an
 - Please open an issue first (use the etymology-fix template for data corrections), and keep each pull request to a single topic.
 - Pull requests that change the vocabulary or phrase datasets (other files under `public/static/data/`, and `vocab_work/`) are not accepted. They are included for the author's personal study and are not licensed for reuse.
 - When editing etymology data: do not change card IDs, follow the existing format, write in your own words (do not copy text from dictionaries, textbooks, or websites), and make sure the JSON stays valid.
-- Setup: Node.js 20.3+, `npm install`, `npm run dev` (http://localhost:5173), `npm run build`. There are no automated tests yet; please verify your change by hand and describe what you checked in the pull request.
+- Use Node.js 24, `npm ci` and `npm run dev`. Run `npm run build`, `TZ=Asia/Tokyo npm test` and `node scripts/test-schema.mjs` for code changes. See the [developer guide](../docs/README.md) for additional checks.
 - By contributing, you agree that your contribution is provided under the repository's MIT license (which covers the source code and `etymology.json`).

@@ -1,3 +1,5 @@
+> 過去の更新記録です。現行の [リンク生成規則](../scripts/etym/RULES.md) と [収録数](../README.md) を参照してください。
+
 # 語源データ v2 更新レポート
 
 `etymology_dataset_v2.xlsx` を取り込み、`etymology.json` / `etym_links.json` / `meta.json` を
