@@ -52,7 +52,15 @@ npm run trial:cloud
 
 ## クラウド構成と運用前の確認
 
-公開版は GitHub の main と独立して配信します。通常のプレビューやテスター版の成功だけでは本番認証を確認できません。公開先の Pages では互換性日付 `2025-05-01` と `nodejs_compat`、`fetch_redirect_error` を使用します。後者は認証・同期の `redirect: 'error'` に必要です。ローカル用の `wrangler.jsonc` をそのまま本番設定に転用しないでください。変更の検証では Google から戻った後のセッション確立と初回同期まで確認します。
+公開版は Cloudflare Pages の Git 連携で main の更新を配信します。ほかのブランチはプレビュー専用です。通常のプレビューやテスター版の成功だけでは本番認証を確認できません。公開先の Pages では互換性日付 `2025-05-01` と `nodejs_compat`、`fetch_redirect_error` を使用します。後者は認証・同期の `redirect: 'error'` に必要です。ローカル用の `wrangler.local.jsonc` をそのまま本番設定に転用しないでください。変更の検証では Google から戻った後のセッション確立と初回同期まで確認します。
+
+Pages の出力先は `dist`。プロジェクト側のビルドコマンドは次のとおりです。
+
+```sh
+if [ "$CF_PAGES_BRANCH" = main ]; then npm run build:cloud && npm run test:cloud && mv dist dist-local && mv cloud-build/pages dist; else npm run build; fi
+```
+
+main ではクラウド用のビルドと試験が通った場合に限り、公開ディレクトリを差し替えます。GitHub Actions は並行実行です。Supabase の関数・DB・認証設定は自動更新しません。互換性を破る変更はマージ前に別途移行してください。障害時は自動配信を止め、直前の正常なクラウド版へ Pages でロールバックします。
 
 ビルド成果は Pages と Supabase を別ディレクトリに隔離する。Pages には pages の中身だけを渡す想定。静的配信と /astra/* の窓口を分ける。環境値は配布物に入れない。ローカルの tester は別オリジンで運用し、同期経路を含めない。
 
