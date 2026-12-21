@@ -7,7 +7,7 @@
     "build:tester": "npm run build:assets && node scripts/build-tester.mjs && node server/release.mjs",
     "build:assets": "node scripts/build-assets.mjs && tailwindcss --output public/static/vendor/tailwind.css --minify",
     "preview": "node server/astra-gateway.mjs serve",
-    "cf-typegen": "wrangler types --env-interface CloudflareBindings",
+    "cf-typegen": "wrangler types --config wrangler.local.jsonc --env-interface CloudflareBindings",
     "test": "node scripts/test-quiz-multiword.mjs && node scripts/test-study-timer.mjs && node scripts/test-browse.mjs && node scripts/test-fsrs-characterization.mjs && node scripts/test-persistence.mjs && node scripts/test-projection.mjs",
     "build:cloud": "npm run build && node scripts/build-offline.mjs && node scripts/build-cloud.mjs",
     "test:cloud": "node scripts/build-cloud-reducer.mjs --check && node --test scripts/test-cloud-auth.mjs scripts/test-cloud-import.mjs scripts/test-cloud-reducer.mjs scripts/test-cloud-package.mjs",
