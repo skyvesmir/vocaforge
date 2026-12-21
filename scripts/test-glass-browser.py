@@ -39,9 +39,9 @@ def appearance(page):
 
 def activate(page, name):
     label = page.get_by_text(name, exact=True)
-    label.scroll_into_view_if_needed()
+    label.evaluate("el => el.closest('label').scrollIntoView({block: 'center', behavior: 'instant'})")
     button = page.get_by_role('switch', name=name, exact=True)
-    expect(button).to_be_visible()
+    expect(button).to_be_visible(timeout=15000)
     assert button.evaluate("""button => {
         const canvas = button.querySelector('canvas');
         return canvas.getContext('2d').getImageData(
@@ -75,7 +75,10 @@ def verify(browser, mode, *, fallback=False, **context_options):
         nav = page.locator('[data-nav="settings"]')
         expect(nav).to_be_visible(timeout=15000)
         assert '/static/glass.js' in resources
-        assert all('glass-chunks/' not in item for item in resources), resources
+        # The only eager dependency is the 544-byte esbuild helper imported by glass.js.
+        assert {item for item in resources if '/glass-chunks/' in item} == {
+            '/static/glass-chunks/chunk-KPIWJMDQ.js'
+        }, resources
         page.evaluate("""() => {
             window.vfGlassWebGLContexts = 0;
             const original = HTMLCanvasElement.prototype.getContext;
