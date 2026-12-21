@@ -33,20 +33,26 @@
       el.onchange = () => {
         if (!window.__applyRunes) return;
         window.__applyRunes(el.checked, window.__runesState().variant);
-        render(); // 種類の選択欄を出し入れする
+        // Do not replace an active switch (or its WebGL context) while it has focus.
+        const options = document.querySelector('[data-runes-options]');
+        if (options) options.hidden = !el.checked;
       };
     });
     document.querySelectorAll('[data-runes-variant]').forEach(el => {
       el.onchange = () => {
         if (window.__applyRunes) window.__applyRunes(true, el.value);
-        render();
       };
     });
     // カロのヒント（端末ごと。同期しない）
     document.querySelectorAll('[data-karo-toggle]').forEach(el => {
       el.onchange = () => {
-        if (window.VFKaro) window.VFKaro.setEnabled(el.checked);
-        render(); // 設定画面のカロを出し入れする
+        if (!window.VFKaro) return;
+        window.VFKaro.setEnabled(el.checked);
+        const guide = document.querySelector('[data-settings-guide]');
+        if (guide) {
+          guide.innerHTML = window.VFKaro.html('settings');
+          window.VFKaro.bind(guide);
+        }
       };
     });
     // 画面キーボードの寸法（端末ごと。同期しない）。変えたら試し打ちだけ作り直す
@@ -127,8 +133,11 @@
             Store.setSettings({ formats: s.formats });
           } else {
             Store.setSettings({ [key]: el.checked });
-            // 復習上限のON/OFFは、スライダーの出し入れのため再描画する
-            if (key === 'reviewCapEnabled') render();
+            // Keep the original control and keyboard focus when revealing the slider.
+            if (key === 'reviewCapEnabled') {
+              const limit = document.querySelector('[data-review-limit]');
+              if (limit) limit.hidden = !el.checked;
+            }
           }
         };
       } else if (el.type === 'range') {
@@ -190,99 +199,7 @@
     bindAccount(); // ---- ログイン / ログアウト ---- は app-account.js へ切り出し
 
 
-    const rb = document.getElementById('reset-btn');
-    if (rb) rb.onclick = () => {
-      if (confirm('すべての学習進捗・統計を削除します。元に戻せません。よろしいですか？')) {
-        Store.reset(); go('home');
-      }
-    };
-
-    // ---- エクスポート ----
-    const eb = document.getElementById('export-btn');
-    if (eb) eb.onclick = () => {
-      const payload = JSON.stringify(Store.exportData(), null, 2);
-      const blob = new Blob([payload], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      const d = new Date();
-      const stamp = d.getFullYear() + ('0'+(d.getMonth()+1)).slice(-2) + ('0'+d.getDate()).slice(-2) +
-        '-' + ('0'+d.getHours()).slice(-2) + ('0'+d.getMinutes()).slice(-2);
-      a.href = url;
-      a.download = 'vocaforge-backup-' + stamp + '.json';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    };
-
-    // ---- インポート ----
-    const ib = document.getElementById('import-btn');
-    const ifile = document.getElementById('import-file');
-    if (ib && ifile) {
-      ib.onclick = () => ifile.click();
-      ifile.onchange = () => {
-        const file = ifile.files && ifile.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => {
-          let obj;
-          try { obj = JSON.parse(reader.result); }
-          catch (e) { alert('JSONとして読み込めませんでした'); ifile.value = ''; return; }
-          const merge = confirm(
-            'インポート方法を選んでください。\n\n' +
-            '［OK］ 統合：現在のデータに取り込み分を足し合わせる\n' +
-            '［キャンセル］ 置換：現在のデータを消して取り込み分で置き換える'
-          );
-          // 「置換」は取り返しがつかないので、実行前に2段階で確認する
-          if (!merge) {
-            const ok1 = confirm(
-              '【確認 1/2】「置換」を選びました。\n\n' +
-              '今のデータは全て消えます。\n' +
-              '　・カードの記憶状態（学習の進み具合）\n' +
-              '　・復習ログ\n' +
-              '　・日次記録（ミッション・ゲームの記録を含む）\n' +
-              '　・設定\n' +
-              'これらがファイルの内容に置き換わり、元に戻せません。\n\n' +
-              '続けますか？（合体させたい場合はキャンセルして「統合」を選び直してください）'
-            );
-            if (!ok1) { alert('インポートを中止しました'); ifile.value = ''; return; }
-            const ok2 = confirm(
-              '【確認 2/2】本当に今のデータを全て消して置き換えますか？\n\n' +
-              '・元に戻すには、事前にエクスポートしたファイルが必要です\n' +
-              '・サーバーに新しい記録が残っているカードは、次のログイン時に\n' +
-              '　サーバー側の新しい内容が戻ってくることがあります\n' +
-              '　（新しい方を残す仕組みのため）\n\n' +
-              'この操作を実行する場合は［OK］を押してください。'
-            );
-            if (!ok2) { alert('インポートを中止しました'); ifile.value = ''; return; }
-          }
-          const res = Store.importData(obj, merge ? 'merge' : 'replace');
-          if (res.ok) {
-            // 取り込んだ内容をサーバーへ反映する（行単位同期の送信待ちの箱に入れる）。
-            // 旧方式の丸ごと送信は止めているので、この投入が無いとサーバーに届かない。
-            let q = null;
-            if (window.VFOutbox && window.VFOutbox.enqueueAllLocal) {
-              try {
-                q = window.VFOutbox.enqueueAllLocal();
-                if (window.VFOutbox.flush) window.VFOutbox.flush();
-              } catch (e) { /* 反映の準備に失敗してもインポート自体は成功扱い */ }
-            }
-            alert('インポートが完了しました' +
-              (q ? '\n\nサーバーへ反映：カード ' + q.cards + ' 件 / 日次 ' + q.daily + ' 日分' +
-                   (q.logs ? ' / ログ ' + q.logs + ' 件' : '') +
-                   (q.logsSkipped ? '\n※復習ログ ' + q.logsSkipped + ' 件は件数が多いため送信対象外です' : '') +
-                   '\n（順次送信します。オフラインの場合は次にオンラインになったときに送られます）'
-                 : ''));
-            go('home');
-          }
-          else { alert('インポート失敗: ' + res.error); }
-          ifile.value = '';
-        };
-        reader.onerror = () => { alert('ファイルの読み込みに失敗しました'); ifile.value = ''; };
-        reader.readAsText(file);
-      };
-    }
+    VFRecovery.bind();
   }
-
   ns.bindSettings = bindSettings;
 })();

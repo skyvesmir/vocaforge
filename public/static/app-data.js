@@ -75,12 +75,12 @@
     return useFullWords() ? (m.words_full_sections || 53) : (m.word_sections || 19);
   }
   // 全部バージョンの遅延ロード（5MBのため必要時のみ）
-  async function loadFullWords() {
+  async function loadFullWords({ migrate = true } = {}) {
     if (DATA.wordsFull) return true;
     try {
       const r = await fetch('/static/data/words_full.json');
       DATA.wordsFull = await r.json();
-      migrateSharedIds();
+      if (migrate) migrateSharedIds();
       return true;
     } catch (e) { return false; }
   }

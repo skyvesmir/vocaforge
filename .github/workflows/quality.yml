@@ -1,48 +1,63 @@
 name: VocaForge quality checks
-
 on:
   pull_request:
   push:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: vocaforge-quality-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       TZ: Asia/Tokyo
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
-      - run: npm ci
-      - run: node scripts/test-quiz-multiword.mjs
-      - run: node scripts/test-study-timer.mjs
-      - run: node scripts/test-browse.mjs
-      - run: node scripts/test-fsrs-characterization.mjs
-      - run: node scripts/test-persistence.mjs
-      - run: npm run build
-      - run: npm run build:tester
-      - name: Run isolated browser regressions
-        env:
-          CHROMIUM_BIN: google-chrome
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          npm ci --no-audit --no-fund
+          npm --prefix glass ci --no-audit --no-fund
+          python -m pip install playwright==1.62.0
+          echo "CHROMIUM_BIN=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          echo "PG_BIN=$(pg_config --bindir)" >> "$GITHUB_ENV"
+      - name: Check generated assets and learning parity
         run: |
-          "$CHROMIUM_BIN" --version
-          node node_modules/vite/bin/vite.js --mode tester --host 127.0.0.1 --port 3000 --strictPort > "$RUNNER_TEMP/vocaforge-vite.log" 2>&1 &
+          npm --prefix glass run build
+          git diff --exit-code -- public/static/glass.js public/static/glass.css public/static/glass-LICENSE.txt public/static/glass-chunks
+          (cd glass/vendor && sha256sum -c ../upstream.sha256)
+          npm test
+          node scripts/test-schema.mjs
+          node scripts/test-parity.mjs
+      - name: Assemble cloud packages and test a private socket-only database
+        run: |
+          npm run build:cloud
+          npm run test:cloud
+          npm run test:postgres
+          python scripts/test-cloud-vault.py
+          python scripts/test-cloud-offline.py dist --chromium "$CHROMIUM_BIN"
+          python scripts/test-astra-browser.py
+      - name: Check the isolated tester
+        run: |
+          npm run build:tester
+          node server/astra-gateway.mjs serve --dist dist --port 3000 > "$RUNNER_TEMP/vf.log" 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          if ! curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/ > /dev/null; then
-            cat "$RUNNER_TEMP/vocaforge-vite.log"
-            exit 1
-          fi
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/ >/dev/null
           node scripts/test-modal-browser.mjs http://127.0.0.1:3000/
+          python scripts/test-glass-paths.py --chromium "$CHROMIUM_BIN" --url http://127.0.0.1:3000/ --width 320 --theme light
+          python scripts/test-glass-browser.py --chromium "$CHROMIUM_BIN" --url http://127.0.0.1:3000/
+          python scripts/test-quiz-meanings.py --chromium "$CHROMIUM_BIN" --port 3000
+          python scripts/test-glass-motion.py --chromium "$CHROMIUM_BIN" --url http://127.0.0.1:3000/ --width 320 --theme light

@@ -1,49 +1,33 @@
-/* アカウント操作（app.js の bindSettings 内から切り出し／内容は無変更）
- * - ログイン
- * - ログアウト（未送信分のクラウド保存に失敗したら中止する）
- */
 (function () {
   'use strict';
-  const ns = (window.__VFApp = window.__VFApp || {});
-
-  function bindAccount() {
-    // ---- ログイン / ログアウト ----
-    const loginBtn = document.getElementById('login-btn');
-    if (loginBtn && window.VFAuth) loginBtn.onclick = async () => {
-      loginBtn.disabled = true;
-      const res = await window.VFAuth.login();
-      loginBtn.disabled = false;
-      if (!res.ok && res.error !== 'auth/popup-closed-by-user' && res.error !== 'auth/cancelled-popup-request') {
-        alert('ログインに失敗しました: ' + res.error);
-      }
+  window.__VFApp.bindAccount = function () {
+    const offline = document.getElementById('offline-device');
+    if (offline) offline.onchange = async () => {
+      offline.disabled = true;
+      try { await VFAuth.trustDevice(offline.checked); }
+      catch { alert('端末の登録にはオンラインでの本人確認が必要です。'); }
+      finally { offline.checked = VFAuth.trustedDevice; offline.disabled = false; }
     };
-    const logoutBtn = document.getElementById('logout-btn');
-    if (logoutBtn && window.VFAuth) logoutBtn.onclick = async () => {
-      // 何が起きるかを明示してから確認する
-      const okToLogout = confirm(
-        'ログアウトすると、この端末に保存されている学習データは削除されます。\n' +
-        '（クラウドには保存済みなので、再ログインすれば戻ります）\n\n' +
-        'ログアウトしますか？');
-      if (!okToLogout) return;
-
-      logoutBtn.disabled = true;
-      // ログアウト後は Store.reset() でローカルデータが消えるため、
-      // 先に未同期分をクラウドへ確実に保存する。
-      // 保存に失敗した場合はログアウトを中止する（押し切る選択肢は用意しない）。
-      if (window.VFSync && window.VFSync.flushBeforeLogout) {
-        const r = await window.VFSync.flushBeforeLogout();
-        if (!r.ok && !r.skipped) {
-          alert(
-            '未送信の学習データがあるためログアウトできません。\n' +
-            '通信状態を確認してもう一度お試しください。');
-          logoutBtn.disabled = false;
-          return;
-        }
-      }
-      await window.VFAuth.logout();
-      logoutBtn.disabled = false;
+    const resolve = document.getElementById('resolve-btn');
+    if (resolve) resolve.onclick = async () => {
+      if (!confirm('未送信の記録を含む現状を端末に1世代退避して同期先に切り替えます。以前の控えは上書きされます。続けますか？')) return;
+      try { await VFSync.useServer(); }
+      catch { alert('同期先を確認できませんでした。再読み込みしてください。'); }
     };
-  }
-
-  ns.bindAccount = bindAccount;
+    document.querySelectorAll('#login-btn,[data-fixture],#logout-btn,#sync-btn').forEach(button => {
+      button.onclick = async () => {
+        if (button.id === 'logout-btn' && !confirm('未送信分を同期してログアウトします。端末の記録は本人用の領域に残ります。続けますか？')) return;
+        button.disabled = true;
+        try {
+          if (button.id === 'logout-btn') await VFAuth.logout();
+          else if (button.id === 'sync-btn') {
+            if ((await VFSync.flush()).ok) location.reload();
+            else alert('端末に保留中です。別の端末からの更新がある場合は再読み込みしてください。');
+          } else await VFAuth.login(button.dataset.fixture);
+        } catch {
+          alert('通信を完了できませんでした。端末の学習記録は削除していません。');
+        } finally { button.disabled = false; }
+      };
+    });
+  };
 })();

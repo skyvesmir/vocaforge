@@ -41,3 +41,12 @@ __pycache__/
 
 # Local agent working state (never commit)
 /.agent-state/
+
+# Generated styles, fonts and notices
+/public/static/vendor/
+
+# Generated cloud staging output
+/cloud-build/
+
+# Supabase CLI local metadata
+supabase/.temp/

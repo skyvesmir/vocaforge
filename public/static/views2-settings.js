@@ -9,6 +9,8 @@
     if (!sync) return '';
     let icon, text, cls;
     switch (sync.status) {
+      case 'offline':
+        icon = 'fa-cloud'; text = 'オフライン学習中です。接続後に同じアカウントで同期します。'; cls = 'text-slate-300'; break;
       case 'syncing':
         icon = 'fa-cloud-arrow-up fa-fade'; text = 'クラウドと同期中…'; cls = 'text-sky-300'; break;
       case 'saved':
@@ -24,17 +26,20 @@
       '<i class="fas ' + icon + '" aria-hidden="true"></i><span>' + esc(text) + '</span></div>';
   }
 
+  window.vfSyncStatus = syncStatusHtml;
   const SEC_KEY = 'vocaforge:settingsOpen';
   function secState() {
-    try { return JSON.parse(localStorage.getItem(SEC_KEY)) || {}; } catch (e) { return {}; }
+    try { return JSON.parse(window.__vfPrefs.getItem(SEC_KEY)) || {}; } catch (e) { return {}; }
   }
   window.__setSettingsOpen = function (id, open) {
     const st = secState(); st[id] = !!open;
-    try { localStorage.setItem(SEC_KEY, JSON.stringify(st)); } catch (e) {}
+    try { window.__vfPrefs.setItem(SEC_KEY, JSON.stringify(st)); } catch (e) {}
   };
 
   window.renderSettings = function () {
     const s = Store.getSettings();
+    const volumeWarning = VFVault.nearLimit()
+      ? '<p role="status" class="text-sm mb-3">学習記録が24 MiBを超えました。一括復元には容量上限があります。定期的にバックアップを保存してください。</p>' : '';
     const openMap = secState();
 
     const sec = (id, title, meta, body, defOpen) => !body ? '' :
@@ -71,7 +76,13 @@
             '<div class="text-xs text-slate-400 truncate">' + esc(user.email || '') + '</div></div>' +
             '<i class="fas fa-circle-check text-emerald-400 ml-auto" aria-hidden="true"></i>' +
           '</div>' +
-          syncStatusHtml() +
+          '<div id="sync-status">' + syncStatusHtml() + '</div>' +
+          (auth.shared ? '<label class="flex items-center gap-3 py-3 text-sm"><input id="offline-device" type="checkbox" ' +
+            (auth.trustedDevice ? 'checked' : '') + '>この個人端末でオフライン起動を許可</label>' +
+            '<p class="text-xs text-slate-400 mb-3">端末を使える人が学習記録を開けます。共有端末では許可しないでください。ログアウトすると解除されます。</p>' : '') +
+          (VFSync.conflict ? '<p class="text-sm mb-2">別の端末と競合しています。未送信分のバックアップを保存してください。</p>' +
+            '<button id="resolve-btn" type="button" class="vf-btn-secondary w-full text-sm mb-2">端末の控えを残して同期先の記録を使う</button>' : '') +
+          '<button id="sync-btn"  type="button" class="vf-btn-secondary w-full text-sm mb-2">同期して再読み込み</button>' +
           '<button type="button" id="logout-btn" class="vf-btn-secondary w-full text-sm">' +
             '<i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>ログアウト</span></button>' +
         '</div>';
@@ -82,6 +93,9 @@
           ((window.VF_CONFIG && window.VF_CONFIG.TESTER) ? 'テスター版' : 'ローカル保存モード') + '</div>' +
           '<p class="text-xs text-slate-400 leading-relaxed">ログインとクラウド同期はありません。学習データはこの端末のブラウザに保存されます。</p>' +
         '</div>';
+    } else if (auth?.fixture) {
+      accountHtml = '<div class="pt-2"><p class="text-sm mb-2">ローカル試験専用アカウント</p>' +
+        ['alice', 'bob'].map(uid => '<button data-fixture="' + uid + '" class="vf-btn-secondary w-full mb-2">' + uid + '</button>').join('') + '</div>';
     } else {
       accountHtml =
         '<div class="pt-2">' +
@@ -118,18 +132,24 @@
       ['musical', '音楽文字（J・Q・W・Xはラテン文字）'],
       ['latin', 'ラテン文字']
     ];
+    const glassQualityHtml =
+      '<div class="vf-quality border-b border-slate-800">' +
+        '<label for="vf-glass-quality" class="text-sm font-medium">ガラス効果</label>' +
+        '<select id="vf-glass-quality" aria-describedby="vf-glass-help" class="rounded-xl text-sm">' +
+          '<option value="auto">自動</option><option value="full">立体</option><option value="light">軽量</option>' +
+        '</select>' +
+        '<p id="vf-glass-help" class="text-xs text-slate-400 leading-relaxed">自動では端末に合わせて描画します。動作が重いときは軽量を選んでください。</p>' +
+      '</div>';
     const runesHtml =
       '<div class="border-b border-slate-800">' +
         '<label class="flex items-center justify-between gap-3 py-3 cursor-pointer min-h-[48px]">' +
           '<span class="min-w-0 flex-1"><span class="text-sm font-medium block">魔女文字</span>' +
           '<span class="block text-xs text-slate-400 mt-0.5 leading-relaxed">英字を魔女文字で表示します（見た目のみ・出題や採点は不変）</span></span>' +
           '<input type="checkbox" data-runes-toggle ' + (runes.on ? 'checked' : '') + ' class="w-11 h-6 appearance-none rounded-full bg-slate-700 relative transition cursor-pointer toggle"></label>' +
-        (runes.on
-          ? '<div class="pb-3"><label class="block text-xs text-slate-400 mb-1.5" for="runes-variant">魔女文字の種類</label>' +
+        '<div data-runes-options class="pb-3"' + (runes.on ? '' : ' hidden') + '><label class="block text-xs text-slate-400 mb-1.5" for="runes-variant">魔女文字の種類</label>' +
             '<select id="runes-variant" data-runes-variant class="w-full min-h-[44px] bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-200">' +
             RUNE_OPTIONS.map(o => '<option value="' + o[0] + '"' + (runes.variant === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
-            '</select></div>'
-          : '') +
+        '</select></div>' +
       '</div>';
 
     // ---- ヒント ----
@@ -199,11 +219,9 @@
                 '<div class="text-xs text-slate-400 mt-1">燃え尽きを防ぎ、毎日続けられるペースに保ちます。</div></div>' +
               toggle('reviewCapEnabled', '1日の復習上限を使う', s.reviewCapEnabled !== false,
                 'OFFにすると期限カードをすべて出題します（長期休止後は大量に出ます）') +
-              (s.reviewCapEnabled !== false
-                ? '<div class="py-3"><div class="flex justify-between text-sm font-medium mb-2"><span>1日の復習上限</span><span class="vf-ember font-bold vf-num" id="rp-val">' + esc(s.reviewPerDay || 200) + '</span></div>' +
+              '<div data-review-limit class="py-3"' + (s.reviewCapEnabled !== false ? '' : ' hidden') + '><div class="flex justify-between text-sm font-medium mb-2"><span>1日の復習上限</span><span class="vf-ember font-bold vf-num" id="rp-val">' + esc(s.reviewPerDay || 200) + '</span></div>' +
                   '<input type="range" aria-label="1日の復習上限" min="50" max="500" step="10" value="' + esc(s.reviewPerDay || 200) + '" data-set="reviewPerDay" class="w-full">' +
-                  '<div class="text-xs text-slate-400 mt-1">上限を超えた期限カードは明日以降に繰り越されます。</div></div>'
-                : '') +
+                  '<div class="text-xs text-slate-400 mt-1">上限を超えた期限カードは明日以降に繰り越されます。</div></div>' +
               '<div class="py-3"><div class="flex justify-between text-sm font-medium mb-2"><span>セクション学習の新規カード数</span><span class="vf-ember font-bold vf-num" id="snl-val">' + esc(s.sectionNewLimit || 50) + '</span></div>' +
                 '<input type="range" aria-label="セクション学習の新規カード数" min="10" max="100" step="5" value="' + esc(s.sectionNewLimit || 50) + '" data-set="sectionNewLimit" class="w-full">' +
                 '<div class="text-xs text-slate-400 mt-1">セクション指定時の1回あたりの新規上限です。</div></div>' +
@@ -262,7 +280,7 @@
 
         '<div>' +
           '<h2 class="vf-set-group-title mt-1">表示と入力インターフェース</h2>' +
-          sec('appearance', '外観・案内役', themeLabels[themeMode] || '自動', themeHtml + runesHtml + karoHtml, true) +
+          sec('appearance', '外観・案内役', themeLabels[themeMode] || '自動', themeHtml + glassQualityHtml + runesHtml + karoHtml, true) +
           sec('keyboard', '画面キーボードの寸法', '', kbHtml, false) +
 
           '<h2 class="vf-set-group-title">アカウント・最適化・データ管理</h2>' +
@@ -291,14 +309,19 @@
             '</div>';
           })(), false) +
 
-          sec('data', 'データのバックアップ', '',
+          volumeWarning + sec('data', 'データのバックアップ', '',
             '<div class="pt-2">' +
-              '<p class="text-xs text-slate-400 mb-3 leading-relaxed">学習進捗・統計をJSONファイルとして保存・復元できます。</p>' +
+              '<p class="text-xs text-slate-400 mb-3 leading-relaxed">旧版と新版のJSONを自動判別します。所有者の記載がない旧版は、ご自身の記録と確認できる場合のみ取り込んでください。</p>' +
               '<button type="button" id="export-btn" class="vf-btn-secondary w-full text-sm mb-2">' +
                 '<i class="fas fa-file-export text-sky-300" aria-hidden="true"></i><span>学習データをエクスポート</span></button>' +
               '<button type="button" id="import-btn" class="vf-btn-secondary w-full text-sm">' +
                 '<i class="fas fa-file-import text-emerald-300" aria-hidden="true"></i><span>学習データをインポート</span></button>' +
-              '<input type="file" id="import-file" accept="application/json,.json" class="hidden">' +
+              '<button data-recovery="undo" class="vf-btn-secondary w-full text-sm mt-2">復元・リセット前の状態に戻す</button>' +
+              '<details class="mt-4 text-sm"><summary>この端末の旧版から移行</summary>' +
+              '<p class="mt-2">自分専用のブラウザでのみ実行してください。旧版の原本は変更されません。</p>' +
+              '<button data-recovery="legacy" class="vf-btn-secondary w-full text-sm mt-2">未送信分を含む旧記録を統合</button>' +
+              '<button data-recovery="logout" class="vf-btn-secondary w-full text-sm mt-2">旧ログアウト時の控えを統合</button></details>' +
+              '<input type="file"  id="import-file" accept="application/json,.json" class="hidden">' +
             '</div>', false) +
 
           '<div class="mt-4 pt-4 border-t border-slate-800">' +
@@ -310,7 +333,7 @@
         '</div>' +
       '</main>' +
 
-      (window.VFKaro ? window.VFKaro.html('settings') : '') +
+      '<div data-settings-guide>' + (window.VFKaro ? window.VFKaro.html('settings') : '') + '</div>' +
       VF.nav('settings') +
     '</div>';
   };

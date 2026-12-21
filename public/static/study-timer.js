@@ -145,14 +145,10 @@
     lastSaveAt = t;
     return ms;
   }
-  // 今日の分を、クラウド送信待ちの箱へ入れる（ログイン時だけ実際に送られる）
+  // 学習時間も同じ端末トランザクションから同期する。
   function enqueueToday(t) {
     lastSyncAt = t;
-    try {
-      if (global.VFOutbox && global.VFOutbox.enqueueDaily) {
-        global.VFOutbox.enqueueDaily([{ day: Store.todayStr(t), stats: Store.getDaily(t) }]);
-      }
-    } catch (e) {}
+    global.VFSync?.schedule();
   }
 
   let wasStudying = false;

@@ -1,0 +1,72 @@
+/* Deformation and reflected light share timing and inherit both theme palettes. */
+html:is(.light,.dark) {
+  --vf-motion-rim: inset 0 2px 3px var(--vf-glass-high), inset 0 -3px 7px var(--vf-glass-line), var(--vf-glass-depth);
+}
+.vf-glide,.vf-dismiss {
+  display:block; pointer-events:none; box-sizing:border-box;
+  border:1px solid var(--vf-glass-high); border-radius:24px; box-shadow:var(--vf-motion-rim);
+  background:linear-gradient(156deg,var(--vf-glass-soft),transparent 48%,var(--vf-glass-soft)),var(--vf-active-fill);
+}
+.vf-dismiss { position:fixed; z-index:61; background-color:var(--vf-glass-fill); }
+.vf-glide { position:absolute; z-index:0; }
+[data-vf-lite] .vf-glide { box-shadow:var(--vf-glass-inset); }
+[data-vf-glide]:not(nav) { position:relative; isolation:isolate; }
+[data-vf-glide] button { position:relative; z-index:1; }
+html:is(.light,.dark) #app [data-vf-glide] button:is([aria-current=page],[aria-pressed=true]) {
+  background:transparent !important; border-color:transparent !important; box-shadow:none; transition:none;
+}
+[data-vf-glide] button > .vf-optic { visibility:hidden; }
+details[data-vf-fold] { overflow:hidden; box-sizing:border-box; }
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  /* Newer WebKit/Chromium can retain the outgoing content while the native
+     details contracts. Older versions animate its enclosing glass alone. */
+  details[data-vf-fold]:not([open])::details-content {
+    content-visibility:visible;
+  }
+  details[data-vf-fold]:not([open]) > div { pointer-events:none; }
+  .vf-karo-corner .vf-karo-bubble {
+    transform-origin:calc(100% - 25px) 100%;
+    transition:transform .29s cubic-bezier(.19,.96,.25,1.22), opacity .13s, border-radius .27s;
+    transition-behavior:allow-discrete;
+    transition-property:transform,opacity,border-radius,display;
+  }
+  .vf-karo-corner .vf-karo-bubble[hidden] .vf-karo-close { visibility:hidden; }
+  .vf-karo-corner .vf-karo-bubble[hidden] {
+    opacity:0; pointer-events:none; transform:translateY(10px) scale(.31,.12); border-radius:46px;
+    transition-duration:.16s;
+  }
+  @starting-style {
+    .vf-karo-corner .vf-karo-bubble:not([hidden]) {
+      opacity:0; transform:translateY(10px) scale(.31,.12); border-radius:46px;
+    }
+  }
+  /* Keep the target in place. The lens, label and specular edge compress
+     independently so that even a press at the edge can be released there. */
+  #app button:is(.vf-cta,.vf-btn-primary,.vf-btn-secondary,.opt,.vf-grade-btn,.vf-tab,.vb-seg-btn,
+      [data-nav],[data-theme],[data-group],[data-fc-sec],#fc-next,#again-btn,#home-btn,#flash-entry) {
+    position:relative; isolation:isolate;
+    transition:box-shadow .34s cubic-bezier(.24,.9,.25,1.32),border-color .21s,color .15s;
+    &:enabled:is(:active,[data-vf-held]) {
+      transform:none; transition-duration:.075s;
+      box-shadow:inset 0 3px 6px var(--vf-glass-line),inset 0 -2px 2px var(--vf-glass-high);
+    }
+    &::after {
+      content:""; position:absolute; pointer-events:none; inset:0; border-radius:inherit;
+      background:radial-gradient(ellipse at 48% 100%,var(--vf-glass-high),transparent 71%);
+      opacity:0; transform:scale(.65,.46);
+      transition:transform .35s cubic-bezier(.22,1,.36,1.45),opacity .31s;
+    }
+    &:enabled:is(:active,[data-vf-held])::after {
+      opacity:.34; transform:scale(1,.97); transition-duration:.09s;
+    }
+    & > :is(span,i,.vf-optic) {
+      transition:transform .36s cubic-bezier(.18,1,.36,1.6);
+    }
+    &:enabled:is(:active,[data-vf-held]) > :is(span,i,.vf-optic) {
+      transform:translateY(1px) scale(.986,.926); transition-duration:.085s;
+    }
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  html body #app button:active { transform:none; transition:none; }
+}

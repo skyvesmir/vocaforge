@@ -2,19 +2,29 @@
   "name": "vocaforge",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "build:tester": "node scripts/build-tester.mjs",
-    "preview": "wrangler pages dev",
-    "deploy": "npm run build && wrangler pages deploy",
-    "cf-typegen": "wrangler types --env-interface CloudflareBindings"
+    "dev": "npm run build:assets && vite --mode tester --host 127.0.0.1",
+    "build": "npm run build:assets && vite build && node server/release.mjs",
+    "build:tester": "npm run build:assets && node scripts/build-tester.mjs && node server/release.mjs",
+    "build:assets": "node scripts/build-assets.mjs && tailwindcss --output public/static/vendor/tailwind.css --minify",
+    "preview": "node server/astra-gateway.mjs serve",
+    "cf-typegen": "wrangler types --env-interface CloudflareBindings",
+    "test": "node scripts/test-quiz-multiword.mjs && node scripts/test-study-timer.mjs && node scripts/test-browse.mjs && node scripts/test-fsrs-characterization.mjs && node scripts/test-persistence.mjs && node scripts/test-projection.mjs",
+    "build:cloud": "npm run build && node scripts/build-offline.mjs && node scripts/build-cloud.mjs",
+    "test:cloud": "node scripts/build-cloud-reducer.mjs --check && node --test scripts/test-cloud-auth.mjs scripts/test-cloud-import.mjs scripts/test-cloud-reducer.mjs scripts/test-cloud-package.mjs",
+    "test:postgres": "node scripts/local-postgres.mjs --test",
+    "trial:cloud": "node scripts/local-postgres.mjs"
   },
   "dependencies": {
-    "hono": "^4.12.23"
+    "hono": "^4.12.23",
+    "postgres": "3.4.8"
   },
   "devDependencies": {
+    "@fontsource/space-grotesk": "5.3.1",
+    "@fontsource/zen-kaku-gothic-new": "5.3.2",
+    "@fortawesome/fontawesome-free": "6.4.0",
     "@hono/vite-build": "^1.2.0",
     "@hono/vite-dev-server": "^0.25.2",
+    "tailwindcss": "3.4.19",
     "vite": "^6.3.5",
     "wrangler": "^4.4.0"
   },

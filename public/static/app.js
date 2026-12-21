@@ -24,6 +24,8 @@
   async function boot() {
     app.innerHTML = loadingHTML();
     try {
+      await VFSync.init();
+      FSRSOpt.applySaved();
       const [w, p, e, m] = await Promise.all([
         fetch('/static/data/words_target.json').then(r => r.json()),
         fetch('/static/data/phrases_target.json').then(r => r.json()),
@@ -49,19 +51,14 @@
       if (window.__VFSession && window.__VFSession.captureDailyTotals) {
         window.__VFSession.captureDailyTotals(Date.now());
       }
-      // 認証状態が変化したら設定画面を更新
-      if (window.VFAuth) window.VFAuth.onChange(() => {
-        if (STATE.route === 'settings') render();
-      });
-      // クラウド同期ステータスが変化したら設定画面を更新
-      if (window.VFSync) window.VFSync.onChange(() => {
-        if (STATE.route === 'settings') render();
+      await VFVault.settled();
+      // 認証が変わった場合は再起動して別の領域を開く。
+      VFSync.onChange(() => {
+        const label = document.getElementById('sync-status');
+        if (label && window.vfSyncStatus) label.innerHTML = window.vfSyncStatus();
       });
     } catch (err) {
-      const notice = document.createElement('div');
-      notice.className = 'p-8 text-center text-red-400';
-      notice.textContent = 'データ読み込み失敗: ' + err.message;
-      app.replaceChildren(notice);
+      VFVault.stop('学習画面を開けません。' + err.message);
     }
   }
 

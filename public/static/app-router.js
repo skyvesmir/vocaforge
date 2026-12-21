@@ -261,6 +261,7 @@
     function close(reason) {
       if (modalStack[modalStack.length - 1] !== entry) return;
       modalStack.pop();
+      modal.dispatchEvent(new Event('vf-before-dismiss', { bubbles: true }));
       modal.remove();
       background.forEach(el => { el.inert = false; });
       if (opener !== document.body && opener?.isConnected && typeof opener.focus === 'function') {

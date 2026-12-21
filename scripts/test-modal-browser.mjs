@@ -77,7 +77,7 @@ try {
     }
   }
   await send('Network.enable');
-  await send('Network.setBlockedURLs', { urls: ['https://esm.sh/*'] });
+  await send('Network.setBlockedURLs', { urls: ['https://*'] });
   async function load() {
     await send('Page.navigate', { url: url.href });
     await until(() => evaluate('Boolean(window.VF?.DATA.words.length && document.querySelector("[data-nav]"))'), 'app boot');
@@ -114,6 +114,7 @@ try {
     assert(await evaluate('!document.querySelector("#vf-modal") && document.activeElement.id === "answer-more"'));
     const before = await snapshot();
     await key('3', 'Digit3');
+    await until(async () => (await snapshot()).answered > before.answered, 'durable grade');
     const after = await snapshot();
     assert.equal(after.answered, before.answered + 1);
     assert.equal(after.logs, before.logs + 1);
@@ -139,13 +140,18 @@ try {
     await load();
     const result = await evaluate(`(() => {
       const original = JSON.parse(JSON.stringify(Store.exportData()));
+      const getCard = Store.getCard, getSettings = Store.getSettings;
       const marker = '<vf-audit-marker>' + String.fromCharCode(34, 39, 38);
       const id = VF.DATA.words[0].id;
       try {
         const fixture = JSON.parse(JSON.stringify(original));
         fixture.data.cards[id] = {state:'review', stability:2, difficulty:5, lapses:marker};
         fixture.data.settings = {...fixture.data.settings, newPerDay:marker, reviewPerDay:marker, sectionNewLimit:marker, fsrsWeights:[1], fsrsOptimizedReviews:marker};
-        const imported = Store.importData(fixture,'replace').ok;
+        let rejected = false;
+        try { VFSchema.readBackup(fixture,original.owner); } catch { rejected = true; }
+        // Still check escaping in the view independently of the new rejection.
+        Store.getCard = () => fixture.data.cards[id];
+        Store.getSettings = () => ({...getSettings(), ...fixture.data.settings});
         VF.go('browse',{deck:'words'});
         __showCardDetail(id,'words');
         const dialog = document.querySelector('#vf-modal');
@@ -155,10 +161,10 @@ try {
         const attributes = ['newPerDay','reviewPerDay','sectionNewLimit'].every(key =>
           document.querySelector('[data-set="' + key + '"]').getAttribute('value') === marker);
         const optimizer = document.querySelector('button#fsrs-opt-btn').parentElement.textContent.includes(marker);
-        return {imported, detail, settings, attributes, optimizer, noMarkup: !document.querySelector('vf-audit-marker')};
-      } finally { Store.importData(original,'replace'); VF.go('home',{}); }
+        return {rejected, detail, settings, attributes, optimizer, noMarkup: !document.querySelector('vf-audit-marker')};
+      } finally { Store.getCard = getCard; Store.getSettings = getSettings; VF.go('home',{}); }
     })()`);
-    assert.deepEqual(result,{imported:true,detail:true,settings:true,attributes:true,optimizer:true,noMarkup:true});
+    assert.deepEqual(result,{rejected:true,detail:true,settings:true,attributes:true,optimizer:true,noMarkup:true});
   });
 
   async function openStudyReturnDialog() {

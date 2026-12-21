@@ -89,6 +89,39 @@
   }
 
   // ====== 出題描画 ======
+  // 出題・重複判定用の短縮表記とは分け、表示は辞書にある順序・品詞・訳を保つ。
+  // 品詞ラベルが同じ行に続く資料もある。タグとして扱うのは改行だけ。
+  function meaningHtml(meaning, pos) {
+    const text = meaning || '';
+    const prefix = pos && !text.includes('【') ? '【' + pos + '】' : '';
+    const lines = text.split(/<br\s*\/?\s*>|\r?\n|(?=【[^】]+】)/i);
+    const html = lines.map(line =>
+      esc(line).replace(/^(【[^】]+】)/, '<span class="whitespace-nowrap font-bold">$1</span>')
+    ).join('<br>');
+    return '<span class="inline-block max-w-full text-left [overflow-wrap:anywhere]" data-meaning>' +
+      esc(prefix) + html + '</span>';
+  }
+  ns.meaningHtml = meaningHtml;
+
+  // Older rows may store the part of speech separately. Look up only
+  // unlabelled choices in the same pool from which the question was made.
+  function optionMeaning(option, card, session) {
+    const meaning = option.full || option.meaning;
+    const source = option.cardId === card.id ? card :
+      (!meaning?.includes('【') && option.deck !== 'etym'
+        ? session.pool.find(c => c.id === option.cardId && c.deck === option.deck) : null);
+    return meaningHtml(meaning, source?.pos);
+  }
+
+  function meaningPrompt(q, card) {
+    const meaning = q.promptFull || q.prompt;
+    // 長い訳は小さな端末でキーボードと競合するので、行間と文字サイズを調整する。
+    const size = meaning.length > 26
+      ? 'text-base min-[380px]:text-lg sm:text-2xl leading-snug'
+      : 'text-xl min-[360px]:text-2xl sm:text-3xl leading-relaxed text-balance';
+    return '<div class="font-bold ' + size + '">' + meaningHtml(meaning, card.pos) + '</div>';
+  }
+
   function renderQuestion(q, card) {
     const s = VF.STATE.session;
     const progress = Math.round((s.idx / Math.max(1, s.total)) * 100);
@@ -135,7 +168,7 @@
         '<div class="vf-sess-stage text-center">' +
           metaRow +
           '<div class="py-3">' +
-            '<div class="text-2xl sm:text-3xl font-bold leading-relaxed">' + br(q.prompt) + '</div>' +
+            meaningPrompt(q, card) +
             (q.sub ? '<div class="text-xs text-slate-400 mt-2.5"><i class="fas fa-lightbulb mr-1 text-amber-300" aria-hidden="true"></i>' + esc(q.sub) + '</div>' : '') +
           '</div>' +
         '</div>';
@@ -143,11 +176,12 @@
     } else {
       const promptBig = q.format === 'mc-ej'
         ? '<div class="text-3xl sm:text-4xl font-bold vf-word tracking-tight">' + esc(q.prompt) + '</div>'
-        : '<div class="text-2xl font-bold leading-relaxed">' + esc(q.prompt) + '</div>';
+        : meaningPrompt(q, card);
       const opts = q.options.map((o, i) =>
         '<button type="button" data-opt="' + i + '" class="opt bg-slate-900 hover:bg-slate-800 border border-slate-800 font-medium active:scale-[0.99]">' +
           '<span class="vf-opt-key" data-opt-badge>' + 'ABCD'[i] + '</span>' +
-          '<span class="flex-1 min-w-0">' + esc(o.t) + '</span>' +
+          '<span class="flex-1 min-w-0 [overflow-wrap:anywhere]">' +
+            (q.format === 'mc-ej' ? optionMeaning(o, card, s) : esc(o.t)) + '</span>' +
         '</button>').join('');
       stageHtml =
         '<div class="vf-sess-stage text-center">' +
@@ -164,12 +198,12 @@
         '<main id="sess-body" class="vf-sess-main">' +
           stageHtml +
           controlsHtml +
-          '<div id="feedback"></div>' +
+          '<div id="feedback" class="[overflow-wrap:anywhere]"></div>' +
         '</main>' +
         (osk ? keyboardHtml(q.format === 'cloze' ? '空欄の英語を入力…' : '英語を入力…') : '') +
       '</div>';
 
-    if (osk && window.scrollY) window.scrollTo(0, 0);
+    if (window.scrollY) window.scrollTo(0, 0);
     bindQuestion(q, card);
   }
 
@@ -195,7 +229,7 @@
   const KB_RANGE = { h: [36, 64], gap: [2, 10], lift: [0, 120], width: [70, 100] };
   function kbPrefs() {
     let raw = {};
-    try { raw = JSON.parse(localStorage.getItem(KB_PREF_KEY)) || {}; } catch (e) { raw = {}; }
+    try { raw = JSON.parse(window.__vfPrefs.getItem(KB_PREF_KEY)) || {}; } catch (e) { raw = {}; }
     const p = Object.assign({}, KB_DEFAULT);
     Object.keys(KB_RANGE).forEach(k => {
       const n = Number(raw[k]);
@@ -208,7 +242,7 @@
   }
   function setKbPrefs(patch) {
     const p = Object.assign(kbPrefs(), patch || {});
-    try { localStorage.setItem(KB_PREF_KEY, JSON.stringify(p)); } catch (e) {}
+    try { window.__vfPrefs.setItem(KB_PREF_KEY, JSON.stringify(p)); } catch (e) {}
     return kbPrefs();
   }
   window.__kbPrefs = kbPrefs;
@@ -390,7 +424,7 @@
     for (let i = 0; i < words.length; i++) {
       const w = words[i];
       if (w.id !== card.id && Quiz.normalize(w.term) === ni)
-        return { id: w.id, deck: 'words', term: w.term, meaning: w.meaning };
+        return { id: w.id, deck: 'words', term: w.term, meaning: w.meaning, pos: w.pos };
     }
     const phrases = VF.DATA.phrasesFull || VF.DATA.phrases || [];
     for (let i = 0; i < phrases.length; i++) {
@@ -399,7 +433,7 @@
       const acc = Quiz.acceptableAnswers(p.term);
       for (let j = 0; j < acc.length; j++) {
         if (Quiz.normalize(acc[j]) === ni)
-          return { id: p.id, deck: 'phrases', term: p.term, meaning: p.meaning };
+          return { id: p.id, deck: 'phrases', term: p.term, meaning: p.meaning, pos: p.pos };
       }
     }
     return null;
@@ -436,11 +470,8 @@
       ? '<div class="mt-3 rounded-xl border p-3 vf-badge-danger">' +
           '<div class="flex items-center gap-2 text-xs font-bold mb-1">' +
             '<i class="fas fa-hand-pointer" aria-hidden="true"></i>選んだのは別の語です</div>' +
-          '<div class="text-sm text-slate-200">' + (q.format === 'mc-ej'
-            ? '選んだ「' + esc(wp.t) + '」は「<span class="font-bold vf-word">' + esc(wp.term) + '</span>」の意味です'
-            : '選んだ「<span class="font-bold vf-word">' + esc(wp.term) + '</span>」は別の' +
-              (wp.deck === 'phrases' ? '熟語' : (wp.deck === 'etym' ? '語源カード' : '単語')) +
-              'です（' + esc(Quiz.shortMeaning(wp.meaning)) + '）') + '</div>' +
+          '<div class="text-sm text-slate-200">' +
+            '<div class="font-bold vf-word">' + esc(wp.term) + '</div>' + optionMeaning(wp, card, s) + '</div>' +
           '<button type="button" id="wrongpick-more" class="mt-2 vf-fc-tool">' +
             '<i class="fas fa-magnifying-glass" aria-hidden="true"></i>「' + esc(wp.term) + '」の詳細を見る</button>' +
         '</div>'
@@ -452,8 +483,8 @@
           '<div class="flex items-center gap-2 text-xs font-bold mb-1">' +
             '<i class="fas fa-shuffle" aria-hidden="true"></i>混同しているかも？</div>' +
           '<div class="text-sm text-slate-200">入力した「<span class="font-bold vf-word">' + esc(extra.confused.term) + '</span>」は別の' +
-            (extra.confused.deck === 'phrases' ? '熟語' : '単語') + 'です（' +
-            esc(Quiz.shortMeaning(extra.confused.meaning)) + '）</div>' +
+            (extra.confused.deck === 'phrases' ? '熟語' : '単語') + 'です。<br>' +
+            meaningHtml(extra.confused.meaning, extra.confused.pos) + '</div>' +
           '<button type="button" id="confused-more" class="mt-2 vf-fc-tool">' +
             '<i class="fas fa-magnifying-glass" aria-hidden="true"></i>「' + esc(extra.confused.term) + '」の詳細を見る</button>' +
         '</div>'
@@ -474,7 +505,7 @@
           '<i class="fas ' + (correct ? 'fa-circle-check' : 'fa-circle-xmark') + '" aria-hidden="true"></i>' +
           '<span class="font-bold text-sm">' + (correct ? '正解！' : (extra.close ? 'おしい！1文字違い（打ち間違いなら「できた」を選択）' : '不正解')) + '</span></div>' +
         '<div class="text-xl font-bold vf-word">' + esc(card.term) + '</div>' +
-        '<div class="text-sm text-slate-300 mt-1 leading-relaxed">' + br(card.meaning) + '</div>' +
+        '<div class="text-sm text-slate-300 mt-1 leading-relaxed">' + meaningHtml(card.meaning, card.pos) + '</div>' +
         clozeBlock +
         etymChips +
         detailBtn +

@@ -1,23 +1,12 @@
-// テスター版ビルド: 通常の vite build のあとに dist/static/config.js を
-// 「クラウド接続なし」の設定へ差し替える。tester モードでは認証スクリプトも読み込まない。
-//   npm run build:tester
-// 本番ビルド（npm run build）には一切影響しない。ソースの config.js も触らない。
-import { execSync } from 'node:child_process';
-import { writeFileSync, existsSync } from 'node:fs';
-
-execSync('npx vite build --mode tester', { stdio: 'inherit' });
-
-const target = 'dist/static/config.js';
-if (!existsSync('dist/static')) {
-  console.error('dist/static が見つかりません。vite build が失敗した可能性があります。');
-  process.exit(1);
-}
-writeFileSync(target,
-`/* テスター版: scripts/build-tester.mjs が生成。クラウド同期・ログインなし（学習データはこの端末だけに保存）。 */
-window.VF_CONFIG = {
-  SUPABASE_URL: '', SUPABASE_ANON_KEY: '', TESTER: true,
-  // ホームの「開発者へメッセージ」の送り先（Google フォーム）
-  FEEDBACK_URL: 'https://docs.google.com/forms/d/e/1FAIpQLSenyf30NGhMKTrhvE9MJDuHDpJdRY-b_8DpiRSOtf7yVb-PTg/viewform?usp=header'
-};
+// No remote credentials or login client belong in a tester build.
+import { build } from 'vite';
+await build({mode: 'tester'});
+import { writeFile } from 'node:fs/promises';
+await writeFile('dist/static/astra-sync.js', `// Tester has no authentication, cloud API or request transport.
+window.VFAuth = Object.freeze({current: () => null, cloudAvailable: false});
+window.VFSync = Object.freeze({
+  init: () => VFVault.open(null), verify() {}, prepareRecovery() {}, onChange() {}, schedule() {}
+});
 `);
-console.log('テスター版: ' + target + ' をクラウド接続なしの設定に差し替えました');
+await writeFile('dist/static/astra-cloud.js','// Shared learning transport disabled in tester.\n');
+await writeFile('dist/static/astra-offline.js','// No service worker in tester.\n');

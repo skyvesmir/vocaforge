@@ -1,12 +1,12 @@
 import { Hono } from 'hono'
-import { cors } from 'hono/cors'
+
 
 const app = new Hono()
 
-app.use('/api/*', cors())
+app.use('*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store') })
 
 // ヘルスチェック / メタ情報
-app.get('/api/health', (c) => c.json({ ok: true, name: 'VocaForge' }))
+app.get('/api/health', (c) => c.json({ ok: true, name: 'VocaForge', tester: import.meta.env.MODE === 'tester', protocol: 1 }))
 
 // メインページ（SPA）
 app.get('/', (c) => {
@@ -22,12 +22,22 @@ app.get('/', (c) => {
   <script>
     // テーマ初期化（FOUC防止のためheadで即時実行）
     (function () {
+      // Read existing display preferences, but never mutate the legacy keys.
+      var ns = 'vf-astra:' + (${import.meta.env.MODE === 'tester'} ? 'tester:' : 'study:');
+      window.__vfPrefs = {
+        getItem: function (key) {
+          var value = localStorage.getItem(ns + key);
+          return value === null ? localStorage.getItem(key) : (value === '' ? null : value);
+        },
+        setItem: function (key, value) { localStorage.setItem(ns + key, value); },
+        removeItem: function (key) { localStorage.setItem(ns + key, ''); }
+      };
       var pref = null;
-      try { pref = localStorage.getItem('vf-theme'); } catch (e) {}
+      try { pref = window.__vfPrefs.getItem('vf-theme'); } catch (e) {}
       var dark = pref ? pref === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
       document.documentElement.classList.add(dark ? 'dark' : 'light');
       window.__applyTheme = function (mode) { // 'dark' | 'light' | 'auto'
-        try { mode === 'auto' ? localStorage.removeItem('vf-theme') : localStorage.setItem('vf-theme', mode); } catch (e) {}
+        try { mode === 'auto' ? window.__vfPrefs.removeItem('vf-theme') : window.__vfPrefs.setItem('vf-theme', mode); } catch (e) {}
         var d = mode === 'auto' ? window.matchMedia('(prefers-color-scheme: dark)').matches : mode === 'dark';
         document.documentElement.classList.toggle('dark', d);
         document.documentElement.classList.toggle('light', !d);
@@ -35,7 +45,7 @@ app.get('/', (c) => {
         if (m) m.setAttribute('content', d ? '#0b1020' : '#eef1f8');
       };
       window.__themeMode = function () {
-        try { return localStorage.getItem('vf-theme') || 'auto'; } catch (e) { return 'auto'; }
+        try { return window.__vfPrefs.getItem('vf-theme') || 'auto'; } catch (e) { return 'auto'; }
       };
       // OS設定の変化に追従（auto時のみ）
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
@@ -47,8 +57,8 @@ app.get('/', (c) => {
       window.__runesState = function () {
         var st = { on: runeMem.on, variant: runeMem.variant };
         try {
-          var on = localStorage.getItem('vf-runes');
-          var v = localStorage.getItem('vf-runes-variant');
+          var on = window.__vfPrefs.getItem('vf-runes');
+          var v = window.__vfPrefs.getItem('vf-runes-variant');
           if (on !== null) st.on = on === '1';
           if (RUNE_VARIANTS.indexOf(v) >= 0) st.variant = v;
         } catch (e) {}
@@ -57,7 +67,7 @@ app.get('/', (c) => {
       window.__applyRunes = function (on, variant) {
         if (RUNE_VARIANTS.indexOf(variant) < 0) variant = 'archaic';
         runeMem = { on: !!on, variant: variant };
-        try { localStorage.setItem('vf-runes', on ? '1' : '0'); localStorage.setItem('vf-runes-variant', variant); } catch (e) {}
+        try { window.__vfPrefs.setItem('vf-runes', on ? '1' : '0'); window.__vfPrefs.setItem('vf-runes-variant', variant); } catch (e) {}
         if (on) document.documentElement.setAttribute('data-runes', variant);
         else document.documentElement.removeAttribute('data-runes');
       };
@@ -68,10 +78,8 @@ app.get('/', (c) => {
     })();
   </script>
   <title>VocaForge — 英語語彙 超強化トレーナー</title>
-  <link rel="preconnect" href="https://cdn.jsdelivr.net">
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <link href="/static/vendor/fontawesome/css/all.min.css" rel="stylesheet">
+  <link href="/static/vendor/fonts/fonts.css" rel="stylesheet">
   <link href="/static/style.css" rel="stylesheet">
   <link href="/static/tokens.css" rel="stylesheet">
   <link href="/static/forge.css" rel="stylesheet">
@@ -80,18 +88,8 @@ app.get('/', (c) => {
   <link href="/static/today.css" rel="stylesheet">
   <link href="/static/stats.css" rel="stylesheet">
   <link href="/static/browse.css" rel="stylesheet">
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: { extend: {
-        colors: { brand: { DEFAULT:'#c43a1f', dark:'#9e260f' } },
-        fontFamily: {
-          sans: ['Zen Kaku Gothic New','Noto Sans JP','sans-serif'],
-          display: ['Space Grotesk','Zen Kaku Gothic New','sans-serif']
-        }
-      }}
-    }
-  </script>
+  <link href="/static/vendor/tailwind.css" rel="stylesheet">
+  <link href="/static/glass.css" rel="stylesheet">
 </head>
 <body class="text-slate-100 font-sans antialiased overflow-x-clip">
   <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" focusable="false">
@@ -102,15 +100,20 @@ app.get('/', (c) => {
     </filter>
   </svg>
   <div id="app"></div>
-  <!-- 接続設定。他のどの script よりも先に読む（supabase-auth.js が window.VF_CONFIG を見る） -->
-  <script src="/static/config.js"></script>
-  ${import.meta.env.MODE === 'tester' ? '' : '<script type="module" src="/static/supabase-auth.js"></script>'}
+  <script>window.VF_CONFIG = Object.freeze({TESTER: ${import.meta.env.MODE === 'tester'}, FEEDBACK_URL: 'https://docs.google.com/forms/d/e/1FAIpQLSenyf30NGhMKTrhvE9MJDuHDpJdRY-b_8DpiRSOtf7yVb-PTg/viewform?usp=header'})</script>
+  <script type="module" src="/static/glass.js"></script>
   <script src="/static/fsrs.js"></script>
+  ${import.meta.env.MODE === 'tester' ? '' : '<script src="/static/fsrs-cloud.js"></script>'}
+  <script src="/static/astra-schema.js"></script>
+  <script src="/static/astra-vault.js"></script>
   <script src="/static/store.js"></script>
+  <script src="/static/astra-cloud.js"></script>
+  <script src="/static/astra-sync.js"></script>
   <script src="/static/optimizer.js"></script>
   <script src="/static/quiz.js"></script>
   <script src="/static/app-data.js"></script>
   <script src="/static/app-router.js"></script>
+  <script src="/static/astra-recovery.js"></script>
   <script src="/static/app-settings.js"></script>
   <script src="/static/karo.js"></script>
   <script src="/static/app-account.js"></script>
@@ -125,9 +128,8 @@ app.get('/', (c) => {
   <script src="/static/session-answer.js"></script>
   <script src="/static/session.js"></script>
   <script src="/static/flashcard.js"></script>
-  <script src="/static/outbox.js"></script>
-  <script src="/static/cloud-sync.js"></script>
   <script src="/static/study-timer.js"></script>
+  <script src="/static/astra-offline.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>`)

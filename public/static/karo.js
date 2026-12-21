@@ -45,8 +45,8 @@
   };
 
 
-  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function lsGet(k) { try { return window.__vfPrefs.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { window.__vfPrefs.setItem(k, v); } catch (e) {} }
 
   function enabled() { return lsGet(KEY_ON) !== '0'; }
   function setEnabled(on) { lsSet(KEY_ON, on ? '1' : '0'); }
