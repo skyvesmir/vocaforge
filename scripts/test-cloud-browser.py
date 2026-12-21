@@ -7,11 +7,19 @@ origin='http://127.0.0.1:'+str(port)
 def info(*args): print(*args,flush=True)
 errors=[]
 outgoing=[]
-def device(browser,dialog=None):
+def decision(p,accept=True):
+    panel=p.locator('.vf-dialog')
+    message=panel.locator('p').inner_text()
+    panel.locator('[data-dialog=accept]' if accept else '[data-dialog=cancel]').click()
+    return message
+def device(browser):
     c=browser.new_context(timezone_id='Asia/Tokyo',viewport={'width':390,'height':844})
     p=c.new_page()
     p.set_default_timeout(15000)
-    p.on('dialog', dialog or (lambda d:d.accept()))
+    def unexpected(d):
+        errors.append('Unexpected native dialog: '+d.message[:60])
+        d.dismiss()
+    p.on('dialog',unexpected)
     p.on('pageerror',lambda e:errors.append(str(e)[:100]))
     def report(req):
         if req.url.startswith(origin+'/astra/push'):
@@ -27,8 +35,10 @@ def boot(p):
     if not p.locator('nav').count(): raise AssertionError(p.locator('body').inner_text()[:220])
     p.evaluate('VFVault.settled()')
     p.evaluate("document.querySelector('.vf-karo-close')?.click()")
-def refresh(p):
+def refresh(p,offline=False):
     p.reload(wait_until='domcontentloaded')
+    if offline:
+        assert '共有端末' in decision(p)
     boot(p)
 def login(p,name):
     p.goto(origin+'/',wait_until='domcontentloaded')
@@ -71,16 +81,17 @@ def test(browser):
     login(b,'alice')
     assert count(b)==start
     a.context.set_offline(True)
-    refresh(a)
+    refresh(a,offline=True)
     assert a.evaluate('VFAuth.offline') and count(a)==start
     info('PASS cold navigation offline, consent and same owner',start)
     left=answer(a)
-    refresh(a)
+    refresh(a,offline=True)
     assert count(a)==start+1 and a.evaluate('Store.getLogs().at(-1).eventId')==left['eventId']
     p=a
     p.evaluate('VF.go("settings",{})')
     with p.expect_download() as download:
         p.locator('#export-btn').evaluate('e=>e.click()')
+        assert '書き出し' in decision(p)
     import json
     packet=json.loads(download.value.path().read_text())
     assert packet['owner']==a.evaluate('VFAuth.current().uid') and packet['data']['logs'][-1]['eventId']==left['eventId']
@@ -130,12 +141,7 @@ def migration(browser):
     expected=copy.deepcopy(original['data'])
     assert expected['settings'].pop('strictInput') is False
     prompts=[]
-    def handle(d):
-        prompts.append(d.message)
-        if cancel and d.type=='confirm':d.dismiss()
-        else:d.accept()
-    cancel=False
-    p=device(browser,handle)
+    p=device(browser)
     login(p,'bob')
     def snapshot(page):
         page.evaluate("VFVault.settled()")
@@ -147,12 +153,24 @@ def migration(browser):
         for day,row in expected['daily'].items():
             assert got['daily'][day]==row,day
         assert page.evaluate("VFSync.status==='saved'")
-    def put(packet,reload=True):
+    def put(packet,reload=True,cancel=False,failed_write=False):
         p.evaluate("VF.go('settings',{})")
         prompts.clear()
         content=packet if isinstance(packet,bytes) else json.dumps(packet).encode()
         def upload():
             p.locator('#import-file').set_input_files(dict(name='old.json',mimeType='application/json',buffer=content))
+            if reload or failed_write:
+                if packet['version']==1:
+                    prompts.append(decision(p))
+                prompts.append(decision(p))  # merge
+                prompts.append(decision(p))  # sync
+            if failed_write:
+                alert=p.get_by_role('alert')
+                expect(alert).to_contain_text('復元を中止')
+                expect(alert.get_by_role('button',name='再読み込み')).to_be_enabled()
+                prompts.append(alert.inner_text())
+            elif not reload:
+                prompts.append(decision(p,accept=not cancel))
         if reload:
             with p.expect_navigation(wait_until='domcontentloaded',timeout=30000):
                 upload()
@@ -194,9 +212,7 @@ def migration(browser):
     for bad,reason in [(b'{','JSON'),(foreign,'所有者'),(invalid,'カード')]:
         put(bad,False)
         assert reason in prompts[-1],prompts
-    cancel=True
-    put(original,False)
-    cancel=False
+    put(original,False,cancel=True)
     assert restore_count()==start
     contains(p)
     info('PASS cancelled v1, foreign UUID, corrupt JSON and invalid due rejected without restore')
@@ -211,7 +227,7 @@ def migration(browser):
     }""")
     change=copy.deepcopy(original)
     change['data']['settings']['newPerDay']=49
-    put(change,False)
+    put(change,False,failed_write=True)
     assert '復元を中止' in prompts[-1],prompts
     refresh(p)
     contains(p)
@@ -222,6 +238,7 @@ def migration(browser):
     p.evaluate("VF.go('settings',{})")
     with p.expect_navigation(wait_until='domcontentloaded'):
         p.locator('[data-recovery=undo]').evaluate('el=>el.click()')
+        assert '置き換え' in decision(p)
     boot(p)
     contains(p)
     refresh(second)

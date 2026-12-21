@@ -132,12 +132,20 @@
       ['musical', '音楽文字（J・Q・W・Xはラテン文字）'],
       ['latin', 'ラテン文字']
     ];
+    // Keep value/change as the display preference boundary. The popup is owned
+    // by the combobox, outside the clipping and stacking context of the panel.
+    const choice = (id, options, value, attrs) =>
+      '<button type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" ' +
+      'aria-controls="' + id + '-options" id="' + id + '" class="vf-choice" value="' + value + '" ' + attrs + '>' +
+      '<span>' + (options.find(([key]) => key === value) || options[0])[1] + '</span></button>' +
+      '<div hidden class="vf-options" role="listbox" id="' + id + '-options" aria-labelledby="' + id + '-label">' +
+      options.map(([key, text]) => '<div role="option" id="' + id + '-' + key + '" data-value="' + key + '"' +
+        ' aria-selected="' + (value === key) + '">' + text + '</div>').join('') + '</div>';
     const glassQualityHtml =
       '<div class="vf-quality border-b border-slate-800">' +
-        '<label for="vf-glass-quality" class="text-sm font-medium">ガラス効果</label>' +
-        '<select id="vf-glass-quality" aria-describedby="vf-glass-help" class="rounded-xl text-sm">' +
-          '<option value="auto">自動</option><option value="full">立体</option><option value="light">軽量</option>' +
-        '</select>' +
+        '<label id="vf-glass-quality-label" for="vf-glass-quality" class="text-sm font-medium">ガラス効果</label>' +
+        choice('vf-glass-quality', [['auto', '自動'], ['full', '立体'], ['light', '軽量']], 'auto',
+          'aria-describedby="vf-glass-help"') +
         '<p id="vf-glass-help" class="text-xs text-slate-400 leading-relaxed">自動では端末に合わせて描画します。動作が重いときは軽量を選んでください。</p>' +
       '</div>';
     const runesHtml =
@@ -146,10 +154,8 @@
           '<span class="min-w-0 flex-1"><span class="text-sm font-medium block">魔女文字</span>' +
           '<span class="block text-xs text-slate-400 mt-0.5 leading-relaxed">英字を魔女文字で表示します（見た目のみ・出題や採点は不変）</span></span>' +
           '<input type="checkbox" data-runes-toggle ' + (runes.on ? 'checked' : '') + ' class="w-11 h-6 appearance-none rounded-full bg-slate-700 relative transition cursor-pointer toggle"></label>' +
-        '<div data-runes-options class="pb-3"' + (runes.on ? '' : ' hidden') + '><label class="block text-xs text-slate-400 mb-1.5" for="runes-variant">魔女文字の種類</label>' +
-            '<select id="runes-variant" data-runes-variant class="w-full min-h-[44px] bg-slate-800 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-200">' +
-            RUNE_OPTIONS.map(o => '<option value="' + o[0] + '"' + (runes.variant === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
-        '</select></div>' +
+        '<div data-runes-options class="pb-3"' + (runes.on ? '' : ' hidden') + '><label class="block text-xs text-slate-400 mb-1.5" id="runes-variant-label" for="runes-variant">魔女文字の種類</label>' +
+          choice('runes-variant', RUNE_OPTIONS, runes.variant, 'data-runes-variant') + '</div>' +
       '</div>';
 
     // ---- ヒント ----
@@ -175,7 +181,7 @@
         '<span class="block text-xs text-slate-400 mt-0.5 leading-relaxed">' + desc + '</span></span>' +
         '<input type="checkbox" data-kb-toggle="' + key + '" ' + (kp[key] ? 'checked' : '') + ' class="w-11 h-6 appearance-none rounded-full bg-slate-700 relative transition cursor-pointer toggle"></label>';
       const alignBtn = (v, label) =>
-        '<button type="button" data-kb-align="' + v + '" class="vf-seg-btn py-2 rounded-xl border text-xs font-bold transition ' +
+        '<button type="button" data-kb-align="' + v + '" aria-pressed="' + (kp.align === v) + '" class="vf-seg-btn py-2 rounded-xl border text-xs font-bold transition ' +
         (kp.align === v ? 'vf-badge-ember' : 'bg-slate-800 border-transparent text-slate-300') + '">' + label + '</button>';
       kbHtml =
         '<div class="divide-y divide-slate-800">' +
@@ -246,7 +252,7 @@
 
           sec('words-db', '単語データベース', dsWordLabel, (function () {
             const opt = (mode, title, desc, count) =>
-              '<button type="button" data-dataset="' + mode + '" class="w-full min-h-[56px] flex items-center gap-3 p-3 rounded-xl border text-left transition ' +
+              '<button type="button" data-dataset="' + mode + '" aria-pressed="' + (dsWord === mode) + '" class="w-full min-h-[56px] flex items-center gap-3 p-3 rounded-xl border text-left transition ' +
               (dsWord === mode ? 'vf-badge-ember' : 'bg-slate-800 border-transparent') + '">' +
                 '<i class="fas ' + (dsWord === mode ? 'fa-circle-check vf-ember' : 'fa-circle text-slate-500') + '" aria-hidden="true"></i>' +
                 '<span class="flex-1 min-w-0"><span class="text-sm font-bold block text-slate-100">' + title + '</span>' +
@@ -263,7 +269,7 @@
 
           sec('phrases-db', '熟語データベース', dsPhraseLabel, (function () {
             const opt = (mode, title, desc, count) =>
-              '<button type="button" data-phrase-dataset="' + mode + '" class="w-full min-h-[56px] flex items-center gap-3 p-3 rounded-xl border text-left transition ' +
+              '<button type="button" data-phrase-dataset="' + mode + '" aria-pressed="' + (dsPhrase === mode) + '" class="w-full min-h-[56px] flex items-center gap-3 p-3 rounded-xl border text-left transition ' +
               (dsPhrase === mode ? 'vf-badge-ember' : 'bg-slate-800 border-transparent') + '">' +
                 '<i class="fas ' + (dsPhrase === mode ? 'fa-circle-check vf-ember' : 'fa-circle text-slate-500') + '" aria-hidden="true"></i>' +
                 '<span class="flex-1 min-w-0"><span class="text-sm font-bold block text-slate-100">' + title + '</span>' +

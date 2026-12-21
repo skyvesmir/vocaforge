@@ -36,7 +36,7 @@
       '）は適用しません。原本に残ります。' : '';
   }
 
-  async function restore(source, file) {
+  async function restore(source, file, opener) {
     // Freeze this editor during reads. Compare the source, owner and local
     // operation again after all prompts, before queueing the only transaction.
     const app = document.getElementById('app');
@@ -50,23 +50,28 @@
       const who = VFAuth.current()?.email || (VF_CONFIG.TESTER ? 'テスター版' : 'このブラウザ');
       let data, extra, raw, mode = 'merge', obj, authorized = before.owner;
       if (source === 'reset') {
-        if (!confirm(who + ' の学習進捗・統計・設定をすべてリセットします。同期中のアカウントにも反映されます。続けますか？')) return;
+        if (!await g.__VFApp.dialog(who + ' の学習進捗・統計・設定をすべてリセットします。同期中のアカウントにも反映されます。続けますか？',
+          { title: '学習記録のリセット', action: '次へ', danger: true })) return;
         data = VFVault.empty();
         mode = 'replace';
       } else if (source === 'legacy' || source === 'logout') {
-        if (!confirm('旧版の記録には所有者情報がありません。別のタブで旧版を閉じ、未送信分を含め全てが「' + who + '」の自分の記録だと確認できた場合だけ統合してください。')) return;
+        if (!await g.__VFApp.dialog('旧版の記録には所有者情報がありません。別のタブで旧版を閉じ、未送信分を含め全てが「' + who + '」の自分の記録だと確認できた場合だけ統合してください。',
+          { title: '旧版の記録を統合', action: '自分の記録です' })) return;
         raw = legacy(source === 'logout');
         const metadata = {};
         data = VFSchema.readLegacy(raw, before.owner, Store.mergeDailyRecord, metadata);
-        if (metadata.retired && !confirm(legacyNotice(metadata) + '統合を続けますか？')) return;
-        if (metadata.logsTruncated && !confirm('この控えにはログの一部しか残っていません。手元の記録に統合しますか？')) return;
+        if (metadata.retired && !await g.__VFApp.dialog(legacyNotice(metadata) + '統合を続けますか？',
+          { title: '旧版の設定', action: '続ける' })) return;
+        if (metadata.logsTruncated && !await g.__VFApp.dialog('この控えにはログの一部しか残っていません。手元の記録に統合しますか？',
+          { title: '一部のログを統合', action: '統合する' })) return;
         extra = metadata.reviewExtra;
       } else {
         if (source === 'undo') obj = await VFVault.checkpoint();
         else {
           if (!file) return;
           if (file.size > 32 * 1024 * 1024 &&
-              !confirm('大きなファイルです。端末の空き容量を確認してください。一括復元には容量上限があります。続けますか？')) return;
+              !await g.__VFApp.dialog('大きなファイルです。端末の空き容量を確認してください。一括復元には容量上限があります。続けますか？',
+                { title: 'ファイルの容量', action: '続ける' })) return;
           obj = JSON.parse(await file.text());
         }
         const metadata = {};
@@ -76,7 +81,8 @@
           const user = VFAuth.current();
           if (user?.uid !== before.owner || !/^google:[0-9]+$/.test(original) || user.legacyOwner !== original)
             throw new TypeError('Invalid VocaForge backup owner');
-          if (!confirm('同じGoogleアカウントに紐づく旧Astraの記録です。このアカウントに取り込みますか？')) return;
+          if (!await g.__VFApp.dialog('同じGoogleアカウントに紐づく旧Astraの記録です。このアカウントに取り込みますか？',
+            { title: '旧Astraの記録', action: '取り込む' })) return;
           authorized = original;
         }
         data = obj.type === 'vocaforge-recovery'
@@ -86,10 +92,17 @@
         if (obj.type === 'vocaforge-backup' && obj.version === 1) {
           const summary = '旧形式 v1　カード ' + Object.keys(data.cards).length + '枚、履歴 ' +
             data.logs.length + '件、日次統計 ' + Object.keys(data.daily).length + '日。';
-          if (!confirm(summary + '\n' + legacyNotice(metadata) +
-              '旧形式には所有者情報がありません。「' + who + '」の自分の記録であることを確認しましたか？')) return;
+          if (!await g.__VFApp.dialog(summary + '\n' + legacyNotice(metadata) +
+              '旧形式には所有者情報がありません。「' + who + '」の自分の記録であることを確認しましたか？',
+                { title: '旧形式の記録', action: '自分の記録です' })) return;
         }
-        if (source === 'undo' || !confirm('「' + who + '」の現在のデータと統合しますか？ キャンセルで置換の確認へ進みます。')) mode = 'replace';
+        if (source === 'undo') mode = 'replace';
+        else {
+          const choice = await g.__VFApp.dialog('「' + who + '」の現在のデータと統合しますか？ 置き換える場合は次の画面で確認します。',
+            { title: '取り込み方法', action: '統合する', alternative: '置換の確認へ' });
+          if (!choice) return;
+          if (choice === 'alternative') mode = 'replace';
+        }
       }
       // Match aliases before comparing histories. Reimporting the same wf-N
       // log must not create a second w-N row after the merge.
@@ -109,14 +122,16 @@
       }
       const importedKeys = Object.keys(data.settings);
       if (mode === 'replace') {
-        if (!confirm('現在の記録を置き換えます。同期先も対象です。置換前の記録はこの端末に1世代残ります。実行しますか？')) return;
+        if (!await g.__VFApp.dialog('現在の記録を置き換えます。同期先も対象です。置換前の記録はこの端末に1世代残ります。実行しますか？',
+          { title: '現在の記録を置換', action: '置き換える', danger: true })) return;
         if (VFAuth.current() && !(await VFSync.flush()).ok) throw new Error('未送信分を先に同期してください。');
       } else {
         data = VFSchema.merge(local, data, Store.mergeDailyRecord, true);
         if (before.extra && (!extra || before.extra.day > extra.day ||
             (before.extra.day === extra.day && before.extra.n > extra.n))) extra = before.extra;
       }
-      if (VFAuth.shared && mode !== 'replace' && !confirm('統合結果を新しい復元世代として同期します。他の端末で未送信の変更がある場合は、先にその端末で同期してください。続けますか？')) return;
+      if (VFAuth.shared && mode !== 'replace' && !await g.__VFApp.dialog('統合結果を新しい復元世代として同期します。他の端末で未送信の変更がある場合は、先にその端末で同期してください。続けますか？',
+        { title: '統合結果を同期', action: '同期する' })) return;
       data.updatedAt = Date.now();
       if (mode === 'replace' || importedKeys.length) {
         data.settingsAt = data.updatedAt;
@@ -134,12 +149,15 @@
       if (VFSync.conflict || (now.mode === 'replace' && now.dirty)) throw new Error('前の置換が同期されていません。');
       VFVault.reconcile(now.op, data, now.revision, true, mode, true, extra || null);
       await VFVault.settled();
-      if (VFAuth.current() && !(await VFSync.flush()).ok) alert('端末への復元は完了しました。同期は保留中です。');
+      if (VFAuth.current() && !(await VFSync.flush()).ok) await g.__VFApp.dialog('端末への復元は完了しました。同期は保留中です。');
       location.reload();
     } catch (e) {
-      alert('復元を中止しました。原本はそのままです。' +
+      await g.__VFApp.dialog('復元を中止しました。原本はそのままです。' +
         importError(e));
-    } finally { app.inert = false; }
+    } finally {
+      app.inert = false;
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    }
   }
   function bind() {
     const file = document.getElementById('import-file');
@@ -148,15 +166,16 @@
     file.onchange = () => {
       const selected = file.files[0];
       file.value = '';
-      if (selected) restore('file', selected);
+      if (selected) restore('file', selected, document.getElementById('import-btn'));
     };
-    document.getElementById('reset-btn').onclick = () => restore('reset');
-    for (const b of document.querySelectorAll('[data-recovery]')) b.onclick = () => restore(b.dataset.recovery);
+    document.getElementById('reset-btn').onclick = e => restore('reset', null, e.currentTarget);
+    for (const b of document.querySelectorAll('[data-recovery]')) b.onclick = () => restore(b.dataset.recovery, null, b);
     document.getElementById('export-btn').onclick = async () => {
       try {
         const localCopy = !navigator.onLine && VFAuth.offline && VFAuth.trustedDevice;
         if (!localCopy) await VFSync.verify();
-        else if (!confirm('個人端末で許可したアカウントの未送信分を含め、学習記録を端末に書き出しますか？')) return;
+        else if (!await g.__VFApp.dialog('個人端末で許可したアカウントの未送信分を含め、学習記録を端末に書き出しますか？',
+          { title: 'オフラインの記録', action: '書き出す' })) return;
         await VFVault.settled();
         const backup = VFVault.backup();
         if (localCopy && (!VFAuth.trustedDevice || backup.owner !== VFAuth.current()?.uid)) throw new Error();
@@ -166,7 +185,7 @@
         link.download = 'vocaforge-' + backup.exportedAt.slice(0,10) + '.json';
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 5000);
-      } catch { alert('所有者と保存状態を確認できないため、書き出しませんでした。'); }
+      } catch { await g.__VFApp.dialog('所有者と保存状態を確認できないため、書き出しませんでした。'); }
     };
   }
   g.VFRecovery = { bind };

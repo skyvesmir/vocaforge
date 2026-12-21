@@ -100,7 +100,7 @@
         if ((mode === 'full' && !DATA.wordsFull) || (mode === 'leap' && !DATA.wordsLeap)) {
           b.innerHTML = '<i class="fas fa-circle-notch fa-spin text-lg"></i><span class="text-xs">読込中…</span>';
           const ok = mode === 'leap' ? await loadLeapWords() : await loadFullWords();
-          if (!ok) { alert('データの読み込みに失敗しました'); render(); return; }
+          if (!ok) { await ns.dialog('データの読み込みに失敗しました'); render(); return; }
         }
         Store.setSettings({ wordDataset: mode });
         render();
@@ -114,7 +114,7 @@
         if (mode === 'full' && !DATA.phrasesFull) {
           b.innerHTML = '<i class="fas fa-circle-notch fa-spin text-lg"></i><span class="text-xs">読込中…</span>';
           const ok = await loadFullPhrases();
-          if (!ok) { alert('データの読み込みに失敗しました'); render(); return; }
+          if (!ok) { await ns.dialog('データの読み込みに失敗しました'); render(); return; }
         }
         Store.setSettings({ phraseDataset: mode });
         render();
@@ -123,13 +123,18 @@
     document.querySelectorAll('[data-set]').forEach(el => {
       const key = el.getAttribute('data-set');
       if (el.type === 'checkbox') {
-        el.onchange = () => {
+        el.onchange = async () => {
           if (key.startsWith('fmt-')) {
             const f = key.slice(4);
             const s = Store.getSettings();
             s.formats[f] = el.checked;
             // 全部OFFは禁止
-            if (!Object.values(s.formats).some(Boolean)) { s.formats[f] = true; el.checked = true; alert('最低1つの出題形式が必要です'); }
+            if (!Object.values(s.formats).some(Boolean)) {
+              s.formats[f] = true;
+              el.checked = true;
+              await ns.dialog('最低1つの出題形式が必要です');
+              if (!el.isConnected) return;
+            }
             Store.setSettings({ formats: s.formats });
           } else {
             Store.setSettings({ [key]: el.checked });
@@ -169,28 +174,29 @@
           optBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2"></i>最適化中… ' + pct + '%';
         });
         if (!res.ok && res.reason === 'holdout_short') {
-          alert('検証に使える新しい復習履歴が、まだ足りません（' + res.testN + ' / ' + res.needTest + ' 件）。\n学習した履歴で採点すると「良くなった」と間違えてしまうため、もう少し学習を続けてから、再度お試しください。');
+          await ns.dialog('検証に使える新しい復習履歴が、まだ足りません（' + res.testN + ' / ' + res.needTest + ' 件）。\n学習した履歴で採点すると「良くなった」と間違えてしまうため、もう少し学習を続けてから、再度お試しください。');
         } else if (!res.ok) {
-          alert('復習履歴が足りません（' + res.reviews + ' / ' + res.needed + ' 件）。学習を続けてから再度お試しください。');
+          await ns.dialog('復習履歴が足りません（' + res.reviews + ' / ' + res.needed + ' 件）。学習を続けてから再度お試しください。');
         } else if (res.applied) {
           const imp = res.before > 0 ? Math.round((1 - res.after / res.before) * 100) : 0;
-          alert('最適化が完了しました！\n\n予測誤差（log loss）: ' + res.before.toFixed(4) + ' → ' + res.after.toFixed(4) +
+          await ns.dialog('最適化が完了しました！\n\n予測誤差（log loss）: ' + res.before.toFixed(4) + ' → ' + res.after.toFixed(4) +
             (imp > 0 ? '（' + imp + '%改善）' : '') +
             '\n対象レビュー: ' + res.reviews + ' 件' +
             (res.holdout ? '\n※学習に使っていない新しい履歴で検証済み' : ''));
         } else {
-          alert('新しいパラメータが「はっきり良い」とは言えなかったので、変更していません。\n履歴が増えたら、再度お試しください。');
+          await ns.dialog('新しいパラメータが「はっきり良い」とは言えなかったので、変更していません。\n履歴が増えたら、再度お試しください。');
         }
       } catch (e) {
-        alert('最適化に失敗しました: ' + e.message);
+        await ns.dialog('最適化に失敗しました: ' + e.message);
       }
       optBtn.disabled = false;
       optBtn.innerHTML = label;
       render();
     };
     const optReset = document.getElementById('fsrs-opt-reset');
-    if (optReset && window.FSRSOpt) optReset.onclick = () => {
-      if (confirm('個人パラメータを破棄してデフォルトに戻しますか？')) {
+    if (optReset && window.FSRSOpt) optReset.onclick = async () => {
+      if (await ns.dialog('個人パラメータを破棄してデフォルトに戻しますか？',
+        { title: '個人パラメータをリセット', action: '元に戻す', danger: true }) && optReset.isConnected) {
         FSRSOpt.resetToDefault();
         render();
       }

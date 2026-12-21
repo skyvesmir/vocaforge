@@ -57,6 +57,9 @@
 
   function render(keepScroll = false) {
     clearTimeout(browseSearchTimer);
+    const focused = document.activeElement;
+    const setting = STATE.route === 'settings' && ['data-theme','data-kb-align','data-dataset',
+      'data-phrase-dataset','data-kb-reset'].find(name => focused?.hasAttribute(name));
     const focusedDeck = keepScroll && STATE.route === 'decks'
       ? document.activeElement?.closest('.vf-tab')?.dataset.deck
       : null;
@@ -70,6 +73,11 @@
     bindGlobal();
     if (focusedDeck) {
       app.querySelector('.vf-tab[data-deck="' + focusedDeck + '"]')?.focus({ preventScroll: true });
+    }
+    if (setting) {
+      const row = app.querySelector('[' + setting + '="' + CSS.escape(focused.getAttribute(setting)) + '"]');
+      row?.focus({ preventScroll:true });
+      if (row) return;
     }
     if (!keepScroll) window.scrollTo(0, 0);
   }
@@ -92,10 +100,11 @@
 
   function bindNavigation(root) {
     root.querySelectorAll('[data-nav]').forEach(b => {
-      b.onclick = () => {
+      b.onclick = event => {
         const route = b.dataset.nav;
         const opts = route === 'decks' || route === 'browse' ? { deck: 'words' } : {};
         go(route, opts);
+        if (event?.detail === 0) app.querySelector('nav [aria-current=page]')?.focus({ preventScroll:true });
       };
     });
   }
@@ -257,9 +266,18 @@
     modal.tabIndex = -1;
     const entry = { modal, dismissible, close };
     modalStack.push(entry);
+    // Storage failure can replace the whole shell during a decision. Clear
+    // detached layers from the top down so no hidden trap survives a stop.
+    const observer = new MutationObserver(() => {
+      while (modalStack.length && !modalStack[modalStack.length - 1].modal.isConnected) {
+        modalStack[modalStack.length - 1].close('route-change');
+      }
+    });
+    observer.observe(document.body, { childList:true });
 
     function close(reason) {
       if (modalStack[modalStack.length - 1] !== entry) return;
+      observer.disconnect();
       modalStack.pop();
       modal.dispatchEvent(new Event('vf-before-dismiss', { bubbles: true }));
       modal.remove();
@@ -291,6 +309,9 @@
     }
     if (e.key === 'Escape' && top.dismissible && !e.repeat) top.close();
     if (e.key !== 'Tab') return;
+    // Re-evaluate after zoom or rotation, when a short notice may overflow.
+    const body = top.modal.querySelector('.vf-dialog-panel p');
+    if (body) body.tabIndex = body.scrollHeight > body.clientHeight ? 0 : -1;
     const controls = [...top.modal.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')]
       .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') &&
         el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
@@ -299,6 +320,65 @@
       : (index + 1) % controls.length;
     (controls[next] || top.modal).focus();
   }, true);
+
+  // The recovery editor can be inert before we open. Mount beside it, using
+  // the same focus trap, shortcuts, dismissals and glass surface as details.
+  let dialogId = 0;
+  ns.dialog = function (message, { title = 'お知らせ', action, alternative, danger = false } = {}) {
+    if (!app.isConnected) {
+      // A failed storage transaction replaces the app with a terminal alert.
+      // Preserve the recovery notice there, without offering further actions.
+      const alert = document.querySelector('body > main[role="alert"]');
+      if (alert && !action) {
+        const note = document.createElement('p');
+        note.textContent = message;
+        alert.prepend(note);
+      }
+      return Promise.resolve(false);
+    }
+    return new Promise(resolve => {
+      const modal = document.createElement('div');
+      const id = 'vf-dialog-' + ++dialogId;
+      modal.className = 'vf-dialog';
+      modal.setAttribute('aria-labelledby', id + '-title');
+      modal.setAttribute('aria-describedby', id + '-body');
+      modal.innerHTML =
+        '<div class="vf-dialog-panel bg-slate-900">' +
+          '<header><span aria-hidden="true" class="' + (danger ? 'vf-badge-danger' : 'vf-badge-steel') +
+          '"><i class="fas ' + (danger ? 'fa-triangle-exclamation' : 'fa-circle-info') + '"></i></span>' +
+          '<h2 id="' + id + '-title"></h2></header>' +
+          '<p id="' + id + '-body"></p><footer></footer>' +
+        '</div>';
+      modal.querySelector('h2').textContent = title;
+      modal.querySelector('p').textContent = message;
+      const actions = modal.querySelector('footer');
+      function button(key, label) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = key === 'accept' ? 'vf-btn-primary' : 'vf-btn-secondary';
+        b.dataset.dialog = key;
+        b.textContent = label;
+        b.onclick = e => { if (e.detail < 2) close(key); };
+        actions.append(b);
+      }
+      if (action) button('cancel', 'キャンセル');
+      if (alternative) button('alternative', alternative);
+      button('accept', action || '閉じる');
+      modal.addEventListener('keydown', e => {
+        if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+      });
+      document.body.append(modal);
+      const close = window.__attachModal(modal, null, null, {
+        onClose(reason) {
+          if (!app.isConnected) return resolve(false);
+          resolve(reason === 'alternative' ? 'alternative' : reason === 'accept');
+        }
+      });
+      const body = modal.querySelector('p');
+      if (body.scrollHeight > body.clientHeight) body.tabIndex = 0;
+      actions.firstElementChild.focus();
+    });
+  };
 
   // 語源カードへのリンクチップ（タップで語源詳細モーダルを開く）
   function etymLinkChips(cardId) {

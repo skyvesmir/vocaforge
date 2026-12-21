@@ -236,20 +236,21 @@
       '</div>' +
       '<div class="text-center text-xs text-slate-400 mt-3">← → キーで移動 ／ スペース・Enterでめくる</div>';
 
+    const focused = document.activeElement?.closest('#fc-card,#fc-flip,#fc-dir,#fc-star,#fc-shuffle,#fc-prev,#fc-next');
     app.innerHTML = head +
       '<div class="max-w-xl mx-auto px-4 pt-3 pb-10 vf-fc-wrap">' + toolbar + cardBox + controls + '</div>';
     bindCard(card);
+    if (focused) {
+      const next = document.getElementById(focused.id);
+      (next.disabled ? document.getElementById('fc-card') : next).focus({ preventScroll:true });
+    }
   }
 
   function bindCard(card) {
     const total = FC.cards.length;
     const flip = () => {
-      const focusedId = document.activeElement.id;
       FC.flipped = !FC.flipped;
       renderCard();
-      if (focusedId === 'fc-card' || focusedId === 'fc-flip') {
-        document.getElementById(focusedId).focus({ preventScroll: true });
-      }
     };
     const next = () => {
       if (FC.idx < total - 1) { FC.idx++; FC.flipped = false; renderCard(); }

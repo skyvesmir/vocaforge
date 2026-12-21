@@ -1,6 +1,6 @@
 // The router owns DOM, focus and input. Only geometry survives a view replacement.
 // Never retain a screenshot or copy text, input values or controls into an effect.
-const groups = ['[data-nav]', '.vf-tab', '[data-browse-tab]', '[data-fc-tab]', '[data-theme]'];
+const groups = ['[data-nav]', '.vf-tab', '[data-browse-tab]', '[data-fc-tab]', '[data-theme]', '[data-kb-align]', '[data-dataset]', '[data-phrase-dataset]'];
 const selected = ':is([aria-current="page"],[aria-pressed="true"])';
 const ease = 'cubic-bezier(.24,.4,.29,1)';
 const px = value => value + 'px';

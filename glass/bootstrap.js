@@ -1,3 +1,6 @@
+import { mountOverlays } from './overlays.js';
+import { mountMaterial } from './material.js';
+import { mountControls, setChoice } from './controls.js';
 import { mountMotion } from './motion.js';
 
 // The study app has no dependency on this module. Native controls stay interactive.
@@ -35,7 +38,7 @@ if (app) {
   const events = new EventTarget();
   function load() {
     const select = app.querySelector('#vf-glass-quality');
-    if (select && select.value !== quality) select.value = quality;
+    if (select && select.value !== quality) setChoice(select, quality);
     if (!enabled()) return;
     if (!switches && app.querySelector(target)) {
       switches = true;
@@ -61,6 +64,9 @@ if (app) {
   new MutationObserver(load).observe(app, { childList: true });
   forced.addEventListener('change', refresh);
   minimal.addEventListener('change', refresh);
+  mountControls(app);
+  mountOverlays(app);
   load();
   mountMotion(app, enabled, events);
+  mountMaterial(app, events);
 }

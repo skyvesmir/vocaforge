@@ -138,7 +138,7 @@
       try { info = await session(); }
       catch (e) {
         if (!(e instanceof TypeError || e.name === 'TimeoutError') || navigator.onLine) throw e;
-        info = VFCloud.offlineSession();
+        info = await VFCloud.offlineSession();
       }
       offline = !!info.offline;
       if (info.protocol === 2 && info.user) cloud = VFCloud.connect(vault,request);
@@ -181,7 +181,8 @@
       }
     }
     if (cloud && (await vault.cloudState()).restoring) {
-      if (sync.conflict && confirm('他端末の変更と復元が競合しました。復元しようとしたデータを端末に退避し、同期先の記録を開きますか？')) {
+      if (sync.conflict && await g.__VFApp.dialog('他端末の変更と復元が競合しました。復元しようとしたデータを端末に退避し、同期先の記録を開きますか？',
+        { title: '復元の競合', action: '同期先を開く', danger: true })) {
         await verify();
         await pull(true);
         location.reload();

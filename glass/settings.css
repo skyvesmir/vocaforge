@@ -57,15 +57,3 @@
     transition: none !important;
   }
 }
-
-@media (forced-colors: active) {
-  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle], [data-set]) {
-    appearance: auto;
-    width: 24px;
-    height: 24px;
-  }
-
-  #app input.toggle:is([data-runes-toggle], [data-karo-toggle], [data-kb-toggle], [data-set])::before {
-    content: none;
-  }
-}

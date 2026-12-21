@@ -12,9 +12,9 @@ const rules = [
   ['primary', '.vf-cta,.vf-btn-primary,#again-btn,#fc-next:not(:disabled)'],
   ['hero', '.vt-today,#fc-card,.vf-sess-stage,.vs-stat-summary'],
   ['answer', '#feedback > .bg-slate-900'],
-  ['tab', '.vf-tab[aria-pressed="true"],.vb-seg-btn.is-active,[data-theme][aria-pressed="true"]'],
+  ['tab', '.vf-tab[aria-pressed="true"],.vb-seg-btn.is-active,[data-theme][aria-pressed="true"],[data-kb-align][aria-pressed="true"]'],
   ['setting', 'details.set-sec[open]'],
-  ['control', '.opt:not(:disabled),.vf-btn-secondary:not(:disabled),#home-btn,#flash-entry,button[data-fc-sec="all"]'],
+  ['control', '.opt:not(:disabled),.vf-btn-secondary:not(:disabled),#home-btn,#flash-entry,.vf-choice,.vf-fc-tool:not(.is-on),button[data-fc-sec="all"]'],
   ['panel', 'section.bg-slate-900,div.bg-slate-900:not(.vb-assembly),[data-karo-grow],button[data-go="feedback"],.vf-weak-strip'],
   ['summary', 'details.set-sec:not([open]) > summary'],
   ['header', 'header.sticky'],
@@ -49,7 +49,7 @@ function Surface({ kind, dark }) {
   return <span data-glass-host="" className="vf-optic-pane" style={clamp}>
     <GlassLayer material={kind === 'primary' ? 'tinted' : 'clear'} trigger="[data-vfg]"
       tint={tint[kind] ?? .72} blur={press ? 2 : 6} optics={optics}
-      swell={press} pull={false} live={false} except="input,textarea,[contenteditable]" />
+      swell={press} pull={kind === 'primary' || kind === 'control'} live={false} except="input,textarea,[contenteditable]" />
   </span>;
 }
 

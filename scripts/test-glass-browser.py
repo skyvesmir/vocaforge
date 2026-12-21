@@ -109,7 +109,7 @@ def verify(browser, mode, *, fallback=False, **context_options):
                 page.wait_for_function("""() => performance.getEntriesByType('resource')
                     .some(entry => entry.name.includes('/glass-chunks/runtime-'))""")
             if mode == 'forced-colors':
-                assert input_element.evaluate('(input) => getComputedStyle(input).appearance') == 'auto'
+                assert input_element.evaluate('(input) => getComputedStyle(input).appearance') == 'none'
                 assert all('/runtime-' not in item for item in resources), resources
         else:
             button = activate(page, runes)
@@ -165,7 +165,8 @@ def verify(browser, mode, *, fallback=False, **context_options):
 
 
 rdesc = re.compile(r'^vf-glass-description-\d+$')
-software = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+# Keep SwiftShader for the WebGL canvases, use the CPU compositor for the page.
+software = ['--no-sandbox', '--disable-gpu-compositing', '--disable-gpu-rasterization', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 cases = {
     'light': {'color_scheme': 'light'},
     'dark': {'color_scheme': 'dark'},

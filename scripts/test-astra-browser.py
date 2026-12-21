@@ -14,14 +14,24 @@ def refresh(page):
 def edit(page, js):
     page.evaluate('async()=>{'+js+';await VFVault.settled()}')
 
+def accept(page):
+    panel=page.locator('.vf-dialog')
+    message=panel.locator('p').inner_text()
+    panel.locator('[data-dialog=accept]').click()
+    return message
+
 def action(page, selector):
     page.evaluate('VF.go("settings",{})')
     with page.expect_navigation(wait_until="domcontentloaded"):
         page.locator(selector).evaluate('el=>el.click()')
+        if not selector.startswith('[data-fixture='):
+            accept(page)
+            if selector=='#reset-btn':
+                assert '置き換え' in accept(page)
     boot(page)
 
 def run(browser, url):
-    errors, outside, dialogs = [], [], []
+    errors, outside = [], []
     def visit(ctx):
         p=ctx.new_page()
         p.set_default_timeout(12000)
@@ -33,8 +43,8 @@ def run(browser, url):
                 r.abort()
         p.route('**/*',guard)
         def dialog(d):
-            dialogs.append(d.message[:60])
-            d.accept()
+            errors.append('Unexpected native dialog: '+d.message[:60])
+            d.dismiss()
         p.on('dialog',dialog)
         p.goto(url,wait_until='domcontentloaded')
         boot(p)
@@ -71,6 +81,7 @@ def run(browser, url):
         p.evaluate('VF.go("settings",{})')
         with p.expect_navigation(wait_until='domcontentloaded'):
             p.set_input_files('#import-file',event.value.path())
+            assert '統合しますか' in accept(p)
         boot(p)
         assert p.evaluate('Store.getLogs().length')==2
         print('PASS user export/import + atomic reset and undo', flush=True)
@@ -92,11 +103,9 @@ def run(browser, url):
         action(p,'[data-fixture=bob]')
         assert p.evaluate('Store.getLogs().length')==0
         p.evaluate('VF.go("settings",{})')
-        previous=len(dialogs)
-        with p.expect_event('dialog'):
-            p.set_input_files('#import-file',event.value.path())
+        p.set_input_files('#import-file',event.value.path())
+        assert '復元を中止' in accept(p)
         p.wait_for_function("!document.getElementById('app').inert")
-        assert len(dialogs)>previous and '復元を中止' in dialogs[-1]
         assert p.evaluate('Store.getLogs().length')==0
         action(p,'#logout-btn')
         action(p,'[data-fixture=alice]')

@@ -157,9 +157,7 @@ nav.fixed button:focus-visible, .vf-ledger-row:focus-visible, [data-detail]:focu
   display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
   gap:5px 10px; padding:12px 0;
 }
-.vf-quality select { border:1px solid; min-height:44px; min-width:104px; padding:0 12px; }
 .vf-quality p { grid-column:1 / -1; }
-html.dark select { color-scheme:dark; }
 html:is(.dark,.light) .vf-grade-grid .vf-grade-btn { box-shadow:var(--vf-glass-inset); }
 html:is(.dark,.light) .vf-grade-grid .is-recommended { outline:2px solid currentColor; outline-offset:-3px; }
 html:is(.dark,.light) .vf-grade-grid .vf-grade-btn:focus-visible { outline-offset:2px; }

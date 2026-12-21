@@ -168,7 +168,8 @@ def verify(page, args):
     page.wait_for_function("matchMedia('(prefers-reduced-motion: no-preference)').matches")
     page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
     page.evaluate("tapEl('[data-nav=settings]'); findEl('[data-sec=appearance]').open=true")
-    page.locator('#vf-glass-quality').select_option('light')
+    page.locator('#vf-glass-quality').click()
+    page.get_by_role('option', name='軽量').click()
     assert page.evaluate("""async () => {
       tapEl('[data-sec=appearance] summary');
       await Promise.resolve();

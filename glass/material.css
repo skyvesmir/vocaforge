@@ -1,0 +1,176 @@
+/* The large panes, fine rim and press response share the same light source.
+   The lens sits inside the target. Its deformation never changes hit testing. */
+html.light {
+  --vf-glass-fill:rgb(255 255 255 / .53);
+  --vf-glass-soft:rgb(255 255 255 / .39);
+  --vf-glass-inset:inset 0 1px 1px #fff,inset 1px 2px 5px #fff9,inset -1px -2px 5px #4767b01a;
+  --vf-glass-depth:0 1px 2px #2d45621a,0 6px 14px -7px #3a508330,0 20px 46px -24px #34488458;
+  --vf-rim:rgb(255 255 255 / .98);
+  --vf-rim-low:rgb(62 80 136 / .13);
+  --vf-prism:rgb(168 216 255 / .42);
+  --vf-spark:rgb(255 255 255 / .38);
+  --vf-tile:rgb(255 255 255 / .44);
+  --vf-blue:#b2dcfa; --vf-lilac:#dcd2ff;
+  --vf-active-fill:#ffdfc9;
+  --vf-button:#192d50;
+  --vf-rail-ink:#47546b;
+}
+html.dark {
+  --vf-glass-fill:rgb(25 37 61 / .60);
+  --vf-glass-soft:rgb(189 214 255 / .105);
+  --vf-glass-inset:inset 0 1px 1px #ffffff29,inset 1px 2px 6px #fcfdff0c,inset -1px -3px 7px #050b1726;
+  --vf-glass-depth:0 2px 4px #04092024,0 12px 30px -15px #000b;
+  --vf-rim:rgb(245 252 255 / .54);
+  --vf-rim-low:rgb(154 189 255 / .08);
+  --vf-prism:rgb(116 196 255 / .26);
+  --vf-spark:rgb(211 229 255 / .13);
+  --vf-tile:rgb(185 218 255 / .085);
+  --vf-peach:#733220; --vf-lilac:#382b74; --vf-blue:#144f79;
+  --vf-active-fill:#733920;
+  --vf-rail-ink:#c6d6eb;
+}
+html:is(.light,.dark) {
+  --vf-polish:linear-gradient(155deg,var(--vf-rim),var(--vf-rim-low) 32%,transparent 57%,var(--vf-prism) 82%,var(--vf-rim));
+  --vf-dew:inset 0 1px 1px var(--vf-rim),inset 0 -2px 3px var(--vf-glass-line),0 2px 4px var(--vf-glass-line);
+  scroll-padding-block:16px calc(98px + env(safe-area-inset-bottom,0px));
+}
+html:is(.light,.dark) :is(.vt-today,.vs-stat-summary,.vf-sess-stage,.vs-chart-panel,details.set-sec,
+    section.bg-slate-900,div.bg-slate-900,.vb-flash-entry,.vf-dialog-panel,.vf-options,nav.fixed,#fc-card) {
+  border-color:var(--vf-glass-edge) !important;
+  box-shadow:var(--vf-glass-inset),var(--vf-glass-depth);
+}
+html:is(.light,.dark) :is(.vt-today,.vs-stat-summary,.vf-sess-stage,.vs-chart-panel,details.set-sec,
+    section.bg-slate-900,div.bg-slate-900,.vf-dialog-panel,nav.fixed,#fc-card):not(.vb-assembly)::after {
+  content:''; border-radius:inherit; position:absolute; inset:0; padding:1.5px; pointer-events:none;
+  background:var(--vf-polish);
+  -webkit-mask:linear-gradient(currentColor,currentColor) content-box,linear-gradient(currentColor,currentColor);
+  -webkit-mask-composite:xor; mask-composite:exclude;
+}
+html:is(.light,.dark) :is(section.bg-slate-900:not(.vt-today),.vs-stat-summary,.vs-chart-panel,
+    .vf-sess-stage,.vf-workbench div.bg-slate-900:not(.rounded-full),#browse-results > .bg-slate-900) {
+  border-radius:var(--radius-panel);
+}
+html:is(.light,.dark) nav.fixed {
+  background:linear-gradient(154deg,var(--vf-glass-soft),transparent 55%),color-mix(in srgb,var(--vf-safe) 74%,transparent) !important;
+  box-shadow:var(--vf-glass-inset),0 4px 10px -4px var(--vf-rail),0 12px 26px -6px var(--vf-rail);
+}
+html:is(.light,.dark) nav.fixed button:not([aria-current]) { color:var(--vf-rail-ink) !important; }
+html:is(.light,.dark) :is(.vf-ledger-row,[data-detail]) { position:relative; }
+html:is(.light,.dark) :is(.vf-ledger-row,[data-detail]):is(:hover,:focus-visible) {
+  background:linear-gradient(100deg,var(--vf-glass-soft),transparent 80%),var(--vf-tile);
+}
+html:is(.light,.dark) :is(.vf-fc-tool:not(.is-on),.vf-etym-chip,.vf-iconbtn,.vf-tab:not([aria-pressed=true]),
+    button[data-group]:not([data-group=all],.vf-cta),button[data-fc-sec],.vf-btn-secondary:not(#fc-next),
+    [data-kb-align]:not([aria-pressed=true]),[data-dataset]:not([aria-pressed=true]),
+    [data-phrase-dataset]:not([aria-pressed=true]),[data-theme]:not([aria-pressed=true]),
+    #fc-again,[data-srd=add],#browse-more) {
+  background:linear-gradient(158deg,var(--vf-glass-soft),transparent 55%),var(--vf-tile) !important;
+  box-shadow:var(--vf-glass-inset),0 1px 3px var(--vf-glass-line);
+  border-color:var(--vf-glass-edge) !important; color:var(--text-strong) !important;
+}
+html:is(.light,.dark) :is(.vf-btn-secondary[disabled],.vf-btn-secondary[aria-disabled=true]) { opacity:.64; }
+html:is(.light,.dark) :is([data-group]:not(.vf-cta,.vf-btn-primary),[data-fc-sec],.vf-tab,.opt,
+    [data-dataset],[data-phrase-dataset],[data-theme],#browse-more,.vf-grade-grid button) {
+  border-radius:18px !important;
+}
+html:is(.light,.dark) :is(.vf-fc-tool.is-on,[data-kb-align][aria-pressed=true],
+    [data-phrase-dataset][aria-pressed=true],[data-dataset][aria-pressed=true]) {
+  box-shadow:var(--vf-dew); background:var(--vf-active-fill) !important;
+  color:var(--vf-active-ink) !important; border-color:var(--vf-glass-high) !important;
+}
+html:is(.light,.dark) :is(.vf-cta,.vf-btn-primary,#again-btn,#fc-next:not(:disabled),#fc-quiz,
+    [data-srd=resume],[data-srd=home]) {
+  background-color:var(--vf-button); color:var(--vf-button-text);
+  box-shadow:inset 0 2px 2px var(--vf-glass-high),inset 0 -2px 4px var(--vf-rail),
+    0 4px 8px -4px var(--vf-rail),0 13px 22px -10px var(--vf-rail);
+}
+html:is(.light,.dark) :is(.vf-cta,.vf-btn-primary,#again-btn,#fc-next:not(:disabled))::before {
+  background:linear-gradient(169deg,var(--vf-glass-high) -40%,transparent 49%,var(--vf-glass-soft) 150%);
+}
+html:is(.light,.dark) :is(#browse-q,#type-input:not(.kb-display)) {
+  border-radius:18px; min-height:46px; transition:box-shadow .24s, border-radius .28s var(--vf-elastic);
+}
+html:is(.light,.dark) :is(#browse-q,#type-input:not(.kb-display)):focus {
+  border-radius:24px; box-shadow:var(--vf-glass-inset),var(--vf-glass-depth);
+}
+.vb-browse .relative:has(#browse-q) > i { z-index:1; pointer-events:none; }
+#app #vf-kb .kb-face {
+  box-shadow:var(--vf-dew); border-color:var(--vf-glass-edge);
+  transition:transform .21s var(--vf-elastic),box-shadow .19s;
+}
+#app #vf-kb .kb-key:is(.is-down,:active) .kb-face {
+  transform:translateY(1px) scale(.93,.88); box-shadow:var(--vf-glass-inset); transition-duration:.055s;
+}
+.vf-temper-track,.vf-ledger-row .bg-slate-700 { box-shadow:inset 0 1px 3px var(--vf-glass-line),0 1px 1px var(--vf-glass-high); }
+.vf-temper-track > div,.vf-heat-bar,.vs-column-area i { box-shadow:var(--vf-glass-inset); }
+.vs-column-area i { border-radius:12px 12px 4px 4px; }
+.vf-tab-row,.vb-assembly { box-shadow:inset 0 1px 4px var(--vf-glass-line),0 1px 1px var(--vf-glass-high); }
+.vf-tab-row { border-radius:22px; padding:4px; background:var(--vf-rail); }
+[data-kb-align] { min-height:44px; }
+#app :is(.vf-iconbtn,.vf-fc-tool,.vf-etym-chip) { min-height:44px; }
+#app .vf-iconbtn { min-width:44px; border-radius:50%; }
+html:is(.light,.dark) :is(.vf-karo-bubble,.vf-karo-corner .vf-karo-btn) { box-shadow:var(--vf-glass-inset),var(--vf-glass-depth); }
+html:is(.light,.dark) [role=dialog] > div:first-child {
+  background:linear-gradient(155deg,var(--vf-glass-soft),transparent 45%),var(--vf-popover) !important;
+}
+@supports (backdrop-filter:url(#vf-bevel)) {
+  html:not([data-vf-simple]) :is(.vf-option-lens,.vf-glide) {
+    background-color:color-mix(in srgb,var(--vf-active-fill) 76%,transparent);
+    backdrop-filter:url(#vf-bevel) saturate(155%);
+  }
+  html:not([data-vf-simple]) :is(.vf-options,.vf-context) { backdrop-filter:url(#vf-bevel) blur(14px) saturate(150%); }
+}
+@media (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  :is(#app,[role=dialog]) :is(button:not(.absolute,.fixed,.kb-key,[role=switch],.vf-karo-btn,.vf-karo-close),summary) {
+    position:relative;
+  }
+  :is(#app,[role=dialog]) :is(button:not(.kb-key,[role=switch],.vf-karo-btn,.vf-karo-close,.vf-choice),summary.set-sec-sum)::after {
+    content:''; pointer-events:none; position:absolute; inset:0; border-radius:inherit;
+    background:radial-gradient(ellipse 56% 130% at var(--vf-x,50%) var(--vf-y,90%),var(--vf-spark),transparent 90%);
+    opacity:0; transition:opacity .28s,transform .37s var(--vf-elastic),box-shadow .27s;
+  }
+  :is(#app,[role=dialog]) :is(button:not(.vf-choice),summary.set-sec-sum)[data-vf-light]::after { opacity:.72; }
+  :is(#app,[role=dialog]) :is(button:enabled:not(.vf-choice),summary.set-sec-sum):is(:active,[data-vf-held])::after {
+    opacity:1; transform:translateX(var(--vf-pull,0)) scale(.974,.91);
+    box-shadow:var(--vf-motion-rim); transition-duration:.085s;
+  }
+  :is(.vt-today,.vs-stat-summary,.vf-sess-stage,.vs-chart-panel,#fc-card,.vf-dialog-panel)[data-vf-light]::after {
+    background:radial-gradient(ellipse 58% 90% at var(--vf-x) var(--vf-y),var(--vf-rim),transparent),var(--vf-polish) !important;
+  }
+  #app :is(#feedback > .bg-slate-900,#fc-card,.vf-sess-stage,.vs-stat-summary) {
+    animation:vf-rise .34s var(--vf-elastic);
+  }
+  #app .vs-column-area i { transform-origin:bottom; animation:vf-grow .5s var(--vf-elastic); }
+  @keyframes vf-rise { from { translate:0 5px; scale:.992 .974; border-radius:32px; } }
+  @keyframes vf-grow { from { transform:scaleY(.1); } }
+}
+@media (prefers-reduced-motion:reduce) {
+  html body :is(#app,[role=dialog],.vf-context,.vf-options) *,
+  html body :is(#app,[role=dialog],.vf-context,.vf-options) *::before,
+  html body :is(#app,[role=dialog],.vf-context,.vf-options) *::after {
+    animation:none !important; transition:none !important;
+  }
+}
+html[data-vf-simple] :is(.vf-options,.vf-context,.vf-tip,nav.fixed,header.sticky,.bg-slate-900,.vs-stat-summary,.vf-sess-stage,.vf-karo-bubble,[role=dialog]) {
+  -webkit-backdrop-filter:none; backdrop-filter:none;
+}
+html[data-vf-simple] :is(.vf-options,.vf-context,.vf-tip,nav.fixed,header.sticky,.vf-karo-bubble,[role=dialog] > div:first-child) {
+  background-color:var(--vf-safe) !important;
+}
+@media (prefers-reduced-transparency:reduce),(forced-colors:active) {
+  html body :is(.vf-choice,.vf-options,.vf-tip,.vf-context,button,input,.vb-assembly,[role=dialog] > div:first-child) {
+    background-color:var(--vf-safe) !important;
+  }
+  html body :is(.vf-cta,.vf-btn-primary,#again-btn,#fc-next:not(:disabled),#fc-quiz,[data-srd=resume],[data-srd=home]) {
+    background-color:var(--vf-button) !important;
+  }
+}
+body > main[role=alert] {
+  margin-block:12vh; background:var(--vf-glass-fill); color:var(--text-strong);
+  border:1px solid var(--vf-glass-edge); border-radius:var(--radius-panel);
+  box-shadow:var(--vf-glass-inset),var(--vf-glass-depth);
+}
+#app > .min-h-screen:has(.vf-brand-logo-load) .vf-brand-mark {
+  padding:22px 28px; border-radius:var(--radius-panel); background:var(--vf-glass-fill);
+  box-shadow:var(--vf-glass-inset),var(--vf-glass-depth);
+}

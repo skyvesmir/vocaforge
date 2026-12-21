@@ -630,10 +630,11 @@
   }
   function bindBack() { const b = $('#back-btn'); if (b) b.onclick = () => VF.go('home'); }
 
-  function quit() {
-    if (VF.STATE.session && VF.STATE.session.answered > 0 ? confirm('学習を終了しますか？（ここまでの進捗は保存済みです）') : true) {
-      VF.go('home');
-    }
+  async function quit() {
+    const session = VF.STATE.session;
+    if (session?.answered > 0 && !await window.__VFApp.dialog('学習を終了しますか？（ここまでの進捗は保存済みです）',
+      { title: '今回の学習', action: '終了する' })) return;
+    if (VF.STATE.session === session) VF.go('home');
   }
 
   function showEtymDetail(e, opener) {

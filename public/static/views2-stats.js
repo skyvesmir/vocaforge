@@ -44,13 +44,13 @@
           '<span class="text-xs text-slate-400 w-5 text-right shrink-0">' + (i + 1) + '</span>' +
           '<div class="min-w-0 flex-1">' +
             '<div class="flex items-center gap-1.5 font-bold text-sm min-w-0"><span class="truncate">' + esc(w.term) + '</span>' +
-              (w.leech ? '<span class="shrink-0 text-[11px] font-bold text-rose-400 bg-rose-500/10 rounded px-1 py-0.5">リーチ</span>' : '') +
+              (w.leech ? '<span class="shrink-0 text-xs font-bold text-rose-400 bg-rose-500/10 rounded px-1 py-0.5">リーチ</span>' : '') +
             '</div>' +
             '<div class="text-xs text-slate-400 truncate">' + esc((w.meaning || '').replace(/<br\s*\/?>/gi, ' ／ ')) + '</div>' +
           '</div>' +
           '<div class="text-right shrink-0">' +
             render(w) +
-            '<div class="text-[11px] text-slate-400">' + (deckJa[w.deck] || w.deck) + '</div>' +
+            '<div class="text-xs text-slate-400">' + (deckJa[w.deck] || w.deck) + '</div>' +
           '</div>' +
         '</div>').join('');
     };
@@ -78,7 +78,7 @@
       const label = mature ? '成熟' : '学習中';
       const days = w.stab >= 1 ? Math.round(w.stab) + '日' : '<1日';
       return '<div class="text-xs font-bold ' + (mature ? 'text-emerald-300' : 'text-sky-300') + '">' +
-        '難' + w.diff.toFixed(1) + '<span class="text-[11px] text-slate-400 font-normal"> / ' + label + '</span></div>';
+        '難' + w.diff.toFixed(1) + '<span class="text-xs text-slate-400 font-normal"> / ' + label + '</span></div>';
     });
     const fsrsSection = weakBox(
       '定着の途中・推定難易度が高いカード',
@@ -92,7 +92,7 @@
     const missTop = missWeak.slice(0, 30);
     const missRows = weakRowsHtml(missTop, w =>
       '<div class="text-xs font-bold text-rose-300">' + esc(w.lapses) +
-        '<span class="text-[11px] text-slate-400 font-normal">回</span></div>');
+        '<span class="text-xs text-slate-400 font-normal">回</span></div>');
     const missSection = weakBox(
       'もう一度を押した回数（練習を含む）',
       '（回数が多い順・上位30）',
@@ -140,9 +140,9 @@
     function chart(title, vals, maxVal, fmt, totalLabel) {
       if (!vals.some(v => v > 0)) return '<section class="vs-chart-panel bg-slate-900"><header><h2>'+title+'</h2><span>直近14日</span></header><p class="vs-stats-note">'+(title === '学習量' ? 'まだ学習の記録はありません。カードに解答すると、ここに学習量が表示されます。' : 'まだ勉強時間の記録はありません。カードを解く・めくると記録されます。')+'</p></section>';
       const desc = vals.map((v, i) => days[i].key + '：' + fmt(v)).join('、');
-      const columns = vals.map((v,i) => '<li title="'+days[i].key+'：'+fmt(v)+'"><div class="vs-column-area"><i'+(i===13?' class="vs-last-column"':'')+' style="height:'+(v/maxVal*100)+'%"></i></div><span>'+String(Number(days[i].key.slice(-2)))+'</span></li>').join('');
+      const columns = vals.map((v,i) => '<li data-day="'+days[i].key+'：'+fmt(v)+'"><div class="vs-column-area"><i'+(i===13?' class="vs-last-column"':'')+' style="height:'+(v/maxVal*100)+'%"></i></div><span>'+String(Number(days[i].key.slice(-2)))+'</span></li>').join('');
       return '<section class="vs-chart-panel bg-slate-900"><header><h2>'+title+'</h2><span>直近14日</span></header><div class="vs-chart-reading">'+totalLabel+'</div>' +
-        '<div class="vs-chart-area"><div class="vs-axis" aria-hidden="true"><span>'+fmt(maxVal)+'</span><span>0</span></div><ol class="vs-plot" role="img" aria-label="'+title+'。'+desc+'">'+columns+'</ol></div><div class="vs-chart-foot"><span>'+days[0].key.replaceAll('-','/')+' から</span><span><i></i>今日</span></div></section>';
+        '<div class="vs-chart-area"><div class="vs-axis" aria-hidden="true"><span>'+fmt(maxVal)+'</span><span>0</span></div><ol class="vs-plot" tabindex="0" role="img" aria-label="'+title+'。'+desc+'">'+columns+'</ol></div><div class="vs-chart-foot"><span>'+days[0].key.replaceAll('-','/')+' から</span><span><i></i>今日</span></div></section>';
     }
     // 記憶ステージはBundle5（焼き入れバー＋台帳）
     const pMature = st.total ? Math.max(0, Math.min(100, (st.nMature / st.total) * 100)) : 0;

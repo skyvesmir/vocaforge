@@ -1,0 +1,36 @@
+/* Confirmation and notice sheets share the detail dialog's material. */
+.vf-dialog {
+  position:fixed; inset:0; z-index:60; display:grid; place-items:center;
+  padding:16px; overscroll-behavior:contain;
+}
+.vf-dialog-panel {
+  width:min(100%,26rem); min-width:0; max-height:calc(100vh - 32px);
+  max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain;
+  padding:clamp(18px,5vw,26px); border:1px solid var(--vf-glass-edge);
+  border-radius:28px; color:var(--app-text); overflow-wrap:anywhere;
+}
+.vf-dialog-panel header { display:flex; gap:12px; align-items:center; }
+.vf-dialog-panel header > span {
+  display:grid; place-items:center; flex:none; width:40px; height:40px; border-radius:50%;
+}
+.vf-dialog-panel h2 { font-size:1.125rem; line-height:1.45; font-weight:800; }
+.vf-dialog-panel p { margin:16px 0 22px; white-space:pre-line; line-height:1.75; font-size:.9375rem; }
+.vf-dialog-panel footer { display:flex; flex-wrap:wrap; gap:10px; }
+.vf-dialog-panel button { flex:1 1 8rem; font-size:.9375rem; padding-inline:10px; border-radius:999px; }
+.vf-dialog-panel footer:has([data-dialog="alternative"]) button { flex-basis:100%; }
+.vf-dialog-panel button:focus-visible { outline:2px solid var(--app-text); outline-offset:3px; }
+/* The modal stack owns ordering even when a return prompt interrupts a menu. */
+body > [role=dialog][inert] { z-index:49 !important; }
+#study-return-dialog > div:first-child {
+  max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain;
+}
+.vf-dialog-panel { display:flex; flex-direction:column; }
+.vf-dialog-panel :is(header,footer) { flex:none; }
+.vf-dialog-panel p { overflow:auto; overscroll-behavior:contain; min-height:2.1em; }
+@media (max-height:390px) {
+  .vf-dialog { padding:6px; }
+  .vf-dialog-panel { padding:12px; max-height:calc(100dvh - 12px); }
+  .vf-dialog-panel p { margin:6px 0 10px; }
+  .vf-dialog-panel footer { gap:6px; }
+  .vf-dialog-panel footer:has([data-dialog="alternative"]) button { flex-basis:7rem; }
+}

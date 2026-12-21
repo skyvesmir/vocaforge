@@ -100,13 +100,15 @@ with sync_playwright() as pw:
             page.locator('#fc-back').click()
     if args.case in ('all','settings'):
         nav('settings')
-        expect(page.locator('#vf-glass-quality')).to_have_value('full')
+        expect(page.locator('#vf-glass-quality')).to_have_js_property('value', 'full')
         check('settings',['nav.fixed','details[data-sec=appearance]','[data-theme][aria-pressed=true]'])
         expect(page.get_by_role('switch',name='魔女文字',exact=True)).to_be_visible(timeout=45000)
-        page.locator('#vf-glass-quality').select_option('light')
+        page.locator('#vf-glass-quality').click()
+        page.get_by_role('option', name='軽量').click()
         expect(page.locator('.vf-optic')).to_have_count(0,timeout=30000)
         expect(page.locator('.vf-glass-mount')).to_have_count(0)
-        page.locator('#vf-glass-quality').select_option('full')
+        page.locator('#vf-glass-quality').click()
+        page.get_by_role('option', name='立体').click()
         check('restored',['nav.fixed','details[data-sec=appearance]'])
     if args.case in ('all','study'):
         nav('decks')

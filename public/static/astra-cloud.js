@@ -27,9 +27,10 @@
     await vault.bindDevice(nonce);
     localStorage.setItem(key,JSON.stringify({owner,nonce}));
   }
-  function offlineSession() {
+  async function offlineSession() {
     const uid = remembered();
-    if (!uid || !confirm('この端末でオフライン利用を許可したアカウントの学習記録を開きますか？ 共有端末では開かないでください。'))
+    if (!uid || !await g.__VFApp.dialog('この端末でオフライン利用を許可したアカウントの学習記録を開きますか？ 共有端末では開かないでください。',
+      { title: 'オフライン学習', action: '記録を開く' }) || remembered() !== uid)
       throw new Error('通信できません。初回利用時と共有端末ではオンライン接続が必要です。');
     return {protocol:2, user:{uid,name:'オフライン学習'}, enabled:true, fixture:false, offline:true};
   }

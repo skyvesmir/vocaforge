@@ -93,7 +93,19 @@ def session_path(page):
     assert page.evaluate('Store.getLogs().length') == 1, 'A shortcut behind the dialog graded the answer'
     page.keyboard.press('Escape')
     expect(open_detail).to_be_focused()
-    page.get_by_role('button', name='出題をやめる').click()
+    quit_button = page.get_by_role('button', name='出題をやめる')
+    quit_button.click()
+    decision = page.get_by_role('dialog', name='今回の学習')
+    expect(decision).to_contain_text('学習を終了しますか？')
+    expect(decision.get_by_role('button', name='キャンセル')).to_be_focused()
+    page.keyboard.press('Shift+Tab')
+    expect(decision.get_by_role('button', name='終了する')).to_be_focused()
+    page.keyboard.press('1')
+    page.keyboard.press('Escape')
+    expect(quit_button).to_be_focused()
+    assert page.evaluate('Store.getLogs().length') == 1
+    quit_button.click()
+    decision.get_by_role('button', name='終了する').click()
     expect(page.get_by_role('heading', name='VocaForge')).to_be_visible()
     assert page.evaluate('Store.getLogs().length') == 1
     print('PASS exactly one grade saved, dialog shortcut blocked, ungraded exit', flush=True)
@@ -244,17 +256,13 @@ def verify(browser, args):
         context.route_web_socket('**/*', lambda socket: socket.close())
         page = context.new_page()
         page.set_default_timeout(4000)
-        errors, confirmations, resources = [], [], set()
+        errors, resources = [], set()
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('response', lambda response: resources.add(urlsplit(response.url).path) if response.ok else None)
 
         def handle_dialog(dialog):
-            if dialog.type == 'confirm' and dialog.message.startswith('学習を終了しますか？'):
-                confirmations.append(dialog.message)
-                dialog.accept()
-            else:
-                errors.append(f'Unexpected {dialog.type}: {dialog.message}')
-                dialog.dismiss()
+            errors.append(f'Unexpected {dialog.type}: {dialog.message}')
+            dialog.dismiss()
 
         page.on('dialog', handle_dialog)
         try:
@@ -276,7 +284,6 @@ def verify(browser, args):
             colors = '(el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]'
             primary_colors = primary.evaluate(colors)
             session_path(page)
-            assert len(confirmations) == 1, confirmations
             browse_path(page)
             nav(page, 'stats')
             expect(page.get_by_text('学習統計', exact=True)).to_be_visible()
@@ -292,7 +299,7 @@ def verify(browser, args):
             settings_path(page)
             assert '/static/glass.js' in resources
             # In Auto the capability check must skip the entire optical surface bundle on CPU-only devices.
-            expect(page.locator('#vf-glass-quality')).to_have_value('auto')
+            expect(page.locator('#vf-glass-quality')).to_have_js_property('value', 'auto')
             assert not any(path.startswith('/static/glass-chunks/surfaces-') for path in resources), resources
             assert not blocked, blocked
             expect(page.locator('[data-vfg]')).to_have_count(0)
