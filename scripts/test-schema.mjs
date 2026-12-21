@@ -54,8 +54,22 @@ test('dictionary identity, real groups and category names survive validation', (
   }
   cardSources.push(leapIds.filter(id => wordById.has(id))
     .map((id, i) => normWordLeap({ ...wordById.get(id), leapSection: Math.floor(i / 100) + 1 })));
-  for (const [id, linked] of Object.entries(read('etym_links'))) ids.push(id, ...linked);
-  assert.equal(ids.length, 24024);
+  // Keep dictionary coverage independent of the link graph regenerated in #68.
+  assert.equal(ids.length, 17955);
+  const wordIds = new Set(read('words_full').map(word => word.id));
+  const etymIds = new Set(DATA.etym.map(card => card.id));
+  const links = Object.entries(read('etym_links'));
+  assert.equal(links.length, 3295);
+  let edges = 0;
+  for (const [id, linked] of links) {
+    assert.ok(wordIds.has(id), 'unknown word: ' + id);
+    assert.ok(Array.isArray(linked) && linked.length > 0, 'empty links: ' + id);
+    assert.equal(new Set(linked).size, linked.length, 'duplicate link: ' + id);
+    for (const target of linked) assert.ok(etymIds.has(target), 'unknown etymology: ' + target);
+    edges += linked.length;
+    ids.push(id, ...linked);
+  }
+  assert.equal(edges, 4927);
   const categories = new Set();
   const themes = {};
   for (const cards of cardSources) {
