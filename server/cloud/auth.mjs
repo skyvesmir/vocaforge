@@ -1,7 +1,7 @@
 const loginName = '__Host-vf_cloud_pkce';
 const sessionName = '__Host-vf_cloud_session';
 const loginLifetime = 10 * 60;
-const sessionLifetime = 12 * 60 * 60;
+const sessionLifetime = 30 * 24 * 60 * 60;
 
 const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const namespacePattern = /^[A-Za-z0-9_-]{22}$/;
