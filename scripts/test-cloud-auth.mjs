@@ -193,6 +193,22 @@ test('a callback without its matching browser verifier or with ambiguous input f
   assert.equal(stolen.headers.getSetCookie().length, 0);
 });
 
+test('the app session outlives a day instead of ending 12 hours after login', async () => {
+  const { auth, expire, login } = setup();
+  const jar = browser();
+  const callback = await login(jar, alice, 'lifetime_code');
+  const gate = callback.headers.getSetCookie().find(c => c.startsWith('__Host-vf_cloud_gate_'));
+  assert.match(gate, new RegExp('Max-Age=' + 30 * 24 * 60 * 60 + ';'));
+  jar.save(callback);
+  const now = Date.now;
+  Date.now = () => now() + 7 * 24 * 60 * 60 * 1000;
+  try {
+    expire();
+    const result = await auth.handle(jar.request('/astra/session'));
+    assert.deepEqual((await result.json()).user, viewer(alice));
+  } finally { Date.now = now; }
+});
+
 test('expired access gets a rotation verified against the same Supabase user', async () => {
   const { auth, calls, expire, login } = setup();
   const jar = browser();
