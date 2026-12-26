@@ -5,9 +5,9 @@ import {Switch} from './kit/controls/Switch'
 import {RangeSlider} from './kit/controls/RangeSlider'
 import {GlassSelect} from './kit/glass-select'
 import {applyQuality} from './quality'
-applyQuality('full',false)
+const startLite=location.search==='?lite';applyQuality(startLite?'light':'full',false)
 function Gate(){
- const [on,change]=useState(false),[deck,set]=useState('words'),[n,amount]=useState(30),[lite,toggle]=useState(false),[count,add]=useState(0)
+ const [on,change]=useState(false),[deck,set]=useState('words'),[n,amount]=useState(30),[lite,toggle]=useState(startLite),[count,add]=useState(0)
  return <><GlassStyles/><div className="vf-wall"/><main className="vf-probe" key={String(lite)}>
  <GlassCard surface="hybrid" className="p-6 grid gap-6">
  <h1>VocaForge · 学習設定</h1>
