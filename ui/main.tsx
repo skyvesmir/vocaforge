@@ -80,6 +80,8 @@ function props(el:HTMLElement){
  }
  res.className=(res.className||'').split(/\s+/).map((c:string)=>{
   if(/^(hover:|active:)?(bg-slate-9|backdrop-blur|active:scale-|hover:bg-|hover:text-|transition)/.test(c))return ''
+  if(/^text-\[(9|10|11)px\]$/.test(c))return 'text-xs'
+  if(c==='bg-brand')return 'vf-btn-primary'
   if(c.startsWith('text-slate-'))return /[45]00/.test(c)?'vf-dim':'vf-ink'
   if(c.startsWith('border-slate-')||c.startsWith('divide-slate-'))return 'vf-rule'
   if(c.startsWith('bg-slate-'))return 'vf-wash'
@@ -109,7 +111,7 @@ function Disclosure({source}:{source:HTMLElement}){
 function children(parent:Node,except?:Node):ReactNode{
  return Array.from(parent.childNodes,(node,i)=>node===except?null:
   node.nodeType===Node.TEXT_NODE?node.textContent:
-  node instanceof HTMLElement||node instanceof SVGElement?<Fragment key={i}>{component(node as HTMLElement)}</Fragment>:null)
+  node instanceof HTMLElement||node instanceof SVGElement?<Fragment key={node.matches('#browse-results,.vf-karo,.relative:has(> #browse-q)')?i+':'+app.__browseFilter?.deck:i}>{component(node as HTMLElement)}</Fragment>:null)
 }
 function component(el:HTMLElement):ReactNode{
  const tag=el.localName
@@ -140,16 +142,16 @@ function component(el:HTMLElement):ReactNode{
   return <Outlet initial={children(el)} attrs={attrs} tag={tag}/>
  if(el.matches('div:has(> button[data-kb-align])')){
   return <GlassButtonGroup aria-label="キーボードの配置" className="w-full">{Array.from(el.querySelectorAll('button'),(b,i)=>
-   <GlassButtonGroupItem key={i} {...props(b)} className="flex-1">{b.textContent}</GlassButtonGroupItem>)}</GlassButtonGroup>
+   <GlassButtonGroupItem key={i} {...props(b)} aria-pressed={b.classList.contains('vf-badge-ember')} className="flex-1">{b.textContent}</GlassButtonGroupItem>)}</GlassButtonGroup>
  }
  if(tag==='button'){
-  const primary=el.matches('.vf-cta,.vf-btn-primary,.kb-primary')
-  if(el.matches('[data-go=feedback]'))return <GlassActionButton size="lg" className="vf-feedback w-full mt-3" onAction={()=>app.VF.go('feedback')}>開発者へメッセージ</GlassActionButton>
+  const primary=el.matches('.vf-cta,.vf-btn-primary,.kb-primary,.bg-brand')
+  if(el.matches('[data-go=feedback]'))return <GlassActionButton size="lg" className="vf-feedback w-full mt-3" onAction={()=>undefined} sweep={{change:()=>{if(app.VF.STATE.route==='home')app.VF.go('feedback')}}}>開発者へメッセージ</GlassActionButton>
   return <GlassButton {...attrs} className={'vf-button '+cls} material={primary?'tinted':'clear'}>
    <span data-vf-label="" className="contents">{children(el)}</span>
   </GlassButton>
  }
- if(tag==='a')return <GlassButton asChild><a {...attrs}>{children(el)}</a></GlassButton>
+ if(tag==='a')return <GlassButton asChild className="vf-button" material={el.matches('.vf-btn-primary')?'tinted':'clear'}><a {...attrs}>{children(el)}</a></GlassButton>
  if(tag==='img'){
   if(el.matches('.vf-brand-logo')){delete attrs.hidden;attrs.alt='VocaForge'}
   return <img {...attrs}/>
@@ -164,7 +166,7 @@ function component(el:HTMLElement):ReactNode{
       app.__VFApp.render(true)
     }}>{document.documentElement.classList.contains('dark')?<Sun/>:<Moon/>}</GlassButton></div>
  }
- if(el.matches('.vt-today,.vf-sess-stage,.vs-stat-summary,.vs-chart-panel,.vf-karo-bubble,#fc-card,section[aria-label="デッキ"],.bg-slate-900:not(.vb-assembly,header,.fixed,.sticky)')&&!el.matches('section[aria-label="デッキ"] > div,.vs-weak-grid > section,.vs-weak-lists')){
+ if(el.matches('.vt-today,.vf-sess-stage,.vs-stat-summary,.vs-chart-panel,.vf-karo-bubble,#fc-card,section[aria-label="デッキ"],.bg-slate-900:not(.vb-assembly,header,.fixed,.sticky)')&&!el.matches('section[aria-label="デッキ"] > div,#browse-results > div,.vs-weak-grid > section,.vs-weak-lists')){
    if(tag==='section')attrs.role='region'
    return <Panel attrs={attrs} responsive={el.matches('.vt-today,.vf-sess-stage,#fc-card,section,.vs-chart-panel')}>{children(el)}</Panel>
  }
@@ -178,10 +180,35 @@ function parse(html:string){
  template.innerHTML=html
  return children(template.content)
 }
+let stopped=false
+// The application is inert after a fatal storage error. Keep its dialog
+// host alive so an interrupted restore can still report the rollback.
+function stop(message:string){
+ if(stopped)return
+ stopped=true
+ flushSync(()=>root.unmount())
+ container.remove()
+ const main=document.body.appendChild(document.createElement('main'))
+ main.className='mx-auto max-w-lg p-8 leading-relaxed'
+ main.setAttribute('role','alert')
+ const fatal=createRoot(main)
+ flushSync(()=>fatal.render(<><GlassStyles/><Wallpaper/><Panel responsive={false} attrs={{className:'p-6'}}>
+  <p>{message}</p>
+  <GlassButton className="w-full mt-5" onClick={()=>location.reload()}>再読み込み</GlassButton>
+ </Panel></>))
+}
 function render(host:HTMLElement,html:string){
- const view=<Fragment key={++sequence}>{parse(html)}</Fragment>
+ if(stopped)return
+ const template=document.createElement('template')
+ template.innerHTML=html
+ const screen=template.content
+ // Keep the lens mounted while the user changes a deck. The search form,
+ // results and hint have their own per-deck DOM state and reset together.
+ const deck=host===container&&screen.querySelector('.vf-tab-row,.vb-rail-3')
+ const key=deck?app.VF.STATE.route:++sequence
+ const view=<Fragment key={key}>{children(screen)}</Fragment>
  if(host===container){
-  const active=html.match(/<nav data-current="([^"]+)"/)?.[1]
+  const active=screen.querySelector<HTMLElement>('nav')?.dataset.current
   flushSync(()=>root.render(<><GlassStyles/><Wallpaper/>{view}
    {active&&<Navigation key={document.documentElement.dataset.quality} active={active}/>}</>))
   return
@@ -190,5 +217,5 @@ function render(host:HTMLElement,html:string){
  if(!update)throw Error('Unregistered UI region: '+host.id)
  flushSync(()=>update(view))
 }
-app.VFUI={render}
+app.VFUI={render,stop}
 installDialogs(parse)

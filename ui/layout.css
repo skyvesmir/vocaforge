@@ -62,8 +62,8 @@ span[class*="vf-badge-"]{background:color-mix(in srgb,currentColor 11%,transpare
 .vf-karo-bubble-static{padding-right:1.2rem}
 .vf-karo-name{color:var(--vf-ember);font-weight:bold;margin-bottom:.3rem}
 .vf-button.vf-karo-close{position:absolute;right:.4rem;top:.4rem;height:40px;width:40px;padding:0}
-.vf-control,.vf-control>[data-theme]{width:100%;min-width:0}
-.vf-control>[data-theme]{justify-content:space-between}
+.vf-control,.vf-control>div.inline-flex{width:100%;min-width:0}
+.vf-control>div.inline-flex{justify-content:space-between}
 .vf-quality,.vf-set-group-title{padding-block:.9rem}
 .vf-quality p{margin-top:.5rem}
 .vf-disclosure{margin-bottom:.8rem;width:100%}
@@ -77,3 +77,15 @@ span[class*="vf-badge-"]{background:color-mix(in srgb,currentColor 11%,transpare
  .vf-panel[aria-label="デッキ"]{padding:1rem}
 }
 @media(forced-colors:active){.vf-wall{display:none}.vf-panel,.vf-button{border:1px solid}}
+
+.vf-range>div{max-width:none}
+.vf-range>div>div:has(>label){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.vf-button.vf-btn-primary{background:var(--vf-accent);color:var(--vf-on-accent)}
+.vf-button.vf-iconbtn{padding:0;width:44px}
+.vf-button[data-kb-align][aria-pressed=true]{color:var(--vf-ember)}
+.vf-button.vf-cta,.vf-button.vf-btn-primary{border-color:transparent}
+@media(forced-colors:active){
+ [role=switch]{box-shadow:0 0 0 2px CanvasText;outline:2px solid CanvasText;outline-offset:1px}
+ [role=switch][aria-checked=true]{outline-color:Highlight}
+ [role=switch]:focus-visible{outline:3px double Highlight;outline-offset:4px}
+}

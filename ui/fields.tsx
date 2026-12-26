@@ -54,14 +54,14 @@ export function Field({source,label,description}:{source:HTMLInputElement|HTMLSe
    if(ref.current.checked!==next)reset(v=>v+1)
   }
  }
- const Control=source.classList.contains('toggle')||source.classList.contains('appearance-none')?Switch:Checkbox
+ const Control=id==='offline-device'?Checkbox:Switch
  const range=source instanceof HTMLInputElement&&source.type==='range'
  return <div className={'vf-control '+(range?'vf-range':'')} data-field={id||source.dataset.set||source.dataset.kb}>
   <input {...data} hidden tabIndex={-1} aria-hidden="true" id={id} ref={ref}
    type={range?'range':toggle?'checkbox':'hidden'} defaultValue={source.getAttribute('value')??value}
    defaultChecked={toggle?checked:undefined} min={source.getAttribute('min')??undefined}
    max={source.getAttribute('max')??undefined} step={source.getAttribute('step')??undefined}/>
-  {toggle?<Control key={version} label={label} description={description} checked={checked} onChange={flip} disabled={disabled}/>:
+  {toggle?<Control key={version} {...(Control===Switch?{labelSide:'left' as const}:{})} label={label} description={description} checked={checked} onChange={flip} disabled={disabled}/>:
    source instanceof HTMLSelectElement?<GlassSelect className="w-full!" label={label} value={value} onValueChange={update}
     options={[...source.options].map(o=>({value:o.value,label:o.text,disabled:o.disabled}))}/>:
    <RangeSlider label={label} value={Number(value)} min={Number(source.min)} max={Number(source.max)} step={Number(source.step||1)}

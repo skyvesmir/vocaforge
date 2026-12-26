@@ -20,7 +20,7 @@
 .vt-today-action p,.vt-dock{margin-top:.85rem;text-align:center;font-size:.8rem}
 .vt-cap-note{margin-bottom:1rem}
 .vb-flash-icon{width:42px;height:42px;border-radius:1rem;background:var(--vf-wash);color:var(--vf-ember)}
-#browse-results>.vf-panel{background:none;border:0;overflow:visible}
+.dark #browse-results .vf-button[data-detail]:not([data-glass-ready]){background-color:color-mix(in srgb,var(--vf-base) 72%,transparent)}
 #browse-results .vf-button[data-detail]{margin-bottom:.45rem;padding:.7rem 1.2rem;border:0}
 .vs-stats{max-width:60rem}
 .vs-brand.vf-button{padding:0 1rem;width:10rem}

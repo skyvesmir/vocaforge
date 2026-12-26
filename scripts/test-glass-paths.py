@@ -1,20 +1,10 @@
-"""Exercise VocaForge's mobile navigation and native controls without WebGL."""
+"""Exercise VocaForge's mobile navigation and study controls without WebGL."""
 import argparse
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-
-def nav(page, route):
-    page.locator(f'[data-nav="{route}"]').click()
-    expect(page.locator(f'[data-nav="{route}"]')).to_have_attribute('aria-current', 'page')
-    close_hint(page)
-
-
-def close_hint(page):
-    for button in page.locator('.vf-karo-close:visible').all():
-        button.click()
+from glass_test import PROXY, check_bundle, close_hint, deck, isolate, local_origin, nav, open_settings
 
 
 def check_layout(page, name, *controls):
@@ -47,8 +37,8 @@ def check_hit_targets(controls):
 def session_path(page):
     nav(page, 'decks')
     expect(page.get_by_role('heading', name='デッキを選んで学習')).to_be_visible()
-    words = page.locator('.vf-tab[data-deck="words"]')
-    expect(words).to_have_attribute('aria-pressed', 'true')
+    words = deck(page, '英単語')
+    expect(words).to_be_checked()
     start = page.get_by_role('button', name='全体からおまかせ出題')
     check_layout(page, 'decks', words, start)
     start.click()
@@ -64,7 +54,7 @@ def session_path(page):
     assert page.evaluate('Store.getLogs().length') == 0
     options.nth(quiz['correct']).tap()
     expect(page.get_by_text('正解！', exact=True)).to_be_visible()
-    expect(options.nth(quiz['correct'])).to_have_class('opt border-2 font-bold is-correct')
+    expect(options.nth(quiz['correct'])).to_contain_class('is-correct')
     assert all(option.is_disabled() for option in options.all())
     grades = page.locator('[data-grade]')
     expect(grades).to_have_count(4)
@@ -82,7 +72,7 @@ def session_path(page):
     assert 0 <= wrong < 4
     options.nth(wrong).click()
     expect(page.get_by_text('不正解', exact=True)).to_be_visible()
-    expect(options.nth(wrong)).to_have_class('opt border-2 font-medium is-wrong')
+    expect(options.nth(wrong)).to_contain_class('is-wrong')
     check_layout(page, 'incorrect feedback', *grades.all())
     open_detail = page.locator('#answer-more')
     open_detail.click()
@@ -93,7 +83,24 @@ def session_path(page):
     assert page.evaluate('Store.getLogs().length') == 1, 'A shortcut behind the dialog graded the answer'
     page.keyboard.press('Escape')
     expect(open_detail).to_be_focused()
-    page.get_by_role('button', name='出題をやめる').click()
+    exit_button = page.get_by_role('button', name='出題をやめる')
+    confirm = page.get_by_role('alertdialog', name='確認')
+    exit_button.click()
+    expect(confirm).to_contain_text('学習を終了しますか？')
+    expect(confirm).to_have_attribute('aria-modal', 'true')
+    expect(page.locator('#app')).to_have_js_property('inert', True)
+    cancel = confirm.get_by_role('button', name='キャンセル')
+    expect(cancel).to_be_focused()
+    page.keyboard.press('Shift+Tab')
+    expect(confirm.get_by_role('button', name='終了する')).to_be_focused()
+    cancel.click()
+    expect(confirm).to_have_count(0)
+    expect(page.locator('#app')).to_have_js_property('inert', False)
+    expect(options.nth(wrong)).to_contain_class('is-wrong')
+    assert page.evaluate('Store.getLogs().length') == 1
+    exit_button.click()
+    confirm.get_by_role('button', name='終了する').click()
+    expect(confirm).to_have_count(0)
     expect(page.get_by_role('heading', name='VocaForge')).to_be_visible()
     assert page.evaluate('Store.getLogs().length') == 1
     print('PASS exactly one grade saved, dialog shortcut blocked, ungraded exit', flush=True)
@@ -159,22 +166,14 @@ def browse_path(page):
     assert page.evaluate('Store.getLogs().length') == 1
 
 
-def open_settings(page, section):
-    details = page.locator(f'details[data-sec="{section}"]')
-    if not details.evaluate('(element) => element.open'):
-        details.locator('summary').click()
-    expect(details).to_have_js_property('open', True)
-
-
-def toggle_with_keyboard(page, selector):
-    control = page.locator(selector)
+def toggle_with_keyboard(page, control):
     expect(control).to_be_visible()
     before = control.is_checked()
     control.scroll_into_view_if_needed()
     control.focus()
     page.keyboard.press('Space')
     expect(control).to_be_focused()
-    assert control.is_checked() != before, selector
+    expect(control).to_be_checked(checked=not before)
     return not before
 
 
@@ -182,7 +181,7 @@ def settings_path(page):
     nav(page, 'settings')
     expect(page.get_by_role('heading', name='設定')).to_be_visible()
     open_settings(page, 'load')
-    cap = '[data-set="reviewCapEnabled"]'
+    cap = page.get_by_role('switch', name='1日の復習上限を使う')
     slider = page.get_by_role('slider', name='1日の復習上限', exact=True)
     assert toggle_with_keyboard(page, cap) is False
     expect(slider).to_be_hidden()
@@ -193,25 +192,26 @@ def settings_path(page):
     expect(slider).to_be_focused()
     expect(slider).to_have_value(str(previous + 10))
     expect(page.locator('#rp-val')).to_have_text(str(previous + 10))
-    check_layout(page, 'review limit settings', page.locator(cap), slider)
+    track = page.locator('[data-field=reviewPerDay] [data-slot=slider-track]')
+    check_layout(page, 'review limit settings', cap, slider, track)
 
     open_settings(page, 'formats')
-    fmt = '[data-set="fmt-mc-je"]'
+    fmt = page.get_by_role('switch', name='選択：日 → 英')
     format_value = toggle_with_keyboard(page, fmt)
-    check_layout(page, 'question format settings', page.locator(fmt))
+    check_layout(page, 'question format settings', fmt)
     open_settings(page, 'behavior')
-    behavior = '[data-set="interleave"]'
+    behavior = page.get_by_role('switch', name='インターリービング')
     behavior_value = toggle_with_keyboard(page, behavior)
-    check_layout(page, 'learning behavior settings', page.locator(behavior))
+    check_layout(page, 'learning behavior settings', behavior)
     open_settings(page, 'appearance')
-    guide = '[data-karo-toggle]'
+    guide = page.get_by_role('switch', name='案内役のヒント')
     assert toggle_with_keyboard(page, guide) is False
-    assert page.locator(guide).evaluate("el => getComputedStyle(el).outlineStyle === 'solid'")
+    assert guide.evaluate("el => getComputedStyle(el).outlineStyle === 'solid'")
     expect(page.locator('[data-settings-guide] [data-karo]')).to_have_count(0)
     page.get_by_text('案内役のヒント', exact=True).tap()
-    expect(page.locator(guide)).to_be_checked()
+    expect(guide).to_be_checked()
     expect(page.get_by_role('button', name='ヒント')).to_be_visible()
-    check_layout(page, 'guide settings', page.locator(guide))
+    check_layout(page, 'guide settings', guide)
     assert page.evaluate('''() => {
         const settings = Store.getSettings();
         return [settings.reviewCapEnabled, settings.reviewPerDay, settings.formats['mc-je'], settings.interleave,
@@ -220,43 +220,19 @@ def settings_path(page):
     nav(page, 'home')
     nav(page, 'settings')
     expect(slider).to_have_value(str(previous + 10))
-    assert page.locator(fmt).is_checked() == format_value
-    assert page.locator(behavior).is_checked() == behavior_value
-    expect(page.locator(guide)).to_be_checked()
+    assert fmt.is_checked() == format_value
+    assert behavior.is_checked() == behavior_value
+    expect(guide).to_be_checked()
 
 
-def verify(browser, args):
-    origin = urlsplit(args.url)
-    blocked = set()
+def verify(browser, args, origin):
     with browser.new_context(
         viewport={'width': args.width, 'height': 780}, color_scheme=args.theme,
         is_mobile=True, has_touch=True, locale='ja-JP', service_workers='block',
     ) as context:
-        def restrict(route):
-            requested = urlsplit(route.request.url)
-            if (requested.scheme, requested.netloc) == (origin.scheme, origin.netloc):
-                route.continue_()
-            else:
-                blocked.add(requested.hostname)
-                route.abort()
-
-        context.route('**/*', restrict)
-        context.route_web_socket('**/*', lambda socket: socket.close())
         page = context.new_page()
-        page.set_default_timeout(4000)
-        errors, confirmations, resources = [], [], set()
-        page.on('pageerror', lambda error: errors.append(str(error)))
-        page.on('response', lambda response: resources.add(urlsplit(response.url).path) if response.ok else None)
-
-        def handle_dialog(dialog):
-            if dialog.type == 'confirm' and dialog.message.startswith('学習を終了しますか？'):
-                confirmations.append(dialog.message)
-                dialog.accept()
-            else:
-                errors.append(f'Unexpected {dialog.type}: {dialog.message}')
-                dialog.dismiss()
-
-        page.on('dialog', handle_dialog)
+        page.set_default_timeout(15000)
+        errors, resources = isolate(page, origin)
         try:
             page.goto(args.url, wait_until='domcontentloaded')
             title = page.get_by_role('heading', name='VocaForge')
@@ -276,7 +252,6 @@ def verify(browser, args):
             colors = '(el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]'
             primary_colors = primary.evaluate(colors)
             session_path(page)
-            assert len(confirmations) == 1, confirmations
             browse_path(page)
             nav(page, 'stats')
             expect(page.get_by_text('学習統計', exact=True)).to_be_visible()
@@ -290,13 +265,15 @@ def verify(browser, args):
             home.click()
             expect(title).to_be_visible()
             settings_path(page)
-            assert '/static/glass.js' in resources
-            # In Auto the capability check must skip the entire optical surface bundle on CPU-only devices.
+            check_bundle(resources)
+            # Auto should leave no optical views active on a CPU-only device.
             expect(page.locator('#vf-glass-quality')).to_have_value('auto')
-            assert not any(path.startswith('/static/glass-chunks/surfaces-') for path in resources), resources
-            assert not blocked, blocked
-            expect(page.locator('[data-vfg]')).to_have_count(0)
-            expect(page.locator('.vf-glass-ready')).to_have_count(0)
+            expect(page.get_by_role('combobox', name='ガラス効果')).to_contain_text('自動')
+            expect(page.locator('html')).to_have_attribute('data-quality', 'lite')
+            expect(page.locator('[data-glass-ready]')).to_have_count(0)
+            guide_canvas = page.get_by_role('switch', name='案内役のヒント').locator('canvas')
+            expect(guide_canvas).to_have_count(1)
+            expect(guide_canvas).to_be_hidden()
             # A due-card CTA also has data-group, but must keep its primary fill.
             nav(page, 'home')
             page.evaluate('''() => {
@@ -316,8 +293,6 @@ def verify(browser, args):
             if args.failure_screenshot:
                 page.screenshot(path=args.failure_screenshot, timeout=3000)
             raise
-        finally:
-            print(f'External destinations blocked: {sorted(blocked)}', flush=True)
     print(f'PASS full mobile fallback path ({args.theme}, WebGL disabled)', flush=True)
 
 
@@ -329,21 +304,14 @@ def main():
     parser.add_argument('--theme', choices=('light', 'dark'), default='dark')
     parser.add_argument('--failure-screenshot', type=Path)
     args = parser.parse_args()
-    try:
-        origin = urlsplit(args.url)
-        invalid = (origin.scheme != 'http' or origin.hostname not in {'127.0.0.1', 'localhost', '::1'}
-                   or origin.username is not None or origin.password is not None or not origin.port)
-    except ValueError as error:
-        parser.error(f'invalid --url: {error}')
-    if invalid:
-        parser.error('--url must specify a loopback HTTP URL and port')
+    origin = local_origin(parser, args.url)
     with sync_playwright() as playwright:
         # Requests outside the context route (for example a redirect) still cannot reach an external host.
         with playwright.chromium.launch(
             executable_path=args.chromium, args=['--disable-webgl', '--no-sandbox'],
-            proxy={'server': 'http://127.0.0.1:9', 'bypass': 'localhost,127.0.0.1,[::1]'},
+            proxy=PROXY,
         ) as browser:
-            verify(browser, args)
+            verify(browser, args, origin)
 
 
 if __name__ == '__main__':

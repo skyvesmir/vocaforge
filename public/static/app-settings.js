@@ -15,18 +15,20 @@
   function bindAccount() { return ns.bindAccount.apply(null, arguments); }
 
   function bindSettings() {
-    // 見出しの開閉を覚える（この端末だけ）
-    document.querySelectorAll('details[data-sec]').forEach(d => {
-      d.addEventListener('toggle', () => {
-        if (window.__setSettingsOpen) window.__setSettingsOpen(d.getAttribute('data-sec'), d.open);
-      });
-    });
+    function redrawSettings(button) {
+      const preview = document.querySelector('#kb-preview .kb-display')?.value;
+      const selector = ['data-kb-align', 'data-kb-reset', 'data-theme'].find(attr => button.hasAttribute(attr));
+      render(true);
+      const next = document.querySelector('#kb-preview .kb-display');
+      if (next && preview != null) next.value = preview;
+      if (selector) document.querySelector('button[' + selector + '="' + button.getAttribute(selector) + '"]')?.focus({ preventScroll: true });
+    }
     // 外観テーマ切替
     document.querySelectorAll('button[data-theme]').forEach(b => {
       if (!['light', 'auto', 'dark'].includes(b.dataset.theme)) return;
       b.onclick = () => {
         if (window.__applyTheme) window.__applyTheme(b.getAttribute('data-theme'));
-        render(); // ボタンの選択状態を更新
+        redrawSettings(b);
       };
     });
     // 魔女文字（見た目だけ）: ON/OFF と種類。学習データ・設定の同期には触れない
@@ -78,10 +80,10 @@
       el.onchange = () => { window.__setKbPrefs({ [el.getAttribute('data-kb-toggle')]: el.checked }); kbRefresh(); };
     });
     document.querySelectorAll('[data-kb-align]').forEach(b => {
-      b.onclick = () => { window.__setKbPrefs({ align: b.getAttribute('data-kb-align') }); render(); };
+      b.onclick = () => { window.__setKbPrefs({ align: b.getAttribute('data-kb-align') }); redrawSettings(b); };
     });
     document.querySelectorAll('[data-kb-reset]').forEach(b => {
-      b.onclick = () => { window.__setKbPrefs(window.__kbDefaults()); render(); };
+      b.onclick = () => { window.__setKbPrefs(window.__kbDefaults()); redrawSettings(b); };
     });
     const kbPv = document.getElementById('kb-preview');
     if (kbPv) kbPv.addEventListener('pointerdown', e => {

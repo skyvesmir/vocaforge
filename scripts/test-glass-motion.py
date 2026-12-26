@@ -1,189 +1,265 @@
-"""Sample actual WAAPI geometry in an empty loopback profile, without external traffic."""
+"""Measure the kit's springs, lenses and dialog transitions in a fresh loopback profile."""
 import argparse
+import base64
 from pathlib import Path
-from urllib.parse import urlsplit
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
+
+from glass_test import PROXY, SOFTWARE, check_bundle, choose_quality, close_hint, deck, isolate, local_origin, nav
 
 
-def verify(page, args):
+def snap(page, args, name):
+    if args.screenshots:
+        args.screenshots.mkdir(exist_ok=True, parents=True)
+        page.screenshot(path=args.screenshots / f'{args.theme}-{name}.png')
+
+
+def passed(label, *values):
+    print('PASS', label, *[round(v, 2) for v in values], flush=True)
+
+
+def verify_optics(page, args):
+    # The upstream button and travelling lens use the WebGL engine's frame driver.
+    # The no-WebGL branch intentionally places the flat highlight immediately.
+    page.add_init_script("localStorage.setItem('vf-astra:tester:vf-glass-quality', 'full')")
     page.goto(args.url, wait_until='domcontentloaded')
-    page.wait_for_selector('.vt-today .vf-cta')
-    page.evaluate('''() => {
-      window.findEl = s => document.querySelector(s);
-      window.tapEl = s => findEl(s).click();
-      window.box = s => {
-        const node = findEl(s), r = node.getBoundingClientRect(), c = getComputedStyle(node);
-        return {x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,h:r.height,
-          opacity:+c.opacity,corner:parseFloat(c.borderTopLeftRadius)};
-      };
-      window.sample = (s, t) => {
-        if (!findEl(s)) throw Error('Missing lens ' + s + ' reduce=' + matchMedia('(prefers-reduced-motion: reduce)').matches);
-        const a = findEl(s).getAnimations().find(a => a.constructor.name === 'Animation');
-        if (!a) throw Error('Missing animation on ' + s);
-        a.pause();
-        const ms = a.effect.getTiming().duration;
-        a.currentTime = ms * t;
-        return {...box(s), ms};
-      };
-      window.safeLens = s => {
-        const node = findEl(s);
-        return node.inert && node.ariaHidden === 'true' && !node.childNodes.length &&
-          getComputedStyle(node).pointerEvents === 'none';
-      };
-      findEl('.vf-karo-close')?.click();
-    }''')
-
-    def snap(name):
-        if args.screenshots:
-            args.screenshots.mkdir(exist_ok=True, parents=True)
-            page.screenshot(path=args.screenshots / f'{args.theme}-{name}.png')
-
-    def passed(label, *values):
-        print('PASS', label, *[round(v, 2) for v in values], flush=True)
-
-    # Physical pointer at an unchanged hit target. A touch-only browser may
-    # synthesize :active with a different delay, hence wait for the highlight.
-    cta = page.locator('.vt-today .vf-cta')
-    start = cta.bounding_box()
-    page.mouse.move(start['x'] + start['width'] / 2, start['y'] + start['height'] / 2)
-    page.mouse.down()
-    page.wait_for_function("""() => +getComputedStyle(findEl('.vt-today .vf-cta'),'::after').opacity > .25""")
-    assert cta.bounding_box() == start
-    assert cta.evaluate("el=>getComputedStyle(el.querySelector('span')).transform!=='none'")
-    snap('press')
-    page.mouse.move(1, 1)
-    page.mouse.up()
-    passed('press deformation, specular response, stable hit target')
-
-    # Seek into real animations and interrupt the moving selection twice.
-    for selector in ['[data-nav=decks]', '.vf-tab[data-deck=phrases]',
-                     '[data-nav=browse]', '[data-browse-tab=phrases]']:
-        first, middle, rebound, last = page.evaluate('''s => {
-          tapEl(s);
-          if (!safeLens('.vf-glide')) throw Error('Interactive visual layer');
-          return [0, .19, .5, .995].map(t => sample('.vf-glide',t));
-        }''', selector)
-        assert first['x'] < middle['x'] < last['x'] < rebound['x'], (selector, first, middle, rebound, last)
-        assert middle['w'] > min(first['w'], last['w']) and middle['h'] < last['h']
-        assert middle['opacity'] < first['opacity']
-        passed(selector + ' center x', *[p['x'] for p in (first, middle, rebound, last)])
-        page.evaluate("sample('.vf-glide',.19)")
-        if selector.startswith('.vf-tab'):
-            snap('stretch')
-            x1, x2 = page.evaluate('''() => {
-              const before = box('.vf-glide').x;
-              tapEl('.vf-tab[data-deck=words]');
-              return [before, sample('.vf-glide',0).x];
-            }''')
-            assert abs(x1 - x2) < .1
-            passed('interrupted start x', x1, x2)
-
-    page.evaluate("tapEl('#flash-entry'); tapEl('[data-fc-tab=words]')")
-    assert page.evaluate("safeLens('.vf-glide') && findEl('[data-fc-tab=words]').ariaPressed==='true'")
-    page.evaluate("tapEl('[data-fc-sec=all]')")
-    ratio = page.evaluate("""() => {
-      const style = getComputedStyle(findEl('#fc-next'));
-      function luminance(color) {
-        if (!color.startsWith('rgb(')) throw Error('Expected an opaque color: ' + color);
-        const [r,g,b] = color.match(/[0-9]+/g).map(c => {
-          const v = Number(c) / 255;
-          return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
-        });
-        return .2126*r + .7152*g + .0722*b;
-      }
-      const ink = luminance(style.color), fill = luminance(style.backgroundColor);
-      return (Math.max(ink,fill)+.05)/(Math.min(ink,fill)+.05);
-    }""")
-    assert ratio >= 4.5, ratio
-    passed('flashcard Next CSS color contrast', ratio)
-    snap('next')
-    page.evaluate("tapEl('#fc-exit'); tapEl('[data-nav=settings]'); findEl('.vf-karo-close')?.click()")
-    panel = 'details[data-sec=appearance]'
-    page.locator(panel).scroll_into_view_if_needed()
-    heights = page.evaluate('''async s => {
-      const values = [box(s).h];
-      for (const t of [.2, .1, .18, .22]) {
-        tapEl(s + ' summary');
-        await Promise.resolve(); // native open attribute observer
-        const a = sample(s, 0);
-        if (Math.abs(a.h-values.at(-1)) > 1) throw Error('Jump during reversal');
-        const mid = sample(s, t);
-        if (mid.corner <= 22) throw Error('No curvature change');
-        if (!findEl(s).open && !findEl(s+' > div').inert) throw Error('Closing content interactive');
-        values.push(mid.h);
-      }
-      return values;
-    }''', panel)
-    assert heights[0] > heights[1] < heights[2] > heights[3] < heights[4]
-    passed('settings reversal height', *heights)
-    snap('menu')
+    button = page.locator('.vt-today .vf-cta')
+    expect(button).to_be_visible(timeout=60000)
+    close_hint(page)
+    button.scroll_into_view_if_needed()
+    print('Optical viewport', page.evaluate('''() => [
+      document.documentElement.dataset.quality, innerWidth, innerHeight, devicePixelRatio,
+      document.querySelector('.vt-today .vf-cta').getBoundingClientRect().top,
+      document.querySelectorAll('[data-glass-ready]').length]'''), flush=True)
+    page.wait_for_selector('.vt-today[data-glass-ready] .vf-cta[data-glass-ready]')
     page.evaluate("""() => {
-        const fold = findEl('[data-vf-fold]').getAnimations().find(a => a.constructor.name === 'Animation');
-        fold.play();
+      window.cta = document.querySelector('.vt-today .vf-cta');
+      window.card = cta.closest('.vt-today');
+      window.pixels = el => {
+        const c = el.querySelector(':scope > canvas');
+        if (!c || !c.width || !c.height || c.ariaHidden !== 'true' ||
+            getComputedStyle(c).pointerEvents !== 'none') throw Error('Unsafe or missing lens');
+        return c.getContext('2d').getImageData(0,0,c.width,c.height).data
+          .reduce((sum, n, i) => (sum + n * (i+1)) >>> 0, 0);
+      };
+      window.resting = pixels(cta);
     }""")
-    page.wait_for_selector('[data-vf-fold]', state='detached')
-    assert page.evaluate("findEl('[data-sec=appearance]').open && !findEl('[data-sec=appearance] > div').inert")
-    assert page.evaluate("tapEl('[data-theme=dark]'); safeLens('.vf-glide')")
-    passed('flashcard and theme selections, no stuck inert state')
-    page.evaluate("tapEl('[data-theme=auto]'); tapEl('[data-nav=browse]'); findEl('.vf-karo-close')?.click()")
-    start, mid, end = page.evaluate('''() => {
-      findEl('[data-detail]').focus();
-      tapEl('[data-detail]');
-      return [0,.22,.995].map(t=>sample('[role=dialog] > div',t));
-    }''')
-    assert mid['h'] > start['h'] and mid['h'] < end['h'] and abs(start['y'] - end['y']) > 1
-    assert mid['corner'] < start['corner'] and mid['opacity'] > start['opacity']
-    page.evaluate("sample('[role=dialog] > div',.26)")
-    assert page.evaluate("findEl('#app').inert && document.activeElement===findEl('[role=dialog]')")
-    snap('dialog')
-    passed('modal height', start['h'], mid['h'], end['h'])
-    assert page.evaluate("""() => {
-      const before = box('[role=dialog] > div');
-      tapEl('#vf-close');
-      const after = sample('.vf-dismiss',0);
-      return safeLens('.vf-dismiss') && Math.abs(before.y-after.y)<1 && Math.abs(before.h-after.h)<1 &&
-        !findEl('[role=dialog]') && !findEl('#app').inert && document.activeElement===findEl('[data-detail]');
-    }""")
-    page.evaluate("tapEl('[data-detail]'); sample('[role=dialog] > div', .2)")
-    page.keyboard.press('Escape')
-    assert page.evaluate("!findEl('[role=dialog]') && !findEl('#app').inert")
-    passed('interrupted dismissal, immediate focus return, reopen, Escape')
+    box = button.bounding_box()
+    layout = button.evaluate('el => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]')
+    x, y = box['x'] + box['width'] / 2, box['y'] + box['height'] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.wait_for_function("cta.style.scale && card.style.scale && resting && pixels(cta) !== resting")
+    assert button.evaluate('el => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight]') == layout
+    snap(page, args, 'press')
+    page.mouse.move(x, y - box['height'] - 35)
+    page.wait_for_function('y => cta.style.translate && cta.getBoundingClientRect().top < y - 1', arg=box['y'])
+    snap(page, args, 'pull')
+    page.mouse.up()
+    page.wait_for_function("!cta.style.translate && !cta.style.scale && !card.style.scale")
+    assert page.evaluate("cta.isConnected && VF.STATE.route === 'home'")
+    passed('press, optical pixel change, panel response, pull and release at unchanged layout')
 
-    page.evaluate("tapEl('[data-nav=settings]'); sample('.vf-glide', .2)")
+    bar = page.get_by_role('tablist', name='画面')
+    pill = bar.locator('[data-glass-highlight]')
+    expect(bar).to_have_attribute('data-glass-ready', '', timeout=30000)
+    original = bar.element_handle()
+    start = pill.bounding_box()
+    x, y = start['x'] + start['width'] / 2, start['y'] + start['height'] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + start['width'] * 1.6, y)
+    page.wait_for_function("""([el,x]) => el.closest('[data-glass-moving]') &&
+      el.getBoundingClientRect().left > x + 10 && +getComputedStyle(el).opacity < 1""",
+                           arg=[pill.element_handle(), start['x']])
+    middle = pill.bounding_box()
+    assert middle['width'] != start['width'] or middle['height'] != start['height']
+    lens = bar.locator(':scope > canvas').last
+    assert lens.evaluate("""el => el.ariaHidden === 'true' && getComputedStyle(el).pointerEvents === 'none'
+        && el.width > 0 && el.height > 0 && +getComputedStyle(el).opacity > 0""")
+    snap(page, args, 'stretch')
+    page.mouse.move(x, y)
+    page.wait_for_function('([el,mid]) => el.getBoundingClientRect().left < mid - 5',
+                           arg=[pill.element_handle(), middle['x']])
+    page.mouse.up()
+    page.wait_for_function("el => !el.hasAttribute('data-glass-moving') && !el.style.scale", arg=original)
+    expect(page.get_by_role('tab', name='ホーム')).to_have_attribute('aria-selected', 'true')
+    nav(page, 'decks')
+    assert original.evaluate('el => el.isConnected'), 'Navigation unmounted during selection'
+    expect(deck(page, '英単語')).to_be_checked()
+    passed('tab drag, reversal, spring cleanup, retained tab bar', start['x'], middle['x'])
+
+
+def verify_contrast(page):
+    # A translucent surface has no single opaque CSS background color. Sample its
+    # composite directly beside the label at three heights in a real screenshot.
+    button = page.locator('#fc-next')
+    data = base64.b64encode(button.screenshot()).decode('ascii')
+    ratio = button.evaluate("""async (el,png) => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + png;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      const w = canvas.width = image.width, h = canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image,0,0);
+      const lum = (x,y) => {
+        const [r,g,b] = ctx.getImageData(x,y,1,1).data.slice(0,3);
+        const linear = v => v <= 0.04045 ? v/12.92 : ((v+.055)/1.055)**2.4;
+        return .2126*linear(r/255)+.7152*linear(g/255)+.0722*linear(b/255);
+      };
+      const fills = [.4,.5,.6].map(f=>lum(w*.15,h*f));
+      ctx.fillStyle = getComputedStyle(el).color;
+      ctx.fillRect(0,0,1,1);
+      const ink = lum(0,0);
+      return Math.min(...fills.map(fill=>(Math.max(ink,fill)+.05)/(Math.min(ink,fill)+.05)));
+    }""", data)
+    assert ratio >= 4.5, ratio
+    passed('flashcard Next contrast', ratio)
+
+
+def verify_accordion(page):
+    heights = page.evaluate("""async () => {
+      const tile = document.querySelector('[data-sec=appearance]');
+      const panel = tile.querySelector('[data-glass-accordion-panel]');
+      const trigger = tile.querySelector('[data-slot=accordion-trigger]');
+      const heights = [panel.offsetHeight];
+      const frame = () => new Promise(resolve=>requestAnimationFrame(resolve));
+      for (const opening of [false,true,false,true]) {
+        const before = panel.offsetHeight;
+        trigger.click();
+        await frame();
+        if ((panel.inert || panel.hidden) === opening || (trigger.ariaExpanded === 'true') !== opening)
+          throw Error('Accordion state is out of sync');
+        // The physical spring retains velocity. Reverse it before it reaches rest.
+        for (let i=0; i<90; i++) {
+          if (opening ? panel.offsetHeight > heights[0]*.72 : panel.offsetHeight < heights[0]*.42) break;
+          await frame();
+        }
+        if (panel.offsetHeight === before) throw Error('Stationary panel');
+        heights.push(panel.offsetHeight);
+      }
+      return heights;
+    }""")
+    assert heights[0] > heights[1] < heights[2] > heights[3] < heights[4], heights
+    assert any(0 < value < heights[0] for value in heights[1:]), heights
+    page.wait_for_function("""() => {
+      const panel=document.querySelector('[data-sec=appearance] [data-glass-accordion-panel]');
+      return !panel.inert && !panel.style.height;
+    }""")
+    passed('settings spring reversals and inert state', *heights)
+
+
+def verify_dialog(page, args):
+    entry = page.locator('[data-detail]').first
+    entry.focus()
+    frames = entry.evaluate("""async el => {
+      el.click();
+      const pane = document.querySelector('[role=dialog]');
+      for (let i=0; i<20 && !pane.getAnimations().length; i++)
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      const animations = pane.getAnimations();
+      if (!['opacity','scale'].every(prop => animations.some(a=>a.transitionProperty===prop)))
+        throw Error('Missing dialog fade or scale transition');
+      for (const a of animations) a.pause();
+      const sample = ms => {
+        for (const a of animations) a.currentTime = ms;
+        return [pane.getBoundingClientRect().height, +getComputedStyle(pane).opacity];
+      };
+      return [0,80,240,595,110].map(sample);
+    }""")
+    start, mid, overshoot, end, interrupted = frames
+    assert start[0] < mid[0] < end[0] < overshoot[0], frames
+    assert start[1] < mid[1] < end[1] and interrupted[1] < end[1], frames
+    pane = page.get_by_role('dialog')
+    expect(pane).to_be_focused()
+    expect(page.locator('#app')).to_have_js_property('inert', True)
+    snap(page, args, 'dialog')
+    page.locator('#vf-close').evaluate('el => el.click()')
+    expect(pane).to_have_count(0)
+    expect(entry).to_be_focused()
+    entry.press('Enter')
+    expect(pane).to_be_focused()
+    page.keyboard.press('Escape')
+    expect(pane).to_have_count(0)
+    expect(page.locator('#app')).to_have_js_property('inert', False)
+    expect(entry).to_be_focused()
+    passed('modal spring, interrupted dismissal, reopen and Escape', *[x[0] for x in frames])
+
+
+def verify_lite(page, args):
+    page.goto(args.url, wait_until='domcontentloaded')
+    expect(page.get_by_role('navigation')).to_be_visible(timeout=15000)
+    expect(page.locator('html')).to_have_attribute('data-quality', 'lite')
+    close_hint(page)
+    for route in ('decks', 'browse'):
+        nav(page, route)
+        words, phrases = deck(page, '英単語'), deck(page, '英熟語')
+        expect(words).to_be_checked()
+        phrases.click()
+        expect(phrases).to_be_checked()
+        expect(phrases.locator('[data-glass-highlight]')).to_have_attribute('aria-hidden', 'true')
+        if route == 'decks':
+            phrases.press('ArrowLeft')
+            expect(words).to_be_checked()
+            expect(words).to_be_focused()
+    page.locator('#flash-entry').click()
+    deck(page, '英単語').click()
+    expect(deck(page, '英単語')).to_be_checked()
+    page.locator('[data-fc-sec=all]').click()
+    close_hint(page)
+    verify_contrast(page)
+    snap(page, args, 'next')
+    page.locator('#fc-exit').click()
+    page.locator('#fc-back').click()
+    nav(page, 'settings')
+    verify_accordion(page)
+    snap(page, args, 'menu')
+    page.locator('button[data-theme=dark]').click()
+    expect(page.locator('button[data-theme=dark]')).to_have_attribute('aria-pressed', 'true')
+    page.locator('button[data-theme=auto]').click()
+    nav(page, 'browse')
+    verify_dialog(page, args)
+
+    nav(page, 'settings')
     page.emulate_media(reduced_motion='reduce')
-    page.wait_for_selector('.vf-glide,.vf-dismiss', state='detached')
+    page.wait_for_function("matchMedia('(prefers-reduced-motion: reduce)').matches")
     assert page.evaluate("""async () => {
-      tapEl('[data-sec=appearance] summary');
-      await Promise.resolve();
-      if (findEl('[data-vf-fold]')) return false;
-      tapEl('[data-nav=browse]'); tapEl('[data-detail]');
-      return !findEl('.vf-glide') && !findEl('[role=dialog] > div').getAnimations().length;
+      const tile = document.querySelector('[data-sec=appearance]');
+      const panel = tile.querySelector('[data-glass-accordion-panel]');
+      const trigger = tile.querySelector('[data-slot=accordion-trigger]');
+      for (const open of [false,true]) {
+        trigger.click();
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        if ((panel.inert || panel.hidden) === open || (panel.offsetHeight > 0) !== open) return false;
+      }
+      return true;
+    }""")
+    nav(page, 'browse')
+    assert page.locator('[data-detail]').first.evaluate("""async entry => {
+      entry.click();
+      const pane = document.querySelector('[role=dialog]');
+      for (let i=0; i<4; i++) {
+        await new Promise(resolve=>requestAnimationFrame(resolve));
+        if (pane.getAnimations().some(a=>a.transitionProperty==='scale') ||
+          pane.getBoundingClientRect().height < pane.offsetHeight - 1) return false;
+      }
+      return !document.querySelector('[data-glass-moving]');
     }""")
     page.keyboard.press('Escape')
-    assert not page.locator('.vf-dismiss').count()
-    passed('reduced motion live cancellation and suppression')
+    expect(page.get_by_role('dialog')).to_have_count(0)
+    passed('reduced motion suppresses accordion, lens and dialog movement')
     page.emulate_media(reduced_motion='no-preference')
-    # WebKit can deliver the media-query change after the emulation call returns.
-    page.wait_for_function("matchMedia('(prefers-reduced-motion: no-preference)').matches")
-    page.evaluate("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
-    page.evaluate("tapEl('[data-nav=settings]'); findEl('[data-sec=appearance]').open=true")
-    page.locator('#vf-glass-quality').select_option('light')
-    assert page.evaluate("""async () => {
-      tapEl('[data-sec=appearance] summary');
-      await Promise.resolve();
-      if (findEl('[data-vf-fold],.vf-optic')) return false;
-      tapEl('[data-nav=browse]');
-      if (sample('.vf-glide', .1).ms > 160) return false;
-      tapEl('[data-detail]');
-      const ms = sample('[role=dialog] > div', .2).ms;
-      tapEl('#vf-close');
-      return ms <= 140 && !findEl('.vf-dismiss');
+    nav(page, 'settings')
+    choose_quality(page, 'light')
+    page.evaluate("""() => {
+      for (const route of ['home','stats','home'])
+        document.querySelector('[data-nav='+route+']').closest('[role=tab]').click();
     }""")
-    page.evaluate("tapEl('[data-nav=home]'); tapEl('[data-nav=stats]'); tapEl('[data-nav=home]')")
-    page.wait_for_selector('.vf-glide,.vf-dismiss,[data-vf-fold],[data-vf-glide]', state='detached')
-    assert page.evaluate("findEl('[data-nav=home]').ariaCurrent==='page' && Store.getLogs().length===0")
-    passed('light mode, rapid navigation cleanup, no learning writes')
+    expect(page.get_by_role('tab', name='ホーム')).to_have_attribute('aria-selected', 'true')
+    expect(page.locator('[data-glass-moving],[data-glass-ready],[role=dialog]')).to_have_count(0)
+    assert page.evaluate("VF.STATE.route==='home' && Store.getLogs().length===0")
+    passed('lite mode, rapid navigation cleanup, no learning writes')
 
 
 def main():
@@ -195,26 +271,35 @@ def main():
     cli.add_argument('--chromium', default='/usr/bin/chromium')
     cli.add_argument('--webkit', help='Path to a local WebKit MiniBrowser launcher')
     cli.add_argument('--browser', choices=['chromium', 'webkit'], default='chromium')
+    cli.add_argument('--case', choices=['all', 'lite', 'high'], default='all')
+    cli.add_argument('--dpr', type=float, default=.25, help='SwiftShader device pixel ratio')
     args = cli.parse_args()
-    origin = urlsplit(args.url)
-    if origin.scheme != 'http' or origin.hostname != '127.0.0.1' or not origin.port or origin.username is not None:
-        cli.error('Use an isolated loopback HTTP server with an explicit port')
+    origin = local_origin(cli, args.url)
+    if args.browser == 'webkit' and args.case == 'high':
+        cli.error('The SwiftShader motion test requires Chromium')
     with sync_playwright() as pw:
-        flags = dict(executable_path=args.chromium, args=['--no-sandbox', '--disable-webgl']) if args.browser == 'chromium' else dict(executable_path=args.webkit)
-        with getattr(pw, args.browser).launch(**flags, proxy={'server':'http://127.0.0.1:9','bypass':'127.0.0.1'}) as browser:
-            print(args.browser, browser.version, args.width, args.theme, flush=True)
-            page = browser.new_page(viewport={'width':args.width,'height':844}, service_workers='block',
-                                    color_scheme=args.theme, has_touch=True, is_mobile=True)
-            # Set deterministic test capabilities independently of the CI host.
-            page.add_init_script("""for(const [name,value] of [['hardwareConcurrency',4],['deviceMemory',4]])
-              Object.defineProperty(navigator,name,{value});""")
-            errors = []
-            page.on('pageerror', lambda e: errors.append(str(e)))
-            page.route('**/*', lambda r: r.continue_() if urlsplit(r.request.url)[:2] == origin[:2] else
-                       (errors.append('blocked external request'),r.abort()))
-            page.route_web_socket('**/*', lambda s:s.close())
-            verify(page, args)
-            assert not errors, errors
+        checks = []
+        if args.case != 'high':
+            checks.append(verify_lite)
+        if args.browser == 'chromium' and args.case != 'lite':
+            checks.append(verify_optics)
+        for check in checks:
+            high = check == verify_optics
+            flags = dict(executable_path=args.webkit)
+            if args.browser == 'chromium':
+                flags = dict(executable_path=args.chromium, args=SOFTWARE if high else ['--no-sandbox', '--disable-webgl'])
+            with getattr(pw, args.browser).launch(**flags, proxy=PROXY) as browser:
+                print(args.browser, browser.version, args.width, args.theme, check.__name__, flush=True)
+                page = browser.new_page(viewport={'width': args.width, 'height': 844}, service_workers='block',
+                                        color_scheme=args.theme, has_touch=True, is_mobile=True,
+                                        device_scale_factor=args.dpr if high else 1)
+                page.set_default_timeout(90000 if high else 15000)
+                errors, resources = isolate(page, origin)
+                if args.browser == 'webkit':
+                    page.add_init_script("localStorage.setItem('vf-astra:tester:vf-glass-quality', 'light')")
+                check(page, args)
+                check_bundle(resources)
+                assert not errors, errors
 
 
 if __name__ == '__main__':

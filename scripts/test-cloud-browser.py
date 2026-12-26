@@ -228,6 +228,8 @@ def migration(browser):
     change['data']['settings']['newPerDay']=49
     put(change,interrupted=True)
     assert '復元を中止' in prompts[-1],prompts
+    expect(p.locator("main[role=alert]")).to_contain_text("端末に保存できません")
+    expect(p.get_by_role("button", name="再読み込み")).to_be_visible()
     refresh(p)
     contains(p)
     assert restore_count()==start

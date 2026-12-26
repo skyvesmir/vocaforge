@@ -221,8 +221,8 @@
     const html =
       '<div class="w-14 h-14 rounded-full bg-brand/20 flex items-center justify-center mx-auto mb-3"><i class="fas fa-hand text-brand text-xl"></i></div>' +
       '<p class="text-center text-sm mb-5">画面を離れていた時間: <b class="text-slate-200">' + esc(fmtAway(awayMs)) + '</b></p>' +
-      '<button data-srd="resume" class="w-full bg-brand text-white font-bold flex-col h-auto! whitespace-normal! py-3 mb-3">再開する' +
-        '<span class="block text-xs font-normal opacity-80">離れていた間は数えません</span></button>' +
+      '<button data-srd="resume" class="vf-btn-primary w-full flex-col h-auto! whitespace-normal! py-3 mb-3">再開する' +
+        '<span class="block text-xs font-normal">離れていた間は数えません</span></button>' +
       '<button data-srd="add" class="w-full bg-slate-800 text-slate-100 font-bold flex-col h-auto! whitespace-normal! py-3 mb-3">離れている間も勉強していた' +
         '<span class="block text-xs font-normal text-slate-400">' + esc(fmtAway(addMs)) + ' を勉強時間に足します' +
         (awayMs > AWAY_CAP_MS ? '（上限 ' + (AWAY_CAP_MS / 60000) + '分）' : '') + '</span></button>' +
@@ -273,7 +273,7 @@
             '<div class="bg-slate-800 rounded-xl py-3"><div class="text-xl font-extrabold">' + esc(fmtDur(today)) + '</div><div class="text-xs text-slate-400">今日の勉強時間</div></div>' +
             '<div class="bg-slate-800 rounded-xl py-3"><div class="text-xl font-extrabold">' + esc(fmtDur(week)) + '</div><div class="text-xs text-slate-400">直近7日</div></div>' +
           '</div>' +
-          '<button data-srd="home" class="w-full bg-brand text-white font-bold rounded-xl py-3">ホームへ</button>'
+          '<button data-srd="home" class="vf-btn-primary w-full py-3">ホームへ</button>'
         });
         e.currentTarget.querySelector('[data-srd="home"]')?.focus();
       } else if (act === 'home') {

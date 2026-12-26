@@ -220,6 +220,14 @@ try {
   await check('A-04 / ending study also closes underlying dialogs', async () => {
     await load();
     await openStudyReturnDialog();
+    await evaluate(`document.querySelector('[data-srd="end"]').click(); document.querySelector('[data-srd="home"]').click();`);
+    assert(await evaluate('VF.STATE.route === "home" && !document.querySelector("#app").inert && !document.querySelector("#etym-modal")'));
+  });
+
+  await check('A-04 / keyboard focus follows the study summary', async () => {
+    // Reset the monotonic study clock after the preceding synthetic absence.
+    await load();
+    await openStudyReturnDialog();
     await evaluate(`document.querySelector('[data-srd="end"]').click();`);
     await waitFor('document.activeElement.dataset.srd === "home"');
     await key('Enter');
@@ -228,7 +236,7 @@ try {
 
   await check('A-04 / cancel preserves a pre-existing background lock', async () => {
     try {
-      await evaluate(`document.querySelector('#app').inert = true;
+      await evaluate(`document.querySelector('#app').inert = true; window.confirmResult = null;
         VFDialogs.confirm('確認').then(ok => { window.confirmResult = ok; });`);
       await waitFor('document.querySelector("[role=alertdialog]")?.contains(document.activeElement)');
       await key('Escape');

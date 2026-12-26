@@ -14,10 +14,25 @@ def refresh(page):
 def edit(page, js):
     page.evaluate('async()=>{'+js+';await VFVault.settled()}')
 
+def respond(page, text, count=2):
+    pane = page.locator('[role="alertdialog"][data-open]')
+    expect(pane.locator('p')).to_contain_text(text)
+    buttons = pane.get_by_role('button')
+    expect(buttons).to_have_count(count)
+    buttons.last.click()
+
 def action(page, selector):
     page.evaluate('VF.go("settings",{})')
     with page.expect_navigation(wait_until="domcontentloaded"):
         page.locator(selector).evaluate('el=>el.click()')
+        for message in {
+            '[data-recovery=legacy]': ['旧版の記録には所有者情報がありません'],
+            '#reset-btn': ['すべてリセット', '現在の記録を置き換えます'],
+            '[data-recovery=undo]': ['現在の記録を置き換えます'],
+            '#logout-btn': ['同期してログアウト'],
+            '#resolve-btn': ['同期先に切り替えます'],
+        }.get(selector, []):
+            respond(page, message)
     boot(page)
 
 def run(browser, url):
@@ -34,7 +49,7 @@ def run(browser, url):
         p.route('**/*',guard)
         def dialog(d):
             dialogs.append(d.message[:60])
-            d.accept()
+            d.dismiss()
         p.on('dialog',dialog)
         p.goto(url,wait_until='domcontentloaded')
         boot(p)
@@ -71,6 +86,7 @@ def run(browser, url):
         p.evaluate('VF.go("settings",{})')
         with p.expect_navigation(wait_until='domcontentloaded'):
             p.set_input_files('#import-file',event.value.path())
+            respond(p, '現在のデータと統合')
         boot(p)
         assert p.evaluate('Store.getLogs().length')==2
         print('PASS user export/import + atomic reset and undo', flush=True)
@@ -92,11 +108,10 @@ def run(browser, url):
         action(p,'[data-fixture=bob]')
         assert p.evaluate('Store.getLogs().length')==0
         p.evaluate('VF.go("settings",{})')
-        previous=len(dialogs)
-        with p.expect_event('dialog'):
-            p.set_input_files('#import-file',event.value.path())
+        p.set_input_files('#import-file',event.value.path())
+        respond(p, '復元を中止', count=1)
         p.wait_for_function("!document.getElementById('app').inert")
-        assert len(dialogs)>previous and '復元を中止' in dialogs[-1]
+        assert not dialogs
         assert p.evaluate('Store.getLogs().length')==0
         action(p,'#logout-btn')
         action(p,'[data-fixture=alice]')
@@ -132,7 +147,7 @@ def run(browser, url):
             assert q.evaluate('Store.getLogs().length')==0
             assert q.evaluate('VFVault.checkpoint().then(x=>x.data.settings.newPerDay)')==52
             print('PASS reset fence, explicit resolution retains pending checkpoint', flush=True)
-        assert not errors and not outside, (errors, outside)
+        assert not errors and not outside and not dialogs, (errors, outside, dialogs)
         print('PASS no page errors or off-origin requests', flush=True)
 
 with tempfile.TemporaryDirectory(prefix='vf-browser-') as tmp:
