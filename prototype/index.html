@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="/art/review.webp" />
+    <title>VocaForge · 今日の復習</title>
+    <link rel="preload" href="/art/space.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/src/tokens.css" />
+    <link rel="stylesheet" href="/src/glass.css" />
+    <link rel="stylesheet" href="/src/home.css" />
+  </head>
+  <body>
+    <canvas aria-hidden="true" id="silk"></canvas>
+    <svg id="lenses" width="0" height="0" aria-hidden="true"></svg>
+    <div class="vf-shell" id="home">
+      <header>
+        <div class="vf-brand">
+          <img src="/art/vocaforge-logo.webp" alt="VocaForge" width="190" height="63" />
+          <p>英語語彙を鍛える分散学習</p>
+        </div>
+        <div class="vf-actions">
+          <button class="vf-chip vf-streak" data-squish data-open="streak">
+            <i data-i="flame"></i><b>12</b>日連続
+          </button>
+          <button
+            class="vf-chip vf-circle"
+            data-squish
+            id="theme"
+            aria-label="ダークモード"
+            aria-pressed="false"
+          >
+            <i data-i="moon"></i><i data-i="sun"></i>
+          </button>
+        </div>
+      </header>
+      <main>
+        <div class="vf-column">
+          <section class="vf-pane vt-hero" aria-labelledby="title">
+            <div class="vt-body">
+              <div class="vf-row">
+                <h1 id="title">今日の復習</h1>
+                <time><i data-i="calendar"></i><span id="date"></span></time>
+              </div>
+              <div class="vt-center">
+                <div>
+                  <p class="vt-count"><b>40</b> 件</p>
+                  <p class="vf-sub">今日取り組むカード</p>
+                </div>
+                <button id="ring" aria-label="復習カードの内訳" data-open="summary">
+                  <img src="/art/review.webp" alt="" draggable="false" />
+                </button>
+              </div>
+              <ul class="vt-key" aria-label="内訳"></ul>
+              <button class="vf-primary" id="start" data-open="study" data-squish>
+                <span><i data-i="play"></i>復習を始める</span>
+              </button>
+            </div>
+            <div class="vt-locked"><i data-i="lock"></i>新規学習<span>（復習後に解禁）</span></div>
+          </section>
+          <section
+            class="vf-pane vs-progress"
+            id="progress"
+            tabindex="-1"
+            aria-labelledby="progressTitle"
+          >
+            <div class="vf-row">
+              <h2 id="progressTitle">記憶の焼き入れ進捗</h2>
+              <span><b>1,248</b> / 3,592 語</span>
+            </div>
+            <div class="vf-track" role="img" aria-label="学習済み 34.7%">
+              <span></span><span></span><span></span>
+            </div>
+            <dl>
+              <div>
+                <dt>定着（成熟）</dt>
+                <dd>842<span> 語</span></dd>
+              </div>
+              <div>
+                <dt>保持率</dt>
+                <dd>91<span>%</span></dd>
+              </div>
+              <div>
+                <dt>学習時間</dt>
+                <dd>24<span> 分</span></dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+        <div class="vf-column">
+          <section class="vf-pane vt-decks" id="decks" tabindex="-1" aria-labelledby="decksTitle">
+            <div class="vf-row">
+              <h2 id="decksTitle">鍛錬デッキ</h2>
+              <span>セクションを選んで学習</span>
+            </div>
+            <div id="deckRows"></div>
+          </section>
+          <section class="vf-pane vf-options" id="options" tabindex="-1" aria-labelledby="optionsTitle">
+            <div class="vf-row">
+              <h2 id="optionsTitle">学習設定</h2>
+              <button class="vf-edit" data-open="display" aria-label="ガラスの描画品質">
+                <i data-i="sliders"></i>描画品質
+              </button>
+            </div>
+            <div class="vf-line">
+              <span id="scope">学習デッキ</span>
+              <button
+                id="picker"
+                class="vf-chip"
+                role="combobox"
+                aria-expanded="false"
+                aria-haspopup="listbox"
+                aria-controls="choices"
+                aria-labelledby="scope chosen"
+              >
+                <span id="chosen">すべてのデッキ</span><i data-i="chevrons"></i>
+              </button>
+            </div>
+            <div class="vf-line">
+              <span id="mixTitle">カテゴリを混ぜて出題</span>
+              <button
+                type="button"
+                role="switch"
+                id="mix"
+                aria-checked="true"
+                aria-labelledby="mixTitle"
+              >
+                <span class="vf-rail"><span class="vf-thumb"></span></span>
+              </button>
+            </div>
+            <label for="limit" class="vf-line"
+              >1日の新規カード上限<span class="vf-value"><b id="amount">30</b> 枚</span></label
+            >
+            <div class="vf-slider">
+              <div class="vf-rail">
+                <div class="vf-fill"></div>
+                <div class="vf-thumb"></div>
+              </div>
+              <input
+                id="limit"
+                aria-label="1日の新規カード上限"
+                type="range"
+                value="30"
+                min="5"
+                max="80"
+                step="5"
+              />
+            </div>
+          </section>
+        </div>
+      </main>
+      <nav class="vf-dock vf-selector" aria-label="メインナビゲーション">
+        <span class="vf-lens" aria-hidden="true"></span>
+        <button data-page="home" aria-current="location"><i data-i="home"></i>ホーム</button>
+        <button data-page="decks"><i data-i="layers"></i>学習</button>
+        <button data-page="list"><i data-i="list"></i>一覧</button>
+        <button data-page="progress"><i data-i="chart"></i>統計</button>
+        <button data-page="options"><i data-i="cog"></i>設定</button>
+      </nav>
+    </div>
+    <div id="pour" hidden>
+      <canvas aria-hidden="true" class="vf-fluid"></canvas>
+      <div id="choices" role="listbox" aria-labelledby="scope" hidden></div>
+    </div>
+    <dialog aria-labelledby="heading">
+      <div class="vf-sheet">
+        <div class="vf-row">
+          <h2 id="heading"></h2>
+          <button class="vf-circle vf-chip" data-close aria-label="閉じる" autofocus>
+            <i data-i="close"></i>
+          </button>
+        </div>
+        <div id="content"></div>
+      </div>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

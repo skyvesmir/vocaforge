@@ -178,24 +178,16 @@
     const g = growthInfo(learned);
     const title = up ? 'カロが成長しました！' : 'カロの成長';
     const html =
-      '<div id="vf-karo-modal" class="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center">' +
-        '<div class="bg-slate-900 w-full max-w-xl rounded-t-3xl sm:rounded-3xl border border-slate-800 p-5 max-h-[92vh] overflow-y-auto">' +
-          '<div class="flex items-center justify-between mb-3">' +
-            '<div class="text-lg font-bold">' + title + '</div>' +
-            '<button type="button" data-karo-modal-close class="vf-iconbtn vf-iconbtn-end text-slate-400" aria-label="閉じる"><i class="fas fa-xmark text-xl" aria-hidden="true"></i></button></div>' +
-          '<div class="vf-karo-paper mx-auto" style="width:min(80%,300px);height:min(52vh,340px)"><img src="' + stageImg(g.n) + '" alt="' + esc(g.cur.name) + '" draggable="false"></div>' +
-          '<div class="text-center mt-3"><span class="text-xs text-slate-400">段階 ' + g.n + '/5</span>' +
-            '<div class="font-bold">' + esc(g.cur.name) + '</div></div>' +
-          '<div class="vf-karo-bubble vf-karo-bubble-static mt-3" style="width:auto">' +
-            '<div class="vf-karo-name">カロ</div><div class="vf-karo-text" style="text-align:left">' + esc(g.cur.line) + '</div></div>' +
-          '<div class="mt-4 text-xs text-slate-400 text-center">学習済み ' + g.learned + '語' +
-            (g.next ? ' ・ 次の段階まで あと ' + g.remain + '語' : ' ・ 最終段階') + '</div>' +
-          '<div class="mt-2 h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full vf-heat-bar" style="width:' + Math.round(g.ratio * 100) + '%"></div></div>' +
-          stepsHtml(g) +
-        '</div></div>';
-    document.body.insertAdjacentHTML('beforeend', html);
-    const m = document.getElementById('vf-karo-modal');
-    window.__attachModal(m, m.querySelector('[data-karo-modal-close]'), title, { opener });
+      '<div class="vf-karo-paper mx-auto" style="width:min(80%,300px);height:min(52vh,340px)"><img src="' + stageImg(g.n) + '" alt="' + esc(g.cur.name) + '" draggable="false"></div>' +
+      '<div class="text-center mt-3"><span class="text-xs text-slate-400">段階 ' + g.n + '/5</span>' +
+        '<div class="font-bold">' + esc(g.cur.name) + '</div></div>' +
+      '<div class="vf-karo-bubble vf-karo-bubble-static mt-3" style="width:auto">' +
+        '<div class="vf-karo-name">カロ</div><div class="vf-karo-text" style="text-align:left">' + esc(g.cur.line) + '</div></div>' +
+      '<div class="mt-4 text-xs text-slate-400 text-center">学習済み ' + g.learned + '語' +
+        (g.next ? ' ・ 次の段階まで あと ' + g.remain + '語' : ' ・ 最終段階') + '</div>' +
+      '<div class="mt-2 h-1.5 bg-slate-800 rounded-full overflow-hidden"><div class="h-full vf-heat-bar" style="width:' + Math.round(g.ratio * 100) + '%"></div></div>' +
+      stepsHtml(g);
+    window.VFDialogs.show({ id: 'vf-karo-modal', title, html, opener });
   }
 
   // 段階が上がっていれば、その段階を返す（初めて見る端末では、記録するだけで祝わない）

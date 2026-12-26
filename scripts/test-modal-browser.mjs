@@ -60,6 +60,11 @@ try {
     if (response.exceptionDetails) throw new Error(response.result.description);
     return response.result.value;
   }
+  // The SDK freezes the background after paint and keeps the closing pane
+  // mounted until its exit transition finishes. Keep testing the final DOM.
+  function waitFor(expression) {
+    return until(() => evaluate(expression), expression);
+  }
   async function key(key, code = key, modifiers = 0) {
     const codes = { Tab: 9, Escape: 27, Enter: 13, Digit3: 51, ArrowRight: 39 };
     const args = { key, code, modifiers, windowsVirtualKeyCode: codes[code] };
@@ -94,6 +99,7 @@ try {
     logs: Store.getLogs().length, cards: Object.keys(Store.getAllCards()).length })`);
 
   await check('A-02/A-04 / initial focus, inert, and both Tab directions', async () => {
+    await waitFor('document.querySelector("#app").inert && document.activeElement.id === "vf-modal"');
     for (const modifiers of [0, 8]) {
       for (let i = 0; i < 4; i++) {
         await key('Tab', 'Tab', modifiers);
@@ -109,8 +115,24 @@ try {
     assert.deepEqual(await snapshot(), before);
   });
 
+  await check('A-04 / held Escape dismisses only the confirmation above a detail', async () => {
+    const before = await snapshot();
+    await evaluate(`window.confirmResult = null;
+      VFDialogs.confirm('学習を終了しますか？').then(ok => { window.confirmResult = ok; });`);
+    await waitFor('document.querySelector("#vf-modal")?.inert && document.activeElement.textContent === "キャンセル"');
+    await key('3', 'Digit3');
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await waitFor('!document.querySelector("[role=alertdialog]")');
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, autoRepeat: true });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    assert(await evaluate(`confirmResult === false && document.querySelector("#app").inert &&
+      document.querySelector("#vf-modal[data-open]")?.contains(document.activeElement)`));
+    assert.deepEqual(await snapshot(), before);
+  });
+
   await check('A-04 / focus returns and normal grading resumes', async () => {
     await key('Escape');
+    await waitFor('!document.querySelector("#vf-modal")');
     assert(await evaluate('!document.querySelector("#vf-modal") && document.activeElement.id === "answer-more"'));
     const before = await snapshot();
     await key('3', 'Digit3');
@@ -128,6 +150,7 @@ try {
   await check('A-03 / Escape dismisses the etymology dialog only', async () => {
     assert(await evaluate('Boolean(document.querySelector("#etym-modal"))'));
     await key('Escape');
+    await waitFor('!document.querySelector("#etym-modal")');
     assert.deepEqual(await evaluate('[Boolean(document.querySelector("#etym-modal")), VF.STATE.route]'), [false, 'flash']);
     assert.equal(await evaluate('document.activeElement.id'), 'fc-card');
     await key('ArrowRight');
@@ -180,14 +203,17 @@ try {
 
   await check('A-04 / return-to-study dialog preserves the underlying modal', async () => {
     await openStudyReturnDialog();
+    await waitFor('document.querySelector("#etym-modal")?.inert && document.activeElement.dataset.srd === "resume"');
     assert(await evaluate('document.querySelector("#etym-modal").inert'));
     await key('Escape');
     assert(await evaluate('Boolean(document.querySelector("#study-return-dialog"))'));
     assert.equal(await evaluate('document.activeElement.dataset.srd'), 'resume');
     await key('Enter');
+    await waitFor('!document.querySelector("#study-return-dialog")');
     assert(await evaluate('!document.querySelector("#study-return-dialog") && !document.querySelector("#etym-modal").inert'));
     assert.equal(await evaluate('document.activeElement.id'), 'etym-modal');
     await key('Escape');
+    await waitFor('!document.querySelector("#etym-modal")');
     assert.equal(await evaluate('VF.STATE.route'), 'flash');
   });
 
@@ -198,6 +224,29 @@ try {
     assert(await evaluate('VF.STATE.route === "home" && !document.querySelector("#app").inert && !document.querySelector("#etym-modal")'));
   });
 
+  await check('A-04 / keyboard focus follows the study summary', async () => {
+    // Reset the monotonic study clock after the preceding synthetic absence.
+    await load();
+    await openStudyReturnDialog();
+    await evaluate(`document.querySelector('[data-srd="end"]').click();`);
+    await waitFor('document.activeElement.dataset.srd === "home"');
+    await key('Enter');
+    assert(await evaluate('VF.STATE.route === "home" && !document.querySelector("#app").inert && !document.querySelector("#etym-modal")'));
+  });
+
+  await check('A-04 / cancel preserves a pre-existing background lock', async () => {
+    try {
+      await evaluate(`document.querySelector('#app').inert = true; window.confirmResult = null;
+        VFDialogs.confirm('確認').then(ok => { window.confirmResult = ok; });`);
+      await waitFor('document.querySelector("[role=alertdialog]")?.contains(document.activeElement)');
+      await key('Escape');
+      await waitFor('!document.querySelector("[role=alertdialog]")');
+      assert(await evaluate('confirmResult === false && document.querySelector("#app").inert'));
+    } finally {
+      await evaluate('document.querySelector("#app").inert = false');
+    }
+  });
+
   await check('A-04 / changed browse results restore focus to the search field', async () => {
     await evaluate(`VF.go('browse', { deck: 'words' });
       const input = document.querySelector('#browse-q');
@@ -206,6 +255,7 @@ try {
       document.querySelector('[data-detail]').click();`);
     await until(() => evaluate('!document.querySelector("[data-detail]")'), 'search results');
     await key('Escape');
+    await waitFor('!document.querySelector("#vf-modal")');
     assert.equal(await evaluate('document.activeElement.id'), 'browse-q');
   });
 

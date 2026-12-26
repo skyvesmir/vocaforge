@@ -15,7 +15,9 @@
   function stop(text) {
     if (stopped) return;
     stopped = true;
+    g.VFDialogs?.closeAll();
     document.getElementById('app').inert = true;
+    if (g.VFUI?.stop) return g.VFUI.stop(text);
     const main = document.createElement('main');
     main.className = 'mx-auto max-w-lg p-8 leading-relaxed';
     main.setAttribute('role', 'alert');

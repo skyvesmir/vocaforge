@@ -1,0 +1,105 @@
+@font-face{font-family:Runes;src:url(/static/fonts/runes/MadokaRunes-2.0.woff2)}
+@font-face{font-family:MusicRunes;src:url(/static/fonts/runes/MadokaMusical.woff2)}
+@font-face{font-family:LatinRunes;src:url(/static/fonts/runes/MajoPMMM6.woff2)}
+html{scroll-padding-block:5rem 7rem}
+body{font:500 16px/1.55 "Space Grotesk","Zen Kaku Gothic New",sans-serif;color:var(--vf-ink);background:var(--vf-base);min-height:100dvh;overflow-wrap:anywhere}
+[data-runes] body{--vf-rune:Runes;text-transform:uppercase}
+[data-runes=modern] body{text-transform:lowercase}
+[data-runes=musical] body{--vf-rune:MusicRunes}
+[data-runes=latin] body{--vf-rune:LatinRunes}
+[data-runes] body :where(:not(i,svg)){font-family:var(--vf-rune),"Zen Kaku Gothic New",sans-serif}
+.vf-wall{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.vf-ink{color:var(--vf-ink)}.vf-dim,.vf-control label .text-neutral-500{color:var(--vf-dim)}
+.vf-wash{background-color:var(--vf-wash)}
+.vf-rule,.vf-rule>*{border-color:var(--vf-rule)}
+.vf-good,.vf-badge-quench{color:var(--vf-good)}
+.vf-ember,.vf-badge-ember,.vf-badge-brass{color:var(--vf-ember)}
+.vf-blue,.vf-badge-steel{color:var(--vf-blue)}
+.vf-bad,.vf-badge-danger{color:var(--vf-bad)}
+span[class*="vf-badge-"]{background:color-mix(in srgb,currentColor 11%,transparent)}
+.vf-num,.vt-reading,.vs-stat-summary{font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--vf-blue);outline-offset:2px}
+[hidden]{display:none!important}
+.vf-page{max-width:44rem;padding:clamp(1.25rem,4vh,3.5rem) clamp(.75rem,3vw,1.75rem) calc(8rem + env(safe-area-inset-bottom));margin-inline:auto}
+.vf-page-wide{max-width:40rem}
+.vf-workbench{display:grid;grid-template-columns:minmax(0,1fr);gap:.4rem}
+.vf-workbench>div{min-width:0}
+@media(min-width:960px){
+ .vf-page-wide{max-width:68rem}
+ .vf-workbench{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:1.6rem}
+}
+.vf-brand-logo{width:clamp(8rem,35vw,12.5rem);object-fit:contain}
+.vf-actions{display:flex;align-items:center;gap:.6rem}
+.vf-actions .vf-panel{padding:.65rem .9rem}
+.vf-actions .vf-theme{width:44px;height:44px;padding:0}
+.vf-theme svg{width:21px}
+.vf-brand-mark+p{margin-left:.4rem}
+.vf-button{width:auto;height:auto;min-height:44px;min-width:0;max-width:100%;padding:.65rem 1rem;gap:.6rem;white-space:normal;line-height:1.45;flex-shrink:1}
+.vf-button.w-full,.vf-button.vf-cta,.vf-weak-strip,.vf-ledger-row,.vt-dock,.vb-flash-entry{width:100%}
+.vf-button:is(.vf-cta,.vf-btn-primary,.kb-primary){color:var(--vf-on-accent);background-color:var(--vf-accent);font-weight:700}
+.vf-button.vf-cta{min-height:3.6rem;font-size:1.1rem;letter-spacing:.035em}
+.vf-button:is(.vf-weak-strip,.vf-ledger-row,.vb-flash-entry,.vt-dock,.text-left){text-align:left;justify-content:space-between;border-radius:1.25rem}
+.vf-button:is(.vf-ledger-row,.vb-flash-entry){padding:1rem;gap:.875rem}
+.vf-button.vf-badge-ember,.vf-button[aria-pressed=true]{color:var(--vf-ember);font-weight:bold}
+.vf-panel[aria-label="デッキ"]{padding:1.25rem}
+.vf-panel[aria-label="デッキ"]>div:has(.vf-ledger-row){display:grid;gap:.8rem;margin:1rem 0 0;border:0;overflow:visible}
+.vf-panel h2,.vt-today h1,.vf-set-group-title{font-size:1rem;color:var(--vf-ink);font-weight:700}
+.vf-heat-bar,.vf-temper-seg-heat{background:var(--vf-accent)}
+.vf-temper-track{display:flex;height:9px;background:var(--vf-rule);overflow:hidden;border-radius:1rem}
+.vf-temper-seg-mature{background:var(--vf-good)}.vf-temper-seg-review{background:var(--vf-blue)}
+.vf-nav{position:fixed;inset:auto 0 max(1rem,env(safe-area-inset-bottom));margin:auto;width:min(28rem,calc(100% - 1.5rem));z-index:15;--tab-bar-accent:var(--vf-blue)}
+.vf-nav [role=tab]{font-size:12px;line-height:1.35}
+.vf-nav-icon{display:grid;place-items:center}
+.vf-nav-icon svg{width:22px;height:22px}
+.vf-segments{width:100%;margin-bottom:1rem}
+.vf-segments>*{flex:1}
+.vf-karo-paper,.vb-flash-icon{display:grid;place-items:center}
+.vf-karo-paper img{max-height:100%;height:inherit;object-fit:contain;min-height:0}
+.vf-karo{display:flex;align-items:flex-end;gap:.6rem;justify-content:flex-end;margin-block:1rem}
+.vf-button.vf-karo-btn{padding:.25rem;width:56px;height:56px;flex:none}
+.vf-karo-btn img{height:100%;object-fit:contain}
+.vf-karo-bubble{padding:1rem 3.2rem 1rem 1.2rem;position:relative;max-width:25rem;font-size:.9rem}
+.vf-karo-bubble-static{padding-right:1.2rem}
+.vf-karo-name{color:var(--vf-ember);font-weight:bold;margin-bottom:.3rem}
+.vf-button.vf-karo-close{position:absolute;right:.4rem;top:.4rem;height:40px;width:40px;padding:0}
+.vf-control,.vf-control>div.inline-flex{width:100%;min-width:0}
+.vf-control>div.inline-flex{justify-content:space-between}
+.vf-quality,.vf-set-group-title{padding-block:.9rem}
+.vf-quality p{margin-top:.5rem}
+/* GlassSelect skips width and tone setup when the glass engine is off. */
+[data-slot="select-content"][data-glass-popup][data-glass-off]{
+  width:var(--anchor-width);
+  max-width:var(--available-width);
+  color:var(--vf-ink);
+}
+[data-slot="select-content"][data-glass-popup][data-glass-off] [role="option"]{
+  min-height:2.5rem;
+  height:auto;
+}
+.vf-disclosure{margin-bottom:.8rem;width:100%}
+.vf-disclosure button{white-space:normal}
+.vf-field input{border:0;padding-inline:.25rem;font-size:1rem;background:none}
+.vf-field input::placeholder{color:var(--vf-dim)}
+@media(width<400px){
+ .vf-actions{gap:.3rem}
+ .vf-actions .vf-panel{padding-inline:.55rem}
+ .vf-button{padding-inline:.75rem}
+ .vf-panel[aria-label="デッキ"]{padding:1rem}
+}
+@media(forced-colors:active){.vf-wall{display:none}.vf-panel,.vf-button{border:1px solid}}
+
+.vf-range>div{max-width:none}
+.vf-range>div>div:has(>label){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.vf-button.vf-btn-primary{background:var(--vf-accent);color:var(--vf-on-accent)}
+.vf-button.vf-iconbtn{padding:0;width:44px}
+.vf-button[data-kb-align][aria-pressed=true]{color:var(--vf-ember)}
+.vf-button.vf-cta,.vf-button.vf-btn-primary{border-color:transparent}
+@media(forced-colors:active){
+ [role=switch]{box-shadow:0 0 0 2px CanvasText;outline:2px solid CanvasText;outline-offset:1px}
+ [role=switch][aria-checked=true]{outline-color:Highlight}
+ [role=switch]:focus-visible{outline:3px double Highlight;outline-offset:4px}
+}
+/* Transparent edge pixels in the kit's padded canvases must not widen the
+   mobile layout viewport. Keep the dock above pressed items on the page. */
+html,body,#app{overflow-x:clip}
+.vf-page{isolation:isolate}

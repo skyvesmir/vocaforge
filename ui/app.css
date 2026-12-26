@@ -1,0 +1,31 @@
+@import "tailwindcss" source(none);
+@import "./layout.css";
+@import "./analytics.css";
+@import "./study.css";
+@source "kit";
+@source not "../public/static/glass.js";
+@source "./*.tsx";
+@source "../public/static/*.js";
+@custom-variant dark (&:where(.dark, .dark *));
+@theme {
+ --color-brand: #ca4019;
+ --color-ember: #ca4019;
+ --color-ink: #182444;
+ --color-ice: #f3f7ff;
+ --color-dusk: #171c39;
+ --color-skywash: #b6defe;
+ --color-salmon: #ffd0b5;
+}
+:root{
+ --vf-ink:#17233d;--vf-base:#f3f5ff;--vf-dim:#485775;--vf-rule:#414e7426;--vf-wash:#4c65a510;
+ --vf-blue:#1246ac;--vf-good:#01634f;--vf-ember:#a4370c;--vf-bad:#ac1832;
+ --vf-accent:#c54112;--vf-on-accent:#fff;--vf-shade:#3a267839;
+ --vt-h1:18;--vt-h2:222;--vt-h3:170;--vt-s1:95%;--vt-s2:88%;--vt-s3:75%;
+ color-scheme:light
+}
+:root.dark{
+ --vf-ink:#f6f8ff;--vf-base:#121833;--vf-dim:#c0cee6;--vf-rule:#b8cbff38;--vf-wash:#afbeff19;
+ --vf-blue:#9cdcff;--vf-good:#81edce;--vf-ember:#ffb485;--vf-bad:#ffa5bb;
+ --vf-accent:#ff9d65;--vf-on-accent:#3e1804;--vf-shade:#02011c8c;color-scheme:dark
+}
+.vf-probe{margin:auto;padding:4vh 10px;width:min(440px,100%)}

@@ -49,6 +49,8 @@ const win = {
     write: (key, value) => storage.set(key, structuredClone(value))
   }
 };
+win.VFUI = {render(host, html) {host.innerHTML = html;}};
+win.VFDialogs = {active: () => false, closeAll() {}};
 win.window = win;
 vm.createContext(win);
 const run = file => vm.runInContext(readFileSync(new URL('../public/static/' + file, import.meta.url), 'utf8'), win);

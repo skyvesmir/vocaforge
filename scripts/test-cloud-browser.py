@@ -7,11 +7,11 @@ origin='http://127.0.0.1:'+str(port)
 def info(*args): print(*args,flush=True)
 errors=[]
 outgoing=[]
-def device(browser,dialog=None):
+def device(browser):
     c=browser.new_context(timezone_id='Asia/Tokyo',viewport={'width':390,'height':844})
     p=c.new_page()
     p.set_default_timeout(15000)
-    p.on('dialog', dialog or (lambda d:d.accept()))
+    p.on('dialog',lambda d:(errors.append('Unexpected native '+d.type),d.dismiss()))
     p.on('pageerror',lambda e:errors.append(str(e)[:100]))
     def report(req):
         if req.url.startswith(origin+'/astra/push'):
@@ -22,13 +22,26 @@ def device(browser,dialog=None):
     p.on('request',report)
     p.on('response',lambda r:info('API',urlsplit(r.url).path,r.status) if '/astra/' in r.url and r.status>=400 else None)
     return p
+def respond(p,expected,*,cancel=False,notice=False):
+    # UI SDK keeps the exiting dialog mounted during its closing animation.
+    pane=p.locator('[role="alertdialog"][data-open]')
+    message=pane.locator('p').inner_text()
+    assert expected in message,message
+    buttons=pane.get_by_role('button')
+    expect(buttons).to_have_count(1 if notice else 2)
+    if cancel:
+        pane.get_by_role('button',name='キャンセル').click()
+    else:
+        buttons.last.click()
+    return message
 def boot(p):
     p.wait_for_selector('nav [data-nav=home],main[role=alert]',timeout=30000)
     if not p.locator('nav').count(): raise AssertionError(p.locator('body').inner_text()[:220])
     p.evaluate('VFVault.settled()')
     p.evaluate("document.querySelector('.vf-karo-close')?.click()")
-def refresh(p):
+def refresh(p,*,offline=False):
     p.reload(wait_until='domcontentloaded')
+    if offline:respond(p,'オフライン利用')
     boot(p)
 def login(p,name):
     p.goto(origin+'/',wait_until='domcontentloaded')
@@ -71,16 +84,17 @@ def test(browser):
     login(b,'alice')
     assert count(b)==start
     a.context.set_offline(True)
-    refresh(a)
+    refresh(a,offline=True)
     assert a.evaluate('VFAuth.offline') and count(a)==start
     info('PASS cold navigation offline, consent and same owner',start)
     left=answer(a)
-    refresh(a)
+    refresh(a,offline=True)
     assert count(a)==start+1 and a.evaluate('Store.getLogs().at(-1).eventId')==left['eventId']
     p=a
     p.evaluate('VF.go("settings",{})')
     with p.expect_download() as download:
         p.locator('#export-btn').evaluate('e=>e.click()')
+        respond(p,'端末に書き出しますか')
     import json
     packet=json.loads(download.value.path().read_text())
     assert packet['owner']==a.evaluate('VFAuth.current().uid') and packet['data']['logs'][-1]['eventId']==left['eventId']
@@ -109,6 +123,10 @@ def test(browser):
     denied=c.evaluate("""async owner=>(await fetch('/astra/pull',{method:'POST',headers:{'x-vf':'1','content-type':'application/json'},
        body:JSON.stringify({owner,epoch:0,after:0})})).status""",a.evaluate('VFAuth.current().uid'))
     assert denied==403
+    # migration() reuses Bob. Finish this device's delayed baseline writes
+    # before the next device takes its restore snapshot.
+    flush(c)
+    c.context.close()
     info('PASS separate owners and rejected mismatched UUID')
     a.evaluate('Store.setSettings({newPerDay:17})')
     flush(a)
@@ -130,12 +148,7 @@ def migration(browser):
     expected=copy.deepcopy(original['data'])
     assert expected['settings'].pop('strictInput') is False
     prompts=[]
-    def handle(d):
-        prompts.append(d.message)
-        if cancel and d.type=='confirm':d.dismiss()
-        else:d.accept()
-    cancel=False
-    p=device(browser,handle)
+    p=device(browser)
     login(p,'bob')
     def snapshot(page):
         page.evaluate("VFVault.settled()")
@@ -147,13 +160,21 @@ def migration(browser):
         for day,row in expected['daily'].items():
             assert got['daily'][day]==row,day
         assert page.evaluate("VFSync.status==='saved'")
-    def put(packet,reload=True):
+    def put(packet,*,invalid=False,cancel=False,interrupted=False):
         p.evaluate("VF.go('settings',{})")
         prompts.clear()
         content=packet if isinstance(packet,bytes) else json.dumps(packet).encode()
         def upload():
             p.locator('#import-file').set_input_files(dict(name='old.json',mimeType='application/json',buffer=content))
-        if reload:
+            if not invalid:
+                if packet['version']==1:
+                    prompts.append(respond(p,'旧形式',cancel=cancel))
+                    if cancel:return
+                prompts.append(respond(p,'現在のデータと統合'))
+                prompts.append(respond(p,'統合結果'))
+            if invalid or interrupted:
+                prompts.append(respond(p,'復元を中止',notice=True))
+        if not (invalid or interrupted or cancel):
             with p.expect_navigation(wait_until='domcontentloaded',timeout=30000):
                 upload()
             boot(p)
@@ -192,11 +213,9 @@ def migration(browser):
     invalid=copy.deepcopy(original)
     invalid['data']['cards']['w-1']['due']='invalid'
     for bad,reason in [(b'{','JSON'),(foreign,'所有者'),(invalid,'カード')]:
-        put(bad,False)
+        put(bad,invalid=True)
         assert reason in prompts[-1],prompts
-    cancel=True
-    put(original,False)
-    cancel=False
+    put(original,cancel=True)
     assert restore_count()==start
     contains(p)
     info('PASS cancelled v1, foreign UUID, corrupt JSON and invalid due rejected without restore')
@@ -211,8 +230,10 @@ def migration(browser):
     }""")
     change=copy.deepcopy(original)
     change['data']['settings']['newPerDay']=49
-    put(change,False)
+    put(change,interrupted=True)
     assert '復元を中止' in prompts[-1],prompts
+    expect(p.locator("main[role=alert]")).to_contain_text("端末に保存できません")
+    expect(p.get_by_role("button", name="再読み込み")).to_be_visible()
     refresh(p)
     contains(p)
     assert restore_count()==start
@@ -222,6 +243,7 @@ def migration(browser):
     p.evaluate("VF.go('settings',{})")
     with p.expect_navigation(wait_until='domcontentloaded'):
         p.locator('[data-recovery=undo]').evaluate('el=>el.click()')
+        respond(p,'現在の記録を置き換えます')
     boot(p)
     contains(p)
     refresh(second)

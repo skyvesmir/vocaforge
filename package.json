@@ -5,7 +5,7 @@
     "dev": "npm run build:assets && vite --mode tester --host 127.0.0.1",
     "build": "npm run build:assets && vite build && node server/release.mjs",
     "build:tester": "npm run build:assets && node scripts/build-tester.mjs && node server/release.mjs",
-    "build:assets": "node scripts/build-assets.mjs && tailwindcss --output public/static/vendor/tailwind.css --minify",
+    "build:assets": "node scripts/build-assets.mjs",
     "preview": "node server/astra-gateway.mjs serve",
     "cf-typegen": "wrangler types --config wrangler.local.jsonc --env-interface CloudflareBindings",
     "test": "node scripts/test-quiz-multiword.mjs && node scripts/test-study-timer.mjs && node scripts/test-browse.mjs && node scripts/test-fsrs-characterization.mjs && node scripts/test-persistence.mjs && node scripts/test-projection.mjs",
@@ -24,7 +24,6 @@
     "@fortawesome/fontawesome-free": "6.4.0",
     "@hono/vite-build": "^1.2.0",
     "@hono/vite-dev-server": "^0.25.2",
-    "tailwindcss": "3.4.19",
     "vite": "^6.3.5",
     "wrangler": "^4.4.0"
   },

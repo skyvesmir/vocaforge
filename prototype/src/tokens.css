@@ -1,0 +1,106 @@
+@font-face {
+  font-family: Forge;
+  src: url(/art/space.woff2) format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+:root {
+  color-scheme: light;
+  --vf-font: 'Hiragino Sans', 'Yu Gothic UI', 'Noto Sans CJK JP', system-ui, sans-serif;
+  --vf-ink: #142040;
+  --vf-muted: #42516e;
+  --vf-base: #e8efff;
+  --vf-wash: #ffffff87;
+  --vf-bright: #fffffff7;
+  --vf-pearl: #fff;
+  --vf-edge: #ffffffce;
+  --vf-glow: #ffffffb0;
+  --vf-light: #ffffff80;
+  --vf-cast: #34488327;
+  --vf-floor: #32345612;
+  --vf-clear: #fff0;
+  --vf-rule: #33456e23;
+  --vf-groove: #32457320;
+  --vf-hot: #b53512;
+  --vf-fire: #ff6329;
+  --vf-ember: #c72e0e;
+  --vf-sunset: #d93b11;
+  --vf-amber: #ffb065;
+  --vf-blue: #278afa;
+  --vf-sky: #6ed8ff;
+  --vf-iris: #7967fa;
+  --vf-orchid: #b6a1ff;
+  --vf-mint: #1bc5a8;
+  --vf-green: #006854;
+  --vf-info: #135cb8;
+  --vf-glass: #ffffff59;
+  --vf-key: #ffffffd9;
+  --vf-warm: #ffe0d1;
+  --vf-track: #ff632b;
+  --vf-active: #a52f0c;
+  --vf-overlay: #1b254648;
+  --vf-focus: #0354dc;
+  --vf-shadow: 0 14px 38px -10px var(--vf-cast), 0 3px 7px var(--vf-floor);
+  --vf-gap: 22px;
+  --vf-radius: 32px;
+  --vf-pad: 28px;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --vf-ink: #fafbff;
+  --vf-muted: #d1dcf5;
+  --vf-base: #0b1027;
+  --vf-wash: #101b38ad;
+  --vf-bright: #141e39f7;
+  --vf-pearl: #fff;
+  --vf-edge: #e6f1ff5e;
+  --vf-glow: #ffffff40;
+  --vf-light: #fbfdff1c;
+  --vf-cast: #03041683;
+  --vf-floor: #04051638;
+  --vf-clear: #ffffff00;
+  --vf-rule: #e0eeff32;
+  --vf-groove: #b1c9ff32;
+  --vf-hot: #ffa27e;
+  --vf-blue: #53b8ff;
+  --vf-iris: #9b8bff;
+  --vf-glass: #17254b8a;
+  --vf-key: #222d4bd9;
+  --vf-warm: #74351e;
+  --vf-active: #ffbb96;
+  --vf-green: #68f2cc;
+  --vf-info: #7ed3ff;
+  --vf-track: #ff8652;
+  --vf-overlay: #02061780;
+  --vf-focus: #a0dfff;
+}
+@media (max-width: 1000px) {
+  :root {
+    --vf-gap: 16px;
+    --vf-pad: 21px;
+    --vf-radius: 27px;
+  }
+}
+@media (max-width: 480px) {
+  :root {
+    --vf-gap: 16px;
+    --vf-pad: 18px;
+    --vf-radius: 26px;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --vf-wash: #fff;
+    --vf-glass: #fff;
+    --vf-key: #fff;
+    --vf-bright: #fff;
+    --vf-edge: #636986;
+  }
+  :root[data-theme='dark'] {
+    --vf-wash: #151e33;
+    --vf-glass: #151e33;
+    --vf-key: #151e33;
+    --vf-bright: #151e33;
+    --vf-edge: #b0c1f1;
+  }
+}

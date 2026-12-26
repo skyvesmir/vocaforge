@@ -15,17 +15,20 @@
   function bindAccount() { return ns.bindAccount.apply(null, arguments); }
 
   function bindSettings() {
-    // 見出しの開閉を覚える（この端末だけ）
-    document.querySelectorAll('details[data-sec]').forEach(d => {
-      d.addEventListener('toggle', () => {
-        if (window.__setSettingsOpen) window.__setSettingsOpen(d.getAttribute('data-sec'), d.open);
-      });
-    });
+    function redrawSettings(button) {
+      const preview = document.querySelector('#kb-preview .kb-display')?.value;
+      const selector = ['data-kb-align', 'data-kb-reset', 'data-theme'].find(attr => button.hasAttribute(attr));
+      render(true);
+      const next = document.querySelector('#kb-preview .kb-display');
+      if (next && preview != null) next.value = preview;
+      if (selector) document.querySelector('button[' + selector + '="' + button.getAttribute(selector) + '"]')?.focus({ preventScroll: true });
+    }
     // 外観テーマ切替
-    document.querySelectorAll('[data-theme]').forEach(b => {
+    document.querySelectorAll('button[data-theme]').forEach(b => {
+      if (!['light', 'auto', 'dark'].includes(b.dataset.theme)) return;
       b.onclick = () => {
         if (window.__applyTheme) window.__applyTheme(b.getAttribute('data-theme'));
-        render(); // ボタンの選択状態を更新
+        redrawSettings(b);
       };
     });
     // 魔女文字（見た目だけ）: ON/OFF と種類。学習データ・設定の同期には触れない
@@ -50,7 +53,7 @@
         window.VFKaro.setEnabled(el.checked);
         const guide = document.querySelector('[data-settings-guide]');
         if (guide) {
-          guide.innerHTML = window.VFKaro.html('settings');
+          window.VFUI.render(guide, window.VFKaro.html('settings'));
           window.VFKaro.bind(guide);
         }
       };
@@ -61,7 +64,7 @@
       if (!pv || !window.__kbPreviewHtml) return;
       const typed = pv.querySelector('.kb-display');
       const keep = typed ? typed.value : '';
-      pv.innerHTML = window.__kbPreviewHtml();
+      window.VFUI.render(pv, window.__kbPreviewHtml());
       const t = pv.querySelector('.kb-display'); if (t) t.value = keep;
     };
     document.querySelectorAll('[data-kb]').forEach(el => {
@@ -77,13 +80,13 @@
       el.onchange = () => { window.__setKbPrefs({ [el.getAttribute('data-kb-toggle')]: el.checked }); kbRefresh(); };
     });
     document.querySelectorAll('[data-kb-align]').forEach(b => {
-      b.onclick = () => { window.__setKbPrefs({ align: b.getAttribute('data-kb-align') }); render(); };
+      b.onclick = () => { window.__setKbPrefs({ align: b.getAttribute('data-kb-align') }); redrawSettings(b); };
     });
     document.querySelectorAll('[data-kb-reset]').forEach(b => {
-      b.onclick = () => { window.__setKbPrefs(window.__kbDefaults()); render(); };
+      b.onclick = () => { window.__setKbPrefs(window.__kbDefaults()); redrawSettings(b); };
     });
     const kbPv = document.getElementById('kb-preview');
-    if (kbPv) kbPv.addEventListener('pointerdown', e => {
+    if (kbPv) kbPv.addEventListener('click', e => {
       const b = e.target.closest('.kb-key[data-k]');
       const inp = kbPv.querySelector('.kb-display');
       if (!b || !inp) return;
@@ -98,9 +101,9 @@
         const mode = b.getAttribute('data-dataset');
         if (mode === Store.getSettings().wordDataset) return;
         if ((mode === 'full' && !DATA.wordsFull) || (mode === 'leap' && !DATA.wordsLeap)) {
-          b.innerHTML = '<i class="fas fa-circle-notch fa-spin text-lg"></i><span class="text-xs">読込中…</span>';
+          b.querySelector('[data-vf-label]').innerHTML = '<i class="fas fa-circle-notch fa-spin text-lg"></i><span class="text-xs">読込中…</span>';
           const ok = mode === 'leap' ? await loadLeapWords() : await loadFullWords();
-          if (!ok) { alert('データの読み込みに失敗しました'); render(); return; }
+          if (!ok) { await window.VFDialogs.alert('データの読み込みに失敗しました'); render(); return; }
         }
         Store.setSettings({ wordDataset: mode });
         render();
@@ -112,9 +115,9 @@
         const mode = b.getAttribute('data-phrase-dataset');
         if (mode === Store.getSettings().phraseDataset) return;
         if (mode === 'full' && !DATA.phrasesFull) {
-          b.innerHTML = '<i class="fas fa-circle-notch fa-spin text-lg"></i><span class="text-xs">読込中…</span>';
+          b.querySelector('[data-vf-label]').innerHTML = '<i class="fas fa-circle-notch fa-spin text-lg"></i><span class="text-xs">読込中…</span>';
           const ok = await loadFullPhrases();
-          if (!ok) { alert('データの読み込みに失敗しました'); render(); return; }
+          if (!ok) { await window.VFDialogs.alert('データの読み込みに失敗しました'); render(); return; }
         }
         Store.setSettings({ phraseDataset: mode });
         render();
@@ -129,7 +132,7 @@
             const s = Store.getSettings();
             s.formats[f] = el.checked;
             // 全部OFFは禁止
-            if (!Object.values(s.formats).some(Boolean)) { s.formats[f] = true; el.checked = true; alert('最低1つの出題形式が必要です'); }
+            if (!Object.values(s.formats).some(Boolean)) { s.formats[f] = true; el.checked = true; void window.VFDialogs.alert('最低1つの出題形式が必要です'); }
             Store.setSettings({ formats: s.formats });
           } else {
             Store.setSettings({ [key]: el.checked });
@@ -162,35 +165,36 @@
     const optBtn = document.getElementById('fsrs-opt-btn');
     if (optBtn && window.FSRSOpt) optBtn.onclick = async () => {
       optBtn.disabled = true;
-      const label = optBtn.innerHTML;
-      optBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2"></i>最適化中… 0%';
+      const content = optBtn.querySelector('[data-vf-label]');
+      const label = content.innerHTML;
+      content.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2"></i>最適化中… 0%';
       try {
         const res = await FSRSOpt.optimize(pct => {
-          optBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2"></i>最適化中… ' + pct + '%';
+          content.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-2"></i>最適化中… ' + pct + '%';
         });
         if (!res.ok && res.reason === 'holdout_short') {
-          alert('検証に使える新しい復習履歴が、まだ足りません（' + res.testN + ' / ' + res.needTest + ' 件）。\n学習した履歴で採点すると「良くなった」と間違えてしまうため、もう少し学習を続けてから、再度お試しください。');
+          await window.VFDialogs.alert('検証に使える新しい復習履歴が、まだ足りません（' + res.testN + ' / ' + res.needTest + ' 件）。\n学習した履歴で採点すると「良くなった」と間違えてしまうため、もう少し学習を続けてから、再度お試しください。');
         } else if (!res.ok) {
-          alert('復習履歴が足りません（' + res.reviews + ' / ' + res.needed + ' 件）。学習を続けてから再度お試しください。');
+          await window.VFDialogs.alert('復習履歴が足りません（' + res.reviews + ' / ' + res.needed + ' 件）。学習を続けてから再度お試しください。');
         } else if (res.applied) {
           const imp = res.before > 0 ? Math.round((1 - res.after / res.before) * 100) : 0;
-          alert('最適化が完了しました！\n\n予測誤差（log loss）: ' + res.before.toFixed(4) + ' → ' + res.after.toFixed(4) +
+          await window.VFDialogs.alert('最適化が完了しました！\n\n予測誤差（log loss）: ' + res.before.toFixed(4) + ' → ' + res.after.toFixed(4) +
             (imp > 0 ? '（' + imp + '%改善）' : '') +
             '\n対象レビュー: ' + res.reviews + ' 件' +
             (res.holdout ? '\n※学習に使っていない新しい履歴で検証済み' : ''));
         } else {
-          alert('新しいパラメータが「はっきり良い」とは言えなかったので、変更していません。\n履歴が増えたら、再度お試しください。');
+          await window.VFDialogs.alert('新しいパラメータが「はっきり良い」とは言えなかったので、変更していません。\n履歴が増えたら、再度お試しください。');
         }
       } catch (e) {
-        alert('最適化に失敗しました: ' + e.message);
+        await window.VFDialogs.alert('最適化に失敗しました: ' + e.message);
       }
       optBtn.disabled = false;
-      optBtn.innerHTML = label;
+      content.innerHTML = label;
       render();
     };
     const optReset = document.getElementById('fsrs-opt-reset');
-    if (optReset && window.FSRSOpt) optReset.onclick = () => {
-      if (confirm('個人パラメータを破棄してデフォルトに戻しますか？')) {
+    if (optReset && window.FSRSOpt) optReset.onclick = async () => {
+      if (await window.VFDialogs.confirm('個人パラメータを破棄してデフォルトに戻しますか？', '元に戻す', '最適化のリセット') && optReset.isConnected) {
         FSRSOpt.resetToDefault();
         render();
       }

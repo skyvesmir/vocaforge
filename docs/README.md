@@ -25,7 +25,7 @@ node server/astra-gateway.mjs serve --dist dist --port 3191
 | 学習画面・採点 | `npm run build` と `TZ=Asia/Tokyo npm test`。狭い画面とキーボードの両方で操作する |
 | 保存・旧形式の互換性 | `node scripts/test-schema.mjs` と `node scripts/test-parity.mjs` |
 | 語源・リンク | `python3 -m unittest discover -s scripts/etym/tests` と [生成規則](../scripts/etym/RULES.md) |
-| ガラス表現 | [UIの実装と検証](astra-glass.md)。生成済みファイルを直接編集せず、`npm --prefix glass ci` の後に `npm --prefix glass run build` |
+| ガラス表現 | [UIの実装と検証](astra-glass.md)。生成済みファイルを直接編集せず、`npm --prefix ui ci` の後に `npm --prefix ui run build` |
 | 認証・増分同期 | [共有学習基盤](shared-cloud.md) の手順で隔離した PostgreSQL を使用。クラウドビルド後に `npm run test:cloud` と `npm run test:postgres` |
 
 ブラウザ試験を含む実行順と依存関係は [GitHub Actions](../.github/workflows/quality.yml) にあります。クラウド版の生成には空の作業コピーを使います。通常ビルドの `dist/`、テスター版、`cloud-build/pages/` は用途が異なります。

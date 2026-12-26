@@ -27,11 +27,14 @@
     await vault.bindDevice(nonce);
     localStorage.setItem(key,JSON.stringify({owner,nonce}));
   }
-  function offlineSession() {
-    const uid = remembered();
-    if (!uid || !confirm('この端末でオフライン利用を許可したアカウントの学習記録を開きますか？ 共有端末では開かないでください。'))
+  async function offlineSession() {
+    const saved = device();
+    const accepted = saved && await g.VFDialogs.confirm('この端末でオフライン利用を許可したアカウントの学習記録を開きますか？ 共有端末では開かないでください。', '開く', 'オフライン学習');
+    // Consent applies only to the same registration, including its nonce.
+    const current = device();
+    if (!accepted || !current || current.owner !== saved.owner || current.nonce !== saved.nonce || navigator.onLine)
       throw new Error('通信できません。初回利用時と共有端末ではオンライン接続が必要です。');
-    return {protocol:2, user:{uid,name:'オフライン学習'}, enabled:true, fixture:false, offline:true};
+    return {protocol:2, user:{uid:saved.owner,name:'オフライン学習'}, enabled:true, fixture:false, offline:true};
   }
   const count = n => Number.isSafeInteger(n) && n >= 0;
   function must(value) {

@@ -18,7 +18,6 @@ await Promise.all([
   copyFile(join(iconPackage, 'css/all.min.css'), join(icons, 'css/all.min.css')),
   cp(join(iconPackage, 'webfonts'), join(icons, 'webfonts'), { recursive: true }),
   copyFile(join(iconPackage, 'LICENSE.txt'), join(icons, 'LICENSE.txt')),
-  copyFile(require.resolve('tailwindcss/LICENSE'), join(vendor, 'tailwind-LICENSE.txt')),
 ]);
 
 const families = [
