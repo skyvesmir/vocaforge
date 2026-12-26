@@ -66,6 +66,16 @@ span[class*="vf-badge-"]{background:color-mix(in srgb,currentColor 11%,transpare
 .vf-control>div.inline-flex{justify-content:space-between}
 .vf-quality,.vf-set-group-title{padding-block:.9rem}
 .vf-quality p{margin-top:.5rem}
+/* GlassSelect skips width and tone setup when the glass engine is off. */
+[data-slot="select-content"][data-glass-popup][data-glass-off]{
+  width:var(--anchor-width);
+  max-width:var(--available-width);
+  color:var(--vf-ink);
+}
+[data-slot="select-content"][data-glass-popup][data-glass-off] [role="option"]{
+  min-height:2.5rem;
+  height:auto;
+}
 .vf-disclosure{margin-bottom:.8rem;width:100%}
 .vf-disclosure button{white-space:normal}
 .vf-field input{border:0;padding-inline:.25rem;font-size:1rem;background:none}
