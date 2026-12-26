@@ -1,53 +1,30 @@
-# VocaForge の Liquid Glass
+# VocaForge の Liquid Glass UI
 
-公式の [Liquid Glass Docs](https://liquidglass.onemorethink.dev/docs) は調査時 v3.4 Beta 表記。採用ソースを [upstream eb79ea775ff7f099145a2731c4468dc756337fbf](https://github.com/bilalgursen/liquid-glass/tree/eb79ea775ff7f099145a2731c4468dc756337fbf) と公式レジストリに照合した。`glass/vendor` では前回の Switch・エンジン8ファイルに GlassCard、GlassLayer、DOM snapshot を追加した。原本11件の照合値は `glass/upstream.sha256` にある。調査した全コンポーネントのうち実際に同梱したものだけを対象にしている。
+Phase C は専用ブランチで評価する。起動・検証・復元は [UI 手順書](../ui/README.md) を参照。旧版の手順は Phase B 復元コミット `5cf3f88174529214fc56412d4610a139980aa953` に残してある。
 
-公式コードは MIT、指定依存の @ui-sdk/core と @ui-sdk/react 0.1.0-beta.13 は Apache-2.0、React と React DOM 19.2.8、Scheduler 0.27.0 は MIT。本文は `public/static/glass-LICENSE.txt` に同梱する。配布後に外部ライブラリのCDN、APIキー、課金契約は不要。
+## 出典と組み込み方
 
-## 画面への適用
+[公式ドキュメント](https://liquidglass.onemorethink.dev/docs) と [上流 v4.0.5 の固定ソース](https://github.com/bilalgursen/liquid-glass/tree/2107a389cc0afecacc98e94c3ebb935123eea4d9/src/components/liquid-glass) を使用。ビルドの基準は固定コミット。原本と MIT ライセンスを `ui/kit` に配置し、45ファイルを `ui/upstream.sha256` で照合する。`ui/package-lock.json` が React、UI SDK、Tailwind CSS、TypeScript 等を固定する。配布ライセンスは `public/static/glass-LICENSE.txt` にまとめる。
 
-| 対象 | 描画と操作 |
-|---|---|
-| ホーム・統計 | 今日の学習、集計、グラフ枠などに GlassCard。従来の件数、配置、読み上げ順を維持 |
-| ナビゲーション・デッキ・一覧 | バーと現在地、選択タブ、主ボタン、デッキ選択に GlassLayer。ネイティブの押下対象を維持 |
-| 出題・結果・フラッシュカード | 問題、フィードバック、カード面に GlassCard。選択肢と移動ボタンに GlassLayer。採点後は正誤色を優先 |
-| モーダル | 内容枠に GlassCard を使用。フォーカスの閉じ込め、背後の操作禁止、Esc、復帰先は既存スタックが管理 |
-| 設定 | 開いたセクションと見出し、テーマ選択に共通ガラス面を適用。対象11項目で公式 Switch を遅延描画 |
-| その他 | 入力、補助ボタン、案内役、長い一覧、確認後の評価色などは同じ色、境界線、反射、影のCSSを使う。OSの標準確認ダイアログはOSの表示仕様に従う |
+サーバーの `src/index.tsx` → `public/static/glass.js`（`ui/build.mjs` が `ui/main.tsx` から生成）→ `VFUI.render` → 公式 React 部品。画面ごとの出題・記録・ルーティングの責務は従来のモジュールに残す。テキストや属性をエスケープしたテンプレートを表示前に変換する。コントロールの枠とばねは上流、文字や並び方はアプリが扱う。
 
-ガラスは本文の背後に置き、ポインター、フォーカス、読み上げの対象から除外する。問題文・解答・モーダルを光学背景の取得対象から除き二重表示を防ぐ。Switch は描画済みの画素を確認するまで元の入力を残し、フォーム側の最終形式の保護を尊重する。拒否時は元の値とフォーカスを復元する。キーボードはSpaceで切り替える。Enterは採用SDKで切替入力に該当しない。
+| 画面と操作 | 接続箇所 | 上流の実装 |
+| --- | --- | --- |
+| 学習開始、選択肢、採点、閉じる、カード内の操作 | main、dialogs | GlassButton、GlassSwap、GlassLayer |
+| テスターのフィードバック入口 | main | GlassActionButton の sweep.change で画面を切り替える |
+| 画面キーボードの配置 | main | GlassButtonGroup と GlassButtonGroupItem |
+| 復習、セッション、集計、フラッシュカード | surfaces | GlassCard、hybrid、engine.drive、stepSpring、lightGlass、stretchGlass |
+| 設定の二値切替、オフライン端末の許可、数値 | fields | Switch、Checkbox、RangeSlider と controls/glass 配下の描画・物理演算 |
+| 画質と文字の種類 | fields | GlassSelect、GlassPopupAnchor、GlassPopupSurface |
+| 下部の画面移動、デッキ切替 | main | GlassTabBar、GlassTabs、GlassLens |
+| 検索、記入、試し打ち | main | GlassInput |
+| 設定項目の開閉 | main | GlassAccordion の tiles と Trigger、Content |
+| 単語・語源の詳細、確認、再開 | dialogs | GlassDialog、GlassDialogContent、GlassDialogClose、createConfirm、GlassBadge |
 
-## 設定の「外観・案内役」からガラス効果を選ぶ
+ボタンの融合は `glass-layer.tsx` の `button: swell` → `engine.ts` の `COHESION.on` と近傍判定 → シェーダーの `uNearCount`。カードや内包関係は上流の対象外。ドロップダウンの接続と分離には GlassPopup が管理する首の形状を使う。Switch は設計座標のまま公式部品に委ね、画面の標準サイズは約63.92 × 28 CSS px。元の137 × 60とは座標系が異なる。
 
-- **自動** は WebGL2 の利用可否とソフトウェア描画を調べる。端末名は保存・送信しない。ソフトウェア描画では全画面シェーダーを抑え、利用可能な範囲で Switch を描く。
-- **立体** は明示的に実レンダラーを要求する。大きさ・表示状態・ブラウザー能力による制限は残る。画面内を優先し、Switch 以外は同時8面、合計160万 CSS ピクセル、1面幅1300・高さ810まで。端末の物理ピクセル数やフレーム時間の保証値ではない。
-- **軽量** は共通CSSと既存の入力を使う。強制色と透明度低減はユーザー設定を優先し、動きの低減に対応する。WebGL2、描画、モジュール読込みが利用できない場合にも元の操作を保つ。設定はこの端末の一般版とテスター版で別々に保持する。
+## 差分と境界
 
-前回のビルドで glass.js と glass.css は計14,094 B、背景SVG込みで16,127 B、分割JS全9件は計417,124 B。常時読み込むスクリプト量はモードごとに変わる。公式描画確認には Chromium 156 の SwiftShader を使った。390 px の立体指定では先行試験でホーム描画待ち約14秒、最終設定画面では約23秒かかった。ソフトウェア環境での強制描画は重い。自動・軽量を推奨する。実機GPU、電池消費、Safari、Firefox、読み上げ機の実測は公開前に残る。
-
-## 再現
-
-```sh
-(cd glass/vendor && sha256sum -c ../upstream.sha256)
-npm --prefix glass ci --no-audit --no-fund
-npm --prefix glass run build
-```
-
-[隔離手順](shared-cloud.md) で一般版の合成サーバーを起動し、別のターミナルから実行する。
-
-```sh
-python scripts/test-glass-surfaces.py --url http://127.0.0.1:8790/ --theme dark --width 390
-python scripts/test-glass-paths.py --url http://127.0.0.1:8790/ --width 320 --theme light
-```
-
-先行の全画面描画証拠と、設定画面修正後の追試証拠は検証記録に分けて収録した。画面表示の資料は合成記録であり、実ユーザーの画面を含まない。
-
-## 操作に連動する表現
-
-公式 GlassCard、GlassLayer、Switch と既存のテーマを使い、glass/motion.js と motion.css がブラウザー標準の Web Animations API と CSS で追加の動きを担う。通常版で glass.js と glass.css は計23,316 B、分割 JS 9件は計417,154 B。公式ライブラリの原本とライセンスは従来どおり。
-
-- 設定メニューは実測高と角の丸み、反射を連動させる。途中で開閉を反転しても現在の高さから続行する。閉じるときは内部操作を停止し、フォーカスが入れば開く動きを完了する。開閉中はその面のシェーダー再生成を避ける。
-- ナビや選択タブでは移動元と移動先を測り、進行方向に伸びた後に少し行き過ぎて戻る。連打時は移動中の位置から再開する。通常345 ms、軽量155 ms。ボタンは文字・反射・縁のみ変形させ、押下範囲を固定する。
-- モーダルは起点から連続的に拡大する。閉じる操作ではフォーカスと背面操作を直ちに復帰し、空のガラス面だけを縮める。解答内容や操作ボタンの複製は作らない。採点・次問表示は演出完了を待たない。
-- 動きの低減と強制色では上記の追加移動を止める。軽量指定、2論理CPU以下、ブラウザーが報告するメモリー2 GB以下では、伸縮の一部を省略し移動時間を短くする。性能値が取得できない環境では軽量指定が使える。API が利用できない場合もネイティブ操作を維持する。
-- 実行例はローカル tester 起動後に python3 scripts/test-glass-motion.py --url http://127.0.0.1:8789/ --width 320 --theme light 。WebKit は --browser webkit を加える。実機の描画速度や電池消費の保証には使えない。
+- 原本は変更しない。ビルド時の2か所の分岐は `data-quality=lite` でのみ発動し、上流の WebGL 非対応時の表示に入る。高精細の描画や物理演算を置換しない。
+- 固有のUIはホームの件数に連動するリング、統計グラフ、ロゴ、カロ、背景や学習キーボードの配置。通常の色分けした文字や凡例もアプリの書式。大型カードは公式のままでは静止するため、押下に連動する微小な変形を公式拡張フックで指定した。
+- `ui/dist/inputs.json` はビルド時に含まれたモジュールの確認用。動作確認には、別途ゲートの描画計測、テスターの実画面試験、上流デモの記録を使う。端末ごとの画質・触感は実機で確認する。

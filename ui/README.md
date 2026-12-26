@@ -4,7 +4,7 @@
 
 ## 全画面テスターと再開
 
-開発専用ブランチは `ui/phase-c-upstream-405`。Linux、Node.js 24 でリポジトリのルートから実行する。リンクを実体化する環境を使うこと。CI の旧パス `glass` と `ui/vendor` はそれぞれ `ui` と `kit` を指す。
+開発専用ブランチは `ui/phase-c-upstream-405`。Linux、Node.js 24 でリポジトリのルートから実行する。CI でも依存関係を ui に直接インストールする。
 
 ```sh
 npm ci --no-audit --no-fund

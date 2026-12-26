@@ -29,15 +29,15 @@ jobs:
           python-version: '3.12'
       - run: |
           npm ci --no-audit --no-fund
-          npm --prefix glass ci --no-audit --no-fund
+          npm --prefix ui ci --no-audit --no-fund
           python -m pip install playwright==1.62.0
           echo "CHROMIUM_BIN=$(command -v google-chrome)" >> "$GITHUB_ENV"
           echo "PG_BIN=$(pg_config --bindir)" >> "$GITHUB_ENV"
       - name: Check generated assets and learning parity
         run: |
-          npm --prefix glass run build
+          npm --prefix ui run build
           git diff --exit-code -- public/static/glass.js public/static/glass.css public/static/glass-LICENSE.txt public/static/glass-chunks
-          (cd glass/vendor && sha256sum -c ../upstream.sha256)
+          (cd ui/kit && sha256sum -c ../upstream.sha256)
           npm test
           node scripts/test-schema.mjs
           node scripts/test-parity.mjs
@@ -56,6 +56,7 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:3000/ >/dev/null
+          TESTER_URL=http://127.0.0.1:3000/ npm --prefix ui test
           node scripts/test-modal-browser.mjs http://127.0.0.1:3000/
           python scripts/test-glass-paths.py --chromium "$CHROMIUM_BIN" --url http://127.0.0.1:3000/ --width 320 --theme light
           python scripts/test-glass-browser.py --chromium "$CHROMIUM_BIN" --url http://127.0.0.1:3000/
