@@ -1,0 +1,6 @@
+{
+ "name":"vocaforge-liquid-ui","private":true,"type":"module",
+ "scripts":{"build":"tsc --noEmit && node build.mjs","test":"node tests.mjs"},
+ "dependencies":{"react":"19.2.8","react-dom":"19.2.8","@ui-sdk/react":"0.1.0-beta.13","@ui-sdk/core":"0.1.0-beta.13","lucide-react":"0.552.0"},
+ "devDependencies":{"@types/react":"19.2.18","@types/react-dom":"19.2.3","typescript":"5.9.3","tailwindcss":"4.3.3","@tailwindcss/cli":"4.3.3","esbuild":"0.25.12","playwright-core":"1.58.2","axe-core":"4.11.1"}
+}

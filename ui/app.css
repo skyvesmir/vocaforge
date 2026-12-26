@@ -1,0 +1,20 @@
+@import "tailwindcss" source(none);
+@source "kit";
+@source "./*.tsx";
+@source "../public/static/*.js";
+@custom-variant dark (&:where(.dark, .dark *));
+@theme {
+ --color-brand: #ca4019;
+ --color-ember: #ca4019;
+ --color-ink: #182444;
+ --color-ice: #f3f7ff;
+ --color-dusk: #171c39;
+ --color-skywash: #b6defe;
+ --color-salmon: #ffd0b5;
+}
+:root{--vf-ink:var(--color-ink);--vf-base:var(--color-ice);--vf-accent:var(--color-brand);color-scheme:light}
+:root.dark{--vf-ink:var(--color-ice);--vf-base:var(--color-dusk);--vf-accent:var(--color-salmon);color-scheme:dark}
+body{font:500 16px/1.55 "Zen Kaku Gothic New",sans-serif;color:var(--vf-ink);background:var(--vf-base);min-height:100dvh}
+.vf-wall{position:fixed;inset:0;background:linear-gradient(115deg,var(--color-salmon),var(--vf-base) 38%,var(--color-skywash));z-index:-1;pointer-events:none}
+.dark .vf-wall{filter:brightness(.32)}
+.vf-probe{margin:auto;padding:4vh 10px;width:min(440px,100%)}
