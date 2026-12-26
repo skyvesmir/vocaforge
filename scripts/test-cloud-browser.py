@@ -123,6 +123,10 @@ def test(browser):
     denied=c.evaluate("""async owner=>(await fetch('/astra/pull',{method:'POST',headers:{'x-vf':'1','content-type':'application/json'},
        body:JSON.stringify({owner,epoch:0,after:0})})).status""",a.evaluate('VFAuth.current().uid'))
     assert denied==403
+    # migration() reuses Bob. Finish this device's delayed baseline writes
+    # before the next device takes its restore snapshot.
+    flush(c)
+    c.context.close()
     info('PASS separate owners and rejected mismatched UUID')
     a.evaluate('Store.setSettings({newPerDay:17})')
     flush(a)
