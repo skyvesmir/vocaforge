@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react'
+import { type KeyboardEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { X } from 'lucide-react'
@@ -28,6 +28,24 @@ type Entry = {
   cancel: () => void
 }
 
+// A held Escape should dismiss just one layer. Let the SDK handle the
+// initial press, including its Command-Period shortcut and dismissal rules.
+function guardRepeat(event: KeyboardEvent) {
+  if (event.repeat && (event.key === 'Escape' || (event.metaKey && event.key === '.'))) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+}
+
+// SDK initial focus runs in a microtask. When another dialog opens in the
+// same turn (e.g. pageshow over a detail), focus may still be in the app.
+function currentOpener() {
+  const active = document.activeElement
+  const panes = document.querySelectorAll<HTMLElement>('.vf-dialog[data-open]')
+  const parent = panes[panes.length - 1]
+  return parent && !parent.contains(active) ? parent : active
+}
+
 // The app may rebuild the list that opened a detail while the reader is in it.
 function returnTo(opener: Element | null) {
   if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) return opener
@@ -50,15 +68,38 @@ export function installDialogs(renderChildren: (html: string) => ReactNode) {
     if (!open && entries.delete(key)) paint()
   }
 
+  // The SDK exempts live regions from inert. The app's hint and action
+  // buttons can contain or sit inside those regions. Freeze this root too,
+  // without lifting a lock already held by grading or account recovery.
+  let lockedApp: HTMLElement | null = null
+  function lockApp() {
+    const app = document.getElementById('app')
+    if (app && !app.inert) {
+      app.inert = true
+      lockedApp = app
+    }
+  }
+  function releaseApp(key: number) {
+    if (!lockedApp) return
+    for (const [id, entry] of entries) {
+      if (id !== key && entry.isOpen()) return
+    }
+    lockedApp.inert = false
+    lockedApp = null
+  }
+
   function ask(message: string, title: string, ok: string, cancel: boolean) {
     // A fatal account/storage stop replaces the app with its own reload page.
     if (!host.isConnected) return Promise.resolve(false)
     const key = ++next
     const answer = createConfirm()
     const controller = answer.controller
+    const opener = currentOpener()
     const node = (
-      <GlassDialog alert key={key} controller={controller} onOpenChangeComplete={completed(key)}>
-        <GlassDialogContent className="vf-dialog" onKeyDown={e => e.stopPropagation()}>
+      <GlassDialog alert key={key} controller={controller} onOpenChangeComplete={completed(key)}
+        onOpenChange={open => { if (!open) releaseApp(key) }}>
+        <GlassDialogContent className="vf-dialog" finalFocus={() => returnTo(opener)}
+          onKeyDownCapture={guardRepeat} onKeyDown={e => e.stopPropagation()}>
           <GlassDialogTitle>{title}</GlassDialogTitle>
           <GlassDialogDescription className="min-h-0 overflow-y-auto overscroll-contain whitespace-pre-wrap wrap-anywhere leading-relaxed! opacity-100!">
             {message}
@@ -79,11 +120,13 @@ export function installDialogs(renderChildren: (html: string) => ReactNode) {
     // Attach the controller before asking. SDK resolves once, with false on Escape,
     // cancellation or unmount. No window.alert/confirm patch or implicit approval.
     flushSync(paint)
-    return flushSync(() => answer())
+    const result = flushSync(() => answer())
+    if (controller.isOpen()) lockApp()
+    return result
   }
 
   function show(options: Content) {
-    const { id, opener = document.activeElement, closeId, badge, initialFocus = 'content',
+    const { id, opener = currentOpener(), closeId, badge, initialFocus = 'content',
       dismissible = true, bind, onClose } = options
     const key = ++next
     const controller = createDialogController()
@@ -93,10 +136,13 @@ export function installDialogs(renderChildren: (html: string) => ReactNode) {
         <GlassDialog key={key} defaultOpen controller={controller} dismissible={dismissible}
           onOpenChangeComplete={complete}
           onOpenChange={(open, details) => {
-            if (!open) onClose?.(details.returnValue === 'route-change' ? 'route-change' : 'dismiss')
+            if (open) return
+            releaseApp(key)
+            onClose?.(details.returnValue === 'route-change' ? 'route-change' : 'dismiss')
           }}>
           <GlassDialogContent id={id} className="vf-dialog" initialFocus={initialFocus}
-            finalFocus={() => returnTo(opener)} onKeyDown={e => e.stopPropagation()}>
+            finalFocus={() => returnTo(opener)}
+            onKeyDownCapture={guardRepeat} onKeyDown={e => e.stopPropagation()}>
             <div className="flex items-center gap-3">
               <div className="min-w-0 flex-1">
                 {badge && <GlassBadge className="mb-1">{badge}</GlassBadge>}
@@ -125,6 +171,7 @@ export function installDialogs(renderChildren: (html: string) => ReactNode) {
       flushSync(paint)
     }
     display(options)
+    if (controller.isOpen()) lockApp()
     return {
       isOpen: controller.isOpen,
       close: () => controller.close(),

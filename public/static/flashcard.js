@@ -30,7 +30,7 @@
   function openPicker(deck) {
     FC.deck = deck || FC.deck;
     setFlashRoute('flash-pick');
-    app.innerHTML = renderPicker();
+    window.VFUI.render(app, renderPicker());
     bindPicker();
     window.scrollTo(0, 0);
   }
@@ -116,7 +116,7 @@
     document.querySelectorAll('[data-fc-sec]').forEach(b => {
       b.onclick = () => startFlash(FC.deck, b.getAttribute('data-fc-sec'));
     });
-    VF.bindNavigation(app);
+
   }
 
   // ====== フラッシュカード本体 ======
@@ -160,8 +160,8 @@
     if (total === 0) {
       cleanupKey();
       setFlashRoute('flash-message');
-      app.innerHTML = '<div class="p-10 text-center text-slate-400">カードがありません' +
-        '<button type="button" id="fc-empty-back" class="vf-btn-secondary mt-4 w-full">一覧へ戻る</button></div>';
+      window.VFUI.render(app, '<div class="p-10 text-center text-slate-400">カードがありません' +
+        '<button type="button" id="fc-empty-back" class="vf-btn-secondary mt-4 w-full">一覧へ戻る</button></div>');
       document.getElementById('fc-empty-back').onclick = () => VF.go('browse', { deck: FC.deck });
       return;
     }
@@ -236,8 +236,8 @@
       '</div>' +
       '<div class="text-center text-xs text-slate-400 mt-3">← → キーで移動 ／ スペース・Enterでめくる</div>';
 
-    app.innerHTML = head +
-      '<div class="max-w-xl mx-auto px-4 pt-3 pb-10 vf-fc-wrap">' + toolbar + cardBox + controls + '</div>';
+    window.VFUI.render(app, head +
+      '<div class="max-w-xl mx-auto px-4 pt-3 pb-10 vf-fc-wrap">' + toolbar + cardBox + controls + '</div>');
     bindCard(card);
   }
 
@@ -284,6 +284,7 @@
     // キーボード
     cleanupKey();
     FC._key = (e) => {
+      if (window.VFDialogs.active()) return;
       if (e.key === 'ArrowRight') { e.preventDefault(); next(); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
       else if (e.key === ' ' || e.key === 'Enter') {
@@ -308,8 +309,7 @@
     cleanupKey();
     setFlashRoute('flash-result');
     const starred = Object.keys(FC.starred).filter(k => FC.starred[k]).length;
-    app.innerHTML =
-      '<div class="max-w-xl mx-auto min-h-screen flex flex-col items-center justify-center px-6 text-center">' +
+    window.VFUI.render(app, '<div class="max-w-xl mx-auto min-h-screen flex flex-col items-center justify-center px-6 text-center">' +
         '<div class="w-20 h-20 rounded-full bg-amber-500/20 flex items-center justify-center mb-5">' +
           '<i class="fas fa-clone text-3xl text-amber-400"></i></div>' +
         '<h1 class="text-2xl font-extrabold mb-1">ひと通り確認完了！</h1>' +
@@ -319,7 +319,7 @@
         (starred ? '<button id="fc-review-star" class="w-full bg-amber-500/15 text-amber-200 border border-amber-500/30 font-bold rounded-xl py-3.5 mb-2">「あとで」だけもう一度</button>' : '') +
         '<button id="fc-again" class="w-full bg-slate-800 text-slate-200 font-bold rounded-xl py-3.5 mb-2">もう一度めくる</button>' +
         '<button id="fc-home" class="w-full text-slate-400 font-bold py-3">一覧へ戻る</button>' +
-      '</div>';
+      '</div>');
     document.getElementById('fc-again').onclick = () => startFlash(FC.deck, FC.group);
     document.getElementById('fc-home').onclick = () => VF.go('browse', { deck: FC.deck });
     document.getElementById('fc-quiz').onclick = () => window.__startSession(FC.deck, FC.group);

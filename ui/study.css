@@ -1,0 +1,213 @@
+/* Layout only. The controls and their press, drag and swap effects belong to the kit. */
+:root {
+  --vf-study-width: 38rem;
+  --vf-study-inset: clamp(.75rem, 4vw, 1.25rem);
+}
+
+/* Keep the progress indicators aligned with the question or the card below. */
+header:has(#sess-quit, #fc-exit) {
+  padding: max(.625rem, env(safe-area-inset-top)) var(--vf-study-inset) .625rem;
+  background-color: var(--vf-base);
+}
+header:has(#sess-quit, #fc-exit) .max-w-xl {
+  max-width: calc(var(--vf-study-width) - 2 * var(--vf-study-inset));
+}
+header:has(#sess-quit, #fc-exit) .rounded-full:has(> .vf-heat-bar) { background: var(--vf-rule); }
+header:has(#sess-quit, #fc-exit) .vf-heat-bar { background: var(--vf-accent); }
+header:has(#fc-exit) .flex-1 { min-width: 0; overflow-wrap: anywhere; }
+
+.vf-sess-shell { min-height: 100dvh; }
+.vf-sess-main, .vf-fc-wrap {
+  width: 100%;
+  max-width: var(--vf-study-width);
+  margin-inline: auto;
+  padding: clamp(.875rem, 3dvh, 2.5rem) var(--vf-study-inset) max(2rem, env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+.vf-sess-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: clamp(10rem, 25dvh, 16rem);
+  padding: clamp(.875rem, 4vw, 1.75rem);
+}
+.vf-sess-stage > .p-5 { padding: clamp(.625rem, 2.5vw, 1rem); }
+.vf-sess-controls:not(:empty) { margin-top: clamp(1rem, 3dvh, 1.75rem); }
+.vf-sess-controls .vf-field { width: 100%; min-height: 3.5rem; }
+.vf-sess-controls #type-input {
+  min-width: 0;
+  padding: 0;
+  text-align: center;
+  font-size: 1.125rem;
+}
+.vf-sess-controls .vf-field:has(input:disabled) { opacity: 1; }
+.vf-sess-shell #type-input:is(.kb-ng, .vf-badge-danger) { color: var(--vf-bad); }
+.vf-sess-shell #type-input:is(.kb-ok, .vf-badge-quench) { color: var(--vf-good); }
+.vf-sess-controls :is(#type-dontknow, #type-submit) { min-height: 3rem; padding-inline: 1rem; }
+
+/* Long prompts and choices can have multiple parts of speech. */
+.vf-sess-controls .opt {
+  display: flex;
+  width: 100%;
+  height: auto;
+  min-height: 3.875rem;
+  align-items: center;
+  justify-content: flex-start;
+  gap: .875rem;
+  padding: .875rem 1rem;
+  border-radius: 1.375rem;
+  white-space: normal;
+  text-align: left;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.vf-opt-key {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  font-size: .875rem;
+  font-weight: 800;
+  color: var(--vf-blue);
+  background: var(--vf-wash);
+}
+.vf-sess-controls .opt:disabled { opacity: 1; }
+.vf-sess-controls .opt.is-correct { color: var(--vf-good); }
+.vf-sess-controls .opt.is-wrong { color: var(--vf-bad); }
+.vf-sess-controls .opt.is-dim { color: var(--vf-dim); }
+.opt:is(.is-correct, .is-wrong, .is-dim) .vf-opt-key { color: inherit; }
+#feedback { scroll-margin-block-start: 5rem; }
+#feedback :is(.vf-fc-tool, .vf-etym-chip) { white-space: normal; overflow-wrap: anywhere; }
+#feedback > .vf-panel { padding: clamp(1rem, 4vw, 1.5rem); }
+
+.vf-grade-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(.375rem, 1.6vw, .75rem);
+}
+.vf-grade-grid .vf-grade-btn {
+  height: auto;
+  min-width: 0;
+  min-height: 4.25rem;
+  flex-direction: column;
+  gap: .125rem;
+  padding: .5rem .125rem;
+  font-size: clamp(12px, 3.5vw, 1rem);
+  font-weight: 700;
+  white-space: normal;
+  line-height: 1.4;
+}
+.vf-grade-ivl { font-weight: 500; font-size: 12px; font-variant-numeric: tabular-nums; }
+.vf-grade-btn.is-recommended [data-vf-label] > span:first-child {
+  text-decoration: underline;
+  text-underline-offset: .15em;
+  text-decoration-thickness: .13em;
+}
+
+/* session.js supplies height, spacing, alignment, lift and individual key weights.
+   Offset the second row's two half-key spacers by the extra gap between them. */
+#vf-kb {
+  position: fixed;
+  inset-inline: 0;
+  z-index: 20;
+  padding: .625rem max(.25rem, env(safe-area-inset-right)) max(.625rem, env(safe-area-inset-bottom)) max(.25rem, env(safe-area-inset-left));
+  background-color: var(--vf-base);
+  user-select: none;
+}
+#vf-kb[data-preview] { position: static; padding: 0; background: none; }
+.kb-inner {
+  max-width: 44rem;
+  container: keyboard / inline-size;
+}
+.kb-bar, .kb-row { display: flex; align-items: center; }
+.kb-bar { gap: .5rem; margin-bottom: .625rem; }
+.kb-bar .vf-field { flex: 1 1 0; min-width: 0; }
+.kb-bar .kb-display { min-width: 0; font-size: 1rem; padding: 0; }
+.kb-bar .kb-skip { min-height: 2.75rem; padding-inline: .75rem; font-size: .875rem; }
+.kb-body { display: grid; gap: var(--kb-gap); }
+.kb-row { gap: min(var(--kb-gap), 4cqi); }
+.kb-gap-l { margin-right: max(calc(var(--kb-gap) / -2), -2cqi); }
+.kb-gap-r { margin-left: max(calc(var(--kb-gap) / -2), -2cqi); }
+#vf-kb .kb-key {
+  height: var(--kb-h-pref);
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border-radius: .75rem;
+  font-size: clamp(14px, 5cqi, 1.25rem);
+  line-height: 1.2;
+  touch-action: none;
+}
+#vf-kb .kb-primary {
+  font-size: clamp(12px, 3.5cqi, 1rem);
+  font-weight: 700;
+  white-space: normal;
+  text-wrap: balance;
+}
+#vf-kb .kb-key.is-down .kb-face { color: var(--vf-accent); }
+/* Enlarge only the pointer target in gap-inclusive mode. The glass keeps its visible bounds. */
+.kb-hit .kb-key::after {
+  content: "";
+  position: absolute;
+  inset-block: calc(var(--kb-gap) / -2);
+  inset-inline: max(calc(var(--kb-gap) / -2), -2cqi);
+}
+.kb-body.kb-grading { align-content: center; }
+.kb-grading > .mt-4 { margin-top: 0; }
+.kb-lock .kb-grading { pointer-events: none; }
+@container keyboard (width < 17rem) {
+  .kb-bar .kb-skip { padding-inline: .5rem; font-size: 12px; }
+  .kb-grading .vf-grade-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (height >= 42rem) {
+  .kb-sticky {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background-color: var(--vf-base);
+  }
+}
+/* A lifted keyboard at maximum height would hide the question on short displays.
+   Let it scroll with the page and cancel the fixed-dock reserve set by fitBodyToKeyboard. */
+@media (height < 35rem) {
+  .vf-sess-shell:has(#vf-kb) #sess-body { padding-bottom: 1rem !important; }
+  .vf-sess-shell #vf-kb { position: static; }
+  .vf-sess-shell .vf-sess-stage { min-height: 0; }
+  header:has(#sess-quit, #fc-exit) { position: static; }
+}
+
+/* Keep the card lens and the previous/next row stationary as a long back scrolls. */
+.vf-fc-wrap { padding-top: 1rem; }
+.vf-fc-wrap #fc-card {
+  height: clamp(15rem, calc(100dvh - 17rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 36rem);
+  overflow: visible;
+  padding: 2.5rem .875rem 1.5rem;
+}
+#fc-card > .my-auto {
+  max-height: 100%;
+  padding-inline: clamp(.25rem, 2vw, 1rem);
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
+}
+.vf-fc-wrap .vf-fc-tool, #feedback .vf-fc-tool {
+  min-height: 2.75rem;
+  height: auto;
+  max-width: 100%;
+  padding: .5rem clamp(.5rem, 2.25vw, 1rem);
+  font-size: clamp(12px, 3.4vw, .875rem);
+  gap: .375rem;
+}
+.vf-fc-wrap .vf-fc-tool.is-on { color: var(--vf-accent); font-weight: 800; }
+.vf-fc-wrap :is(#fc-prev, #fc-next, #fc-flip) {
+  min-width: 0;
+  min-height: 3rem;
+  padding-inline: .375rem;
+  font-size: clamp(12px, 3.75vw, 1rem);
+  gap: .375rem;
+}
+@media (width < 23rem) {
+  .vf-fc-wrap > .flex { gap: .375rem; }
+  .vf-fc-wrap .vf-fc-tool { padding-inline: .375rem; }
+}

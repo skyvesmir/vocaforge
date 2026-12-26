@@ -80,28 +80,12 @@ app.get('/', (c) => {
   <title>VocaForge — 英語語彙 超強化トレーナー</title>
   <link href="/static/vendor/fontawesome/css/all.min.css" rel="stylesheet">
   <link href="/static/vendor/fonts/fonts.css" rel="stylesheet">
-  <link href="/static/style.css" rel="stylesheet">
-  <link href="/static/tokens.css" rel="stylesheet">
-  <link href="/static/forge.css" rel="stylesheet">
-  <link href="/static/tone.css" rel="stylesheet">
-  <link href="/static/tone-parts.css" rel="stylesheet">
-  <link href="/static/today.css" rel="stylesheet">
-  <link href="/static/stats.css" rel="stylesheet">
-  <link href="/static/browse.css" rel="stylesheet">
-  <link href="/static/vendor/tailwind.css" rel="stylesheet">
   <link href="/static/glass.css" rel="stylesheet">
 </head>
-<body class="text-slate-100 font-sans antialiased overflow-x-clip">
-  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" focusable="false">
-    <filter id="lg-refract" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
-      <feImage x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"
-        href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='560' height='56'%3E%3Cdefs%3E%3ClinearGradient id='gx' x1='0' y1='0' x2='1' y2='0'%3E%3Cstop offset='0' stop-color='%23000000'/%3E%3Cstop offset='1' stop-color='%23ff0000'/%3E%3C/linearGradient%3E%3ClinearGradient id='gy' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23000000'/%3E%3Cstop offset='1' stop-color='%230000ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='560' height='56' fill='url(%23gx)'/%3E%3Crect width='560' height='56' fill='url(%23gy)' style='mix-blend-mode:screen'/%3E%3Crect x='7' y='7' width='546' height='42' rx='21' fill='%237f007f' style='filter:blur(7px)'/%3E%3C/svg%3E"/>
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="44" xChannelSelector="R" yChannelSelector="B"/>
-    </filter>
-  </svg>
+<body>
   <div id="app"></div>
   <script>window.VF_CONFIG = Object.freeze({TESTER: ${import.meta.env.MODE === 'tester'}, FEEDBACK_URL: 'https://docs.google.com/forms/d/e/1FAIpQLSenyf30NGhMKTrhvE9MJDuHDpJdRY-b_8DpiRSOtf7yVb-PTg/viewform?usp=header'})</script>
-  <script type="module" src="/static/glass.js"></script>
+  <script src="/static/glass.js"></script>
   <script src="/static/fsrs.js"></script>
   ${import.meta.env.MODE === 'tester' ? '' : '<script src="/static/fsrs-cloud.js"></script>'}
   <script src="/static/astra-schema.js"></script>

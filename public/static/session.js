@@ -21,12 +21,11 @@
     const queue = Quiz.shuffle(weak.slice(0, WEAK_SESSION_SIZE));
     if (queue.length === 0) {
       VF.STATE.route = 'session-message';
-      app.innerHTML =
-        '<main class="max-w-xl mx-auto min-h-screen flex flex-col items-center justify-center px-6 text-center">' +
+      window.VFUI.render(app, '<main class="max-w-xl mx-auto min-h-screen flex flex-col items-center justify-center px-6 text-center">' +
         '<div class="w-16 h-16 rounded-2xl vf-badge-brass flex items-center justify-center mb-4"><i class="fas fa-medal text-3xl" aria-hidden="true"></i></div>' +
         '<h1 class="text-xl font-bold mb-1">今は集中練習の対象はありません</h1>' +
         '<p class="text-slate-400 text-sm mb-6">くり返し練習するカードは、いまのところありません。</p>' +
-        '<button type="button" id="back-btn" class="vf-btn-primary px-8">戻る</button></main>';
+        '<button type="button" id="back-btn" class="vf-btn-primary px-8">戻る</button></main>');
       bindBack();
       return;
     }
@@ -50,7 +49,7 @@
       VF.STATE.route = 'session-message';
       const gDue = ns.globalDueTotal ? ns.globalDueTotal() : 0;
       const reason = hiddenDue > 0 ? 'cap' : (gDue > 0 ? 'otherDue' : 'done');
-      app.innerHTML = emptyState(reviewOnly, reason, reason === 'cap' ? Math.max(hiddenDue, gDue) : gDue, settings);
+      window.VFUI.render(app, emptyState(reviewOnly, reason, reason === 'cap' ? Math.max(hiddenDue, gDue) : gDue, settings));
       bindBack();
       const eb = $('#extra-btn');
       if (eb) eb.onclick = () => ns.continueReview();
@@ -192,8 +191,7 @@
         '<div class="vf-sess-controls space-y-2.5">' + opts + '</div>';
     }
 
-    app.innerHTML =
-      '<div class="vf-sess-shell">' +
+    window.VFUI.render(app, '<div class="vf-sess-shell">' +
         head +
         '<main id="sess-body" class="vf-sess-main">' +
           stageHtml +
@@ -201,7 +199,7 @@
           '<div id="feedback" class="[overflow-wrap:anywhere]"></div>' +
         '</main>' +
         (osk ? keyboardHtml(q.format === 'cloze' ? '空欄の英語を入力…' : '英語を入力…') : '') +
-      '</div>';
+      '</div>');
 
     if (window.scrollY) window.scrollTo(0, 0);
     bindQuestion(q, card);
@@ -302,7 +300,7 @@
     if (!body) return;
     body.style.minHeight = body.offsetHeight + 'px';
     body.classList.add('kb-grading');
-    body.innerHTML = gradingHtml;
+    window.VFUI.render(body, gradingHtml);
     const skip = $('#kb-dontknow'); if (skip) skip.style.visibility = 'hidden';
     kb.classList.add('kb-lock');
     setTimeout(() => kb.classList.remove('kb-lock'), 400);
@@ -364,6 +362,7 @@
     $('#kb-dontknow').onclick = () => revealTyped(q, card, false, '');
 
     s._keyHandler = (e) => {
+      if (window.VFDialogs.active()) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key;
       if (k === 'Enter') { e.preventDefault(); submit(); }
@@ -405,13 +404,13 @@
       const o = q.options[i];
       const badge = b.querySelector('[data-opt-badge]');
       if (o.correct) {
-        b.className = 'opt border-2 font-bold is-correct';
+        b.classList.add('is-correct');
         if (badge) badge.innerHTML = '<i class="fas fa-check text-xs" aria-hidden="true"></i>';
       } else if (i === chosenIdx) {
-        b.className = 'opt border-2 font-medium is-wrong';
+        b.classList.add('is-wrong');
         if (badge) badge.innerHTML = '<i class="fas fa-xmark text-xs" aria-hidden="true"></i>';
       } else {
-        b.className = 'opt bg-slate-900 border border-slate-800 font-medium is-dim';
+        b.classList.add('is-dim');
       }
     });
     showGrading(card, q, correct, correct ? 3 : 1, correct ? {} : { wrongPick: chosen });
@@ -445,8 +444,7 @@
       input.classList.add(ok ? 'kb-ok' : 'kb-ng');
     } else if (input) {
       input.disabled = true;
-      input.className = 'w-full border-2 rounded-2xl px-4 py-3.5 text-lg text-center vf-word ' +
-        (ok ? 'vf-badge-quench' : 'vf-badge-danger');
+      input.classList.add(ok ? 'vf-badge-quench' : 'vf-badge-danger');
     }
     const sb = $('#type-submit'); if (sb) sb.style.display = 'none';
     const dk = $('#type-dontknow'); if (dk) dk.style.display = 'none';
@@ -543,11 +541,11 @@
     const karoRow = window.VFKaro ? window.VFKaro.html(isDrill ? 'gradingDrill' : 'grading', { inline: true }) : '';
 
     if ($('#vf-kb')) {
-      $('#feedback').innerHTML = answerBlock + karoRow;
+      window.VFUI.render($('#feedback'), answerBlock + karoRow);
       swapKeyboardForGrading(grading);
       ensureAboveKeyboard($('#feedback'));
     } else {
-      $('#feedback').innerHTML = answerBlock + karoRow + grading;
+      window.VFUI.render($('#feedback'), answerBlock + karoRow + grading);
       $('#feedback').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
     if (window.VFKaro) window.VFKaro.bind($('#feedback'));
@@ -566,6 +564,7 @@
     if (cm) cm.onclick = () => window.__showCardDetail(extra.confused.id, extra.confused.deck, cm);
 
     s._keyHandler = (e) => {
+      if (window.VFDialogs.active()) return;
       if (e.key >= '1' && e.key <= '4') {
         applyGrade(card, q, parseInt(e.key, 10), correct);
       }
@@ -581,8 +580,7 @@
     VF.STATE.route = 'session-result';
     // カロのヒントが有効なら、カロが祝う。切っている端末では、これまでどおりのチェック表示
     const karo = window.VFKaro && window.VFKaro.finishHtml ? window.VFKaro.finishHtml() : null;
-    app.innerHTML =
-      '<div class="max-w-xl mx-auto min-h-screen flex flex-col items-center justify-center px-6 text-center">' +
+    window.VFUI.render(app, '<div class="max-w-xl mx-auto min-h-screen flex flex-col items-center justify-center px-6 text-center">' +
         (karo ? karo.html :
           '<div class="w-20 h-20 rounded-full bg-emerald-500/20 flex items-center justify-center mb-5">' +
           '<i class="fas fa-check text-4xl text-emerald-400"></i></div>') +
@@ -593,7 +591,7 @@
         '</div>' +
         '<button id="again-btn" class="w-full bg-brand hover:bg-brand-dark text-white font-bold rounded-xl py-3.5 mb-2">続けて学習</button>' +
         '<button id="home-btn" class="w-full bg-slate-800 text-slate-200 font-bold rounded-xl py-3.5">ホームへ</button>' +
-      '</div>';
+      '</div>');
     $('#home-btn').onclick = () => VF.go('home');
     $('#again-btn').onclick = () => start(s.deck, s.group);
   }
@@ -630,10 +628,10 @@
   }
   function bindBack() { const b = $('#back-btn'); if (b) b.onclick = () => VF.go('home'); }
 
-  function quit() {
-    if (VF.STATE.session && VF.STATE.session.answered > 0 ? confirm('学習を終了しますか？（ここまでの進捗は保存済みです）') : true) {
-      VF.go('home');
-    }
+  async function quit() {
+    const active = VF.STATE.session;
+    if (active?.answered > 0 && !(await window.VFDialogs.confirm('学習を終了しますか？（ここまでの進捗は保存済みです）', '終了する'))) return;
+    if (VF.STATE.session === active && VF.STATE.route === 'session') VF.go('home');
   }
 
   function showEtymDetail(e, opener) {
@@ -643,20 +641,14 @@
       '<span class="font-bold vf-word">' + esc(x.word) + '</span>' +
       '<span class="text-slate-400 text-xs text-right">' + br(x.ja) + ' ・ ' + esc(x.level) + '</span></div>').join('');
     const html =
-      '<div id="etym-modal" class="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center p-0 sm:p-4">' +
-        '<div class="bg-slate-900 w-full max-w-xl rounded-t-3xl sm:rounded-3xl border border-slate-800 max-h-[85vh] overflow-y-auto">' +
-          '<div class="sticky top-0 bg-slate-900 px-5 py-4 border-b border-slate-800 flex items-center justify-between">' +
-            '<div><span class="text-xs font-bold px-2.5 py-0.5 rounded-full vf-badge-brass">' + VF.catLabel(e.category) + '</span> ' +
-            '<span class="font-bold text-lg ml-1.5 vf-word">' + esc((e.variants || e.headword).replace(/`/g, '')) + '</span></div>' +
-            '<button type="button" id="close-modal" class="vf-iconbtn vf-iconbtn-end text-slate-400" aria-label="閉じる"><i class="fas fa-xmark text-xl" aria-hidden="true"></i></button></div>' +
           '<div class="px-5 py-4 space-y-3 text-sm">' +
             row('コアの意味', e.core) + row('派生的な意味', e.derived) + row('語源', e.origin) +
             (e.image_hint ? '<div class="bg-slate-800/50 rounded-xl p-3"><div class="text-xs text-slate-400 mb-1">イメージ</div>' + esc(e.image_hint) + '</div>' : '') +
             (ex ? '<div><div class="text-xs text-slate-400 mb-1">代表的な派生語</div>' + ex + '</div>' : '') +
             (e.tips ? row('覚え方', e.tips) : '') + (e.confusion ? row('混同注意', e.confusion) : '') +
-          '</div></div></div>';
-    document.body.insertAdjacentHTML('beforeend', html);
-    window.__attachModal($('#etym-modal'), $('#close-modal'), (e.headword || '').replace(/`/g, ''), { opener });
+          '</div>';
+    window.VFDialogs.show({ id: 'etym-modal', title: (e.variants || e.headword).replace(/`/g, ''), badge: VF.catLabel(e.category),
+      html, opener, closeId: 'close-modal' });
   }
   function row(label, val) {
     if (!val) return '';

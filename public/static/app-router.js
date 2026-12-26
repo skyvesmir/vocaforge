@@ -35,7 +35,7 @@
   function go(route, opts) {
     const refresh = route === STATE.route && opts == null;
     if (route !== STATE.route) {
-      while (modalStack.length) modalStack[modalStack.length - 1].close('route-change');
+      window.VFDialogs.closeAll();
       if (STATE.route === 'session') window.__VFSession?.cleanupKeys();
       if (STATE.route === 'flash') window.__flashCleanup?.();
     }
@@ -60,12 +60,12 @@
     const focusedDeck = keepScroll && STATE.route === 'decks'
       ? document.activeElement?.closest('.vf-tab')?.dataset.deck
       : null;
-    if (STATE.route === 'home') app.innerHTML = renderHome();
-    else if (STATE.route === 'decks') app.innerHTML = renderDecks(STATE.opts.deck);
-    else if (STATE.route === 'stats') app.innerHTML = renderStats();
-    else if (STATE.route === 'browse') app.innerHTML = renderBrowse(STATE.opts.deck);
-    else if (STATE.route === 'settings') app.innerHTML = renderSettings();
-    else if (STATE.route === 'feedback') app.innerHTML = window.renderFeedback ? window.renderFeedback() : renderHome();
+    if (STATE.route === 'home') window.VFUI.render(app, renderHome());
+    else if (STATE.route === 'decks') window.VFUI.render(app, renderDecks(STATE.opts.deck));
+    else if (STATE.route === 'stats') window.VFUI.render(app, renderStats());
+    else if (STATE.route === 'browse') window.VFUI.render(app, renderBrowse(STATE.opts.deck));
+    else if (STATE.route === 'settings') window.VFUI.render(app, renderSettings());
+    else if (STATE.route === 'feedback') window.VFUI.render(app, window.renderFeedback ? window.renderFeedback() : renderHome());
     else return; // セッションとフラッシュカードは自前描画
     bindGlobal();
     if (focusedDeck) {
@@ -76,32 +76,15 @@
 
   // ナビ
   function nav(active) {
-    const item = (id, icon, label) =>
-      '<button type="button" data-nav="' + id + '"' + (active === id ? ' aria-current="page"' : '') +
-      ' class="flex-1 min-h-[50px] flex flex-col items-center justify-center gap-0.5 py-2 ' +
-      (active === id ? 'text-brand font-bold' : 'text-slate-400') + '">' +
-      '<i class="fas ' + icon + ' text-base" aria-hidden="true"></i><span class="text-xs font-medium">' + label + '</span></button>';
-    return '<nav aria-label="メインナビゲーション" class="fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur border-t border-slate-800 flex max-w-xl mx-auto">' +
-      item('home', 'fa-house', 'ホーム') +
-      item('decks', 'fa-layer-group', '学習') +
-      item('browse', 'fa-list', '一覧') +
-      item('stats', 'fa-chart-line', '統計') +
-      item('settings', 'fa-gear', '設定') +
-      '</nav>';
-  }
-
-  function bindNavigation(root) {
-    root.querySelectorAll('[data-nav]').forEach(b => {
-      b.onclick = () => {
-        const route = b.dataset.nav;
-        const opts = route === 'decks' || route === 'browse' ? { deck: 'words' } : {};
-        go(route, opts);
-      };
-    });
+    return '<nav data-current="' + esc(active) + '" aria-label="メインナビゲーション"></nav>';
   }
 
   function bindGlobal() {
-    bindNavigation(app);
+    // Standalone navigation links, e.g. the brand in the stats heading.
+    // Inside the tab bar the SDK owns interaction and its selected tab.
+    app.querySelectorAll('[data-nav]').forEach(link => {
+      if (!link.closest?.('.vf-nav')) link.onclick = () => go(link.dataset.nav, {});
+    });
     document.querySelectorAll('[data-go]').forEach(b => {
       b.onclick = event => {
         const r = b.getAttribute('data-go');
@@ -144,8 +127,8 @@
     const row = active?.closest?.('[data-detail]');
     const key = row && results.contains(row) ? { id: row.dataset.detail, deck: row.dataset.deck } : null;
     const more = active?.id === 'browse-more' && results.contains(active);
-    results.innerHTML = window.renderBrowseResults();
-    if ((!key && !more) || modalStack.length) return;
+    window.VFUI.render(results, window.renderBrowseResults());
+    if ((!key && !more) || window.VFDialogs.active()) return;
     const replacement = key
       ? Array.from(results.querySelectorAll('[data-detail]')).find(el => el.dataset.detail === key.id && el.dataset.deck === key.deck)
       : results.querySelector('#browse-more');
@@ -194,7 +177,7 @@
         const firstNewRow = filter.limit;
         const byKeyboard = event.detail === 0 && document.activeElement === more;
         filter.limit += pageSize;
-        results.innerHTML = window.renderBrowseResults();
+        window.VFUI.render(results, window.renderBrowseResults());
         if (byKeyboard) {
           results.querySelectorAll('[data-detail]')[firstNewRow]?.focus({ preventScroll: true });
         }
@@ -226,79 +209,14 @@
        (card.etym || etymLinks ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed"><div class="text-xs text-slate-400 font-bold mb-1"><i class="fas fa-dna mr-1" aria-hidden="true"></i>語源</div>' + (card.etym ? br(card.etym) : '') + etymLinks + '</div>' : '') +
        (card.syn ? '<div class="mt-3 bg-slate-800/50 rounded-xl p-3 text-xs text-slate-300 leading-relaxed"><div class="text-xs text-slate-400 font-bold mb-1"><i class="fas fa-tags mr-1" aria-hidden="true"></i>類義語グループ</div>' + br(card.syn) + '</div>' : ''))
       : '<div class="text-slate-200 mt-2">' + br(card.meaning) + '</div>';
-    const html =
-      '<div id="vf-modal" class="fixed inset-0 z-50 bg-black/70 flex items-end sm:items-center justify-center">' +
-        '<div class="bg-slate-900 w-full max-w-xl rounded-t-3xl sm:rounded-3xl border border-slate-800 p-6 max-h-[85vh] overflow-y-auto">' +
-          '<div class="flex justify-between items-start mb-3"><div class="min-w-0 flex-1">' +
-            '<div class="text-2xl font-bold vf-word">' + esc(card.term) + '</div>' +
-            fullInfo + '</div>' +
-            '<button type="button" id="vf-close" class="vf-iconbtn vf-iconbtn-end text-slate-400" aria-label="閉じる"><i class="fas fa-xmark text-xl" aria-hidden="true"></i></button></div>' +
+    const html = fullInfo +
           '<div class="flex gap-2 text-xs mt-4 flex-wrap">' +
             '<span class="px-2.5 py-1 rounded-full bg-slate-800">' + stateLabel + '</span>' +
             (st && st.due ? '<span class="px-2.5 py-1 rounded-full bg-slate-800 vf-num">次回: ' + new Date(st.due).toLocaleDateString('ja-JP') + '</span>' : '') +
             (st && st.lapses ? '<span class="px-2.5 py-1 rounded-full vf-badge-danger vf-num">間違い ' + esc(st.lapses) + '回</span>' : '') +
-          '</div></div></div>';
-    document.body.insertAdjacentHTML('beforeend', html);
-    window.__attachModal(document.getElementById('vf-modal'), document.getElementById('vf-close'), card.term, { opener });
-    bindEtymChips(document.getElementById('vf-modal'));
+          '</div>';
+    window.VFDialogs.show({ id: 'vf-modal', title: card.term, html, opener, closeId: 'vf-close', bind: bindEtymChips });
   }
-
-  // モーダルを重ねた場合も、背面とそのショートカットを非活性にする。
-  const modalStack = [];
-  window.__attachModal = function (modal, closeBtn, label, { dismissible = true, opener = document.activeElement, onClose } = {}) {
-    if (!modal) return function () {};
-    const previous = modalStack[modalStack.length - 1];
-    const siblings = previous ? [previous.modal] : [...document.body.children];
-    const background = siblings.filter(el => el !== modal && !el.inert);
-    background.forEach(el => { el.inert = true; });
-    modal.setAttribute('role', 'dialog');
-    modal.setAttribute('aria-modal', 'true');
-    if (label) modal.setAttribute('aria-label', label);
-    modal.tabIndex = -1;
-    const entry = { modal, dismissible, close };
-    modalStack.push(entry);
-
-    function close(reason) {
-      if (modalStack[modalStack.length - 1] !== entry) return;
-      modalStack.pop();
-      modal.dispatchEvent(new Event('vf-before-dismiss', { bubbles: true }));
-      modal.remove();
-      background.forEach(el => { el.inert = false; });
-      if (opener !== document.body && opener?.isConnected && typeof opener.focus === 'function') {
-        opener.focus({ preventScroll: true });
-      }
-      if (document.activeElement === document.body) {
-        const fallback = previous?.modal || document.getElementById('browse-q') || app;
-        if (fallback === app) app.tabIndex = -1;
-        fallback.focus({ preventScroll: true });
-      }
-      if (onClose) onClose(reason);
-    }
-
-    if (closeBtn) closeBtn.onclick = close;
-    if (dismissible) modal.onclick = e => { if (e.target === modal) close(); };
-    modal.addEventListener('keydown', e => e.stopPropagation());
-    modal.focus({ preventScroll: true });
-    return close;
-  };
-
-  document.addEventListener('keydown', e => {
-    const top = modalStack[modalStack.length - 1];
-    if (!top) return;
-    if (e.key === 'Escape' || e.key === 'Tab' || !top.modal.contains(e.target)) {
-      e.stopImmediatePropagation();
-      e.preventDefault();
-    }
-    if (e.key === 'Escape' && top.dismissible && !e.repeat) top.close();
-    if (e.key !== 'Tab') return;
-    const controls = [...top.modal.querySelectorAll('button, a[href], input, select, textarea, [tabindex]')]
-      .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') &&
-        el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
-    const index = controls.indexOf(document.activeElement);
-    const next = e.shiftKey ? (index <= 0 ? controls.length - 1 : index - 1)
-      : (index + 1) % controls.length;
-    (controls[next] || top.modal).focus();
-  }, true);
 
   // 語源カードへのリンクチップ（タップで語源詳細モーダルを開く）
   function etymLinkChips(cardId) {
@@ -325,7 +243,7 @@
   }
   window.__bindEtymChips = bindEtymChips;
 
-  window.VF = { DATA, STATE, go, deckCards, searchDeckCards, catLabel, nav, bindNavigation, wordSections, useFullWords, loadFullWords, loadLeapWords, useFullPhrases, loadFullPhrases, etymCardsFor,
+  window.VF = { DATA, STATE, go, deckCards, searchDeckCards, catLabel, nav, wordSections, useFullWords, loadFullWords, loadLeapWords, useFullPhrases, loadFullPhrases, etymCardsFor,
     // 語根テーマ索引（app-data.js）。themeOf は語根以外（単語・熟語）で null を返す。
     themeOf, rootThemeOf, categoryOf, debugThemeCounts };
   window.__showCardDetail = showDetail;

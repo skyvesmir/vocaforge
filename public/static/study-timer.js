@@ -218,27 +218,22 @@
   function showReturnDialog(awayMs) {
     dialogOpen = true;
     const addMs = Math.min(awayMs, AWAY_CAP_MS);
-    const root = global.document.createElement('div');
-    root.id = 'study-return-dialog';
-    root.className = 'fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-4';
-    root.setAttribute('aria-labelledby', 'srd-title');
-    function body(html) {
-      root.innerHTML = '<div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-sm p-6 text-center">' + html + '</div>';
-    }
-    body(
+    const html =
       '<div class="w-14 h-14 rounded-full bg-brand/20 flex items-center justify-center mx-auto mb-3"><i class="fas fa-hand text-brand text-xl"></i></div>' +
-      '<h2 id="srd-title" class="text-lg font-extrabold mb-1">おかえりなさい</h2>' +
-      '<p class="text-slate-400 text-sm mb-5">画面を離れていた時間: <b class="text-slate-200">' + esc(fmtAway(awayMs)) + '</b></p>' +
-      '<button data-srd="resume" class="w-full bg-brand text-white font-bold rounded-xl py-3 mb-2">再開する' +
+      '<p class="text-center text-sm mb-5">画面を離れていた時間: <b class="text-slate-200">' + esc(fmtAway(awayMs)) + '</b></p>' +
+      '<button data-srd="resume" class="w-full bg-brand text-white font-bold flex-col h-auto! whitespace-normal! py-3 mb-3">再開する' +
         '<span class="block text-xs font-normal opacity-80">離れていた間は数えません</span></button>' +
-      '<button data-srd="add" class="w-full bg-slate-800 text-slate-100 font-bold rounded-xl py-3 mb-2">離れている間も勉強していた' +
+      '<button data-srd="add" class="w-full bg-slate-800 text-slate-100 font-bold flex-col h-auto! whitespace-normal! py-3 mb-3">離れている間も勉強していた' +
         '<span class="block text-xs font-normal text-slate-400">' + esc(fmtAway(addMs)) + ' を勉強時間に足します' +
         (awayMs > AWAY_CAP_MS ? '（上限 ' + (AWAY_CAP_MS / 60000) + '分）' : '') + '</span></button>' +
-      '<button data-srd="end" class="w-full text-slate-400 font-bold py-2.5">今日はここまで</button>'
-    );
-    global.document.body.appendChild(root);
-
-    const close = global.__attachModal(root, null, null, {
+      '<button data-srd="end" class="w-full text-slate-400 font-bold py-2.5">今日はここまで</button>';
+    const dialog = global.VFDialogs.show({
+      id: 'study-return-dialog',
+      title: 'おかえりなさい',
+      html,
+      // SDK の初期フォーカスが動く前に終了を選んだ場合は、集計画面のボタンを使う。
+      initialFocus: '[data-srd="resume"], [data-srd="home"]',
+      bind(body) { body.onclick = choose; },
       dismissible: false,
       onClose(reason) {
         dialogOpen = false;
@@ -256,37 +251,35 @@
       if (r === 'session' && global.__VFSession && global.__VFSession.leave) { global.__VFSession.leave(); return; }
       if (global.VF && global.VF.go) global.VF.go('home');
     }
-    root.addEventListener('click', function (e) {
+    function choose(e) {
+      if (!dialog.isOpen()) return;
       const b = e.target && e.target.closest ? e.target.closest('[data-srd]') : null;
       if (!b) return;
       const act = b.getAttribute('data-srd');
       const t = Date.now();
       if (act === 'resume') {
-        close(); counter.resume(t);
+        dialog.close(); counter.resume(t);
       } else if (act === 'add') {
         counter.addAway(awayMs);
         commit(t); enqueueToday(t);
-        close(); counter.resume(t);
+        dialog.close(); counter.resume(t);
       } else if (act === 'end') {
         commit(t); enqueueToday(t);
         const today = Store.getStudyMs(t), week = Store.getStudyMsRecent(7, t);
-        body(
-          '<div class="w-14 h-14 rounded-full bg-emerald-500/20 flex items-center justify-center mx-auto mb-3"><i class="fas fa-check text-emerald-400 text-xl"></i></div>' +
-          '<h2 id="srd-title" class="text-lg font-extrabold mb-4">おつかれさまでした</h2>' +
-          '<div class="grid grid-cols-2 gap-2 mb-5">' +
+        dialog.update({
+          title: 'おつかれさまでした',
+          html: '<div class="w-14 h-14 rounded-full bg-emerald-500/20 flex items-center justify-center mx-auto mb-3"><i class="fas fa-check text-emerald-400 text-xl"></i></div>' +
+          '<div class="grid grid-cols-2 gap-2 mb-5 text-center">' +
             '<div class="bg-slate-800 rounded-xl py-3"><div class="text-xl font-extrabold">' + esc(fmtDur(today)) + '</div><div class="text-xs text-slate-400">今日の勉強時間</div></div>' +
             '<div class="bg-slate-800 rounded-xl py-3"><div class="text-xl font-extrabold">' + esc(fmtDur(week)) + '</div><div class="text-xs text-slate-400">直近7日</div></div>' +
           '</div>' +
           '<button data-srd="home" class="w-full bg-brand text-white font-bold rounded-xl py-3">ホームへ</button>'
-        );
-        const hb = root.querySelector('[data-srd="home"]');
-        if (hb) hb.focus();
+        });
+        e.currentTarget.querySelector('[data-srd="home"]')?.focus();
       } else if (act === 'home') {
-        close(); counter.resume(t); leaveStudy();
+        dialog.close(); counter.resume(t); leaveStudy();
       }
-    });
-    const first = root.querySelector('[data-srd="resume"]');
-    if (first) first.focus();
+    }
   }
 
   // 画面側（ホーム・統計）が表示前に呼ぶ: いま数えている分を保存してから合計を読めるようにする

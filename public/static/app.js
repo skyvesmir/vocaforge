@@ -22,7 +22,7 @@
 
   // ====== 起動 ======
   async function boot() {
-    app.innerHTML = loadingHTML();
+    window.VFUI.render(app, loadingHTML());
     try {
       await VFSync.init();
       FSRSOpt.applySaved();
@@ -55,7 +55,7 @@
       // 認証が変わった場合は再起動して別の領域を開く。
       VFSync.onChange(() => {
         const label = document.getElementById('sync-status');
-        if (label && window.vfSyncStatus) label.innerHTML = window.vfSyncStatus();
+        if (label && window.vfSyncStatus) window.VFUI.render(label, window.vfSyncStatus());
       });
     } catch (err) {
       VFVault.stop('学習画面を開けません。' + err.message);

@@ -16,7 +16,7 @@ for (const bindingThrough of [0,1,2,3]) {
     const context={
       Blob,AbortSignal,crypto,structuredClone,clearTimeout,setTimeout, VF_CONFIG:{TESTER:false},
       addEventListener(){},document:{addEventListener(){},getElementById:id=>id==='app'?app:id==='import-file'?file:{},querySelectorAll:()=>[]},
-      location:{reload(){done.resolve('reload');}},confirm:()=>true,alert:x=>done.resolve(x),
+      location:{reload(){done.resolve('reload');}},VFDialogs:{confirm:async()=>true,alert:async x=>done.resolve(x)},
       Store:{setLastSeenServerTime(){},mergeDailyRecord(){}},
       VFVault:{open(){},settled(){},cloudState:async()=>({ops:[]}),snapshot:()=>vm.runInContext('('+JSON.stringify({owner,op:"test",revision:0,data:{...data,settings:{}}})+')',context),reconcile(){writes++},stop(){}},
       VFCloud:{ownerId:()=>true,remembered:()=>owner,connect:()=>({send:async()=>{},pull:async()=>Date.now()})},
