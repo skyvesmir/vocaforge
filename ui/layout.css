@@ -89,3 +89,7 @@ span[class*="vf-badge-"]{background:color-mix(in srgb,currentColor 11%,transpare
  [role=switch][aria-checked=true]{outline-color:Highlight}
  [role=switch]:focus-visible{outline:3px double Highlight;outline-offset:4px}
 }
+/* Transparent edge pixels in the kit's padded canvases must not widen the
+   mobile layout viewport. Keep the dock above pressed items on the page. */
+html,body,#app{overflow-x:clip}
+.vf-page{isolation:isolate}

@@ -96,10 +96,10 @@
     return '<div class="vb-browse max-w-xl lg:max-w-3xl mx-auto pb-28 px-4 pt-5">' +
       '<div class="flex items-center gap-3 mb-3">' +
         '<button type="button" id="fc-back" class="vf-iconbtn text-slate-400 hover:text-white" aria-label="戻る"><i class="fas fa-arrow-left text-lg" aria-hidden="true"></i></button>' +
-        '<h1 class="text-xl font-bold"><i class="fas fa-clone mr-1.5" style="color:var(--vf-heat)" aria-hidden="true"></i>フラッシュカード</h1></div>' +
+        '<h1 class="text-xl font-bold"><i class="fas fa-clone mr-1.5" style="color:var(--vf-ember)" aria-hidden="true"></i>フラッシュカード</h1></div>' +
       '<p class="text-xs text-slate-400 leading-relaxed mb-4">セクションを選ぶとカードをめくって学習できます。まず表で思い出してから裏を確認しましょう（能動的想起）。</p>' +
       '<div class="bg-slate-900 vb-assembly mb-3"><div class="vb-rail-3" role="group" aria-label="デッキ">' + tabBtn + '</div></div>' +
-      '<button type="button" data-fc-sec="all" class="w-full min-h-[48px] mb-4 bg-slate-900 hover:bg-slate-800 border border-slate-800 vb-bar-brass font-bold rounded-2xl py-3 transition-colors" style="color:var(--vf-heat)">' +
+      '<button type="button" data-fc-sec="all" class="w-full min-h-[48px] mb-4 bg-slate-900 hover:bg-slate-800 border border-slate-800 vb-bar-brass font-bold rounded-2xl py-3 transition-colors" style="color:var(--vf-ember)">' +
         '<i class="fas fa-layer-group mr-2" aria-hidden="true"></i>全セクションまとめて</button>' +
       '<div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2">' + list + '</div>' +
       VF.nav('browse') + '</div>';

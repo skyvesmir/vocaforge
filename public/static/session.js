@@ -345,7 +345,7 @@
     };
     kb.addEventListener('pointerdown', (e) => {
       const btn = e.target.closest('.kb-key[data-k]');
-      if (!btn) return;
+      if (!btn || e.button !== 0) return;
       e.preventDefault();
       btn.classList.add('is-down');
       const k = btn.getAttribute('data-k');
@@ -355,6 +355,12 @@
         holdT = setTimeout(() => { holdI = setInterval(() => press('Backspace'), 55); }, 380);
       }
     });
+    // Touch and mouse already inserted on pointerdown. Only virtual
+    // activation (keyboard or assistive technology) inserts on click.
+    kb.addEventListener('click', e => {
+      const btn = e.target.closest('.kb-key[data-k]');
+      if (btn && e.detail === 0) press(btn.dataset.k);
+    });
     ['pointerup', 'pointercancel'].forEach(t => kb.addEventListener(t, release));
     kb.addEventListener('pointerleave', release);
 
@@ -362,9 +368,11 @@
     $('#kb-dontknow').onclick = () => revealTyped(q, card, false, '');
 
     s._keyHandler = (e) => {
-      if (window.VFDialogs.active()) return;
+      if (window.VFDialogs.active() || e.defaultPrevented || e.isComposing) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key;
+      // Enter and Space must activate the focused control (including Quit).
+      if ((k === 'Enter' || k === ' ') && e.target.closest?.('button, a, [role="button"]')) return;
       if (k === 'Enter') { e.preventDefault(); submit(); }
       else if (k === 'Backspace') { e.preventDefault(); press('Backspace'); }
       else if (k === ' ') { e.preventDefault(); press('Space'); }

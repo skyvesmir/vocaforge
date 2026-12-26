@@ -32,6 +32,7 @@ def verify_optics(page, args):
       document.querySelector('.vt-today .vf-cta').getBoundingClientRect().top,
       document.querySelectorAll('[data-glass-ready]').length]'''), flush=True)
     page.wait_for_selector('.vt-today[data-glass-ready] .vf-cta[data-glass-ready]')
+    assert page.evaluate("innerWidth === document.documentElement.clientWidth && document.documentElement.scrollWidth <= innerWidth")
     page.evaluate("""() => {
       window.cta = document.querySelector('.vt-today .vf-cta');
       window.card = cta.closest('.vt-today');
@@ -254,7 +255,7 @@ def verify_lite(page, args):
     choose_quality(page, 'light')
     page.evaluate("""() => {
       for (const route of ['home','stats','home'])
-        document.querySelector('[data-nav='+route+']').closest('[role=tab]').click();
+        document.querySelector('nav [data-nav='+route+']').closest('[role=tab]').click();
     }""")
     expect(page.get_by_role('tab', name='ホーム')).to_have_attribute('aria-selected', 'true')
     expect(page.locator('[data-glass-moving],[data-glass-ready],[role=dialog]')).to_have_count(0)

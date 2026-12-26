@@ -86,7 +86,7 @@
       b.onclick = () => { window.__setKbPrefs(window.__kbDefaults()); redrawSettings(b); };
     });
     const kbPv = document.getElementById('kb-preview');
-    if (kbPv) kbPv.addEventListener('pointerdown', e => {
+    if (kbPv) kbPv.addEventListener('click', e => {
       const b = e.target.closest('.kb-key[data-k]');
       const inp = kbPv.querySelector('.kb-display');
       if (!b || !inp) return;

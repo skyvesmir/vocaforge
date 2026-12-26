@@ -175,7 +175,7 @@
         '</div>' +
       '</section>';
     return '<div class="vf-page vs-stats">'+ui.subhead('学習統計','<span>'+ui.date()+'</span>')+
-      '<section class="vs-stat-summary" aria-label="学習の概要"><div class="vs-streak-reading"><span>'+VF.streakFlame+'連続学習</span><b>'+ui.num(st.streak)+'<small>日</small></b></div><dl><div><dt>直近の保持率</dt><dd>'+(st.retention==null?'—':st.retention+'<small>%</small>')+'</dd><span>直近200回の復習</span></div><div><dt>総復習回数</dt><dd>'+ui.num(st.totalReviews)+'<small>回</small></dd></div></dl></section>'+
+      '<section class="vs-stat-summary" aria-label="学習の概要"><div class="vs-streak-reading"><span>'+VF.streakFlame+'連続学習</span><b>'+ui.num(st.streak)+'<small>日</small></b></div><dl><div><dt>直近の保持率</dt><dd>'+(st.retention==null?'—':st.retention+'<small>%</small>')+'<span class="block font-medium">直近200回の復習</span></dd></div><div><dt>総復習回数</dt><dd>'+ui.num(st.totalReviews)+'<small>回</small></dd></div></dl></section>'+
       '<div class="vs-charts">'+chart('学習量',days.map(d=>d.n),max,v=>v+'件','今日 <strong>'+ui.num(days[13].n)+'</strong> 件')+
       chart('勉強時間',studyDays.map(d=>d.ms),studyMax,fmtDur,'今日 <strong>'+fmtDur(studyToday)+'</strong><span>直近7日 '+fmtDur(studyWeek)+'</span>')+'</div>'+
       '<p class="vs-stats-note">勉強時間はカードを解く・めくる間だけを数えます。30秒操作がないと止まります。</p>'+

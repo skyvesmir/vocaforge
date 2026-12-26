@@ -40,6 +40,10 @@ export function Field({source,label,description}:{source:HTMLInputElement|HTMLSe
  const [disabled,setDisabled]=useState(source.disabled)
  useLayoutEffect(()=>{
   const field=ref.current!
+  // GlassSelect v4 has no triggerProps. Connect the existing help text
+  // in this React lifecycle, leaving the kit's label and events intact.
+  const help=source.getAttribute('aria-describedby')
+  if(help)field.parentElement?.querySelector('[role="combobox"]')?.setAttribute('aria-describedby',help)
   const settle=()=>{setChecked(field.checked);setDisabled(field.disabled)}
   field.addEventListener('vf-settled',settle)
   return ()=>field.removeEventListener('vf-settled',settle)

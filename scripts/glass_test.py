@@ -77,8 +77,12 @@ def open_settings(page, section):
 def choose_quality(page, value):
     label = {'auto': '自動', 'light': '軽量', 'full': '立体'}[value]
     control = page.get_by_role('combobox', name='ガラス効果')
+    initial = control.element_handle()
     control.click()
     page.get_by_role('option', name=label, exact=True).click()
+    # A quality change remounts the optical tree on the next frame.
+    # Check focus on the replacement, not the outgoing control.
+    initial.wait_for_element_state('hidden')
     expect(page.locator('#vf-glass-quality')).to_have_value(value)
     expect(control).to_be_focused()
     expect(control).to_contain_text(label)
